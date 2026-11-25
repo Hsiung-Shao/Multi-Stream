@@ -39,7 +39,7 @@ export default {
     'cohort.p2': '{{firstFull}} 到 {{lastFull}} 年間，越早出道，還在開台的比例越低：{{firstFull}} 年出道的是 {{firstLive}}、已畢業 {{firstGrad}}；{{lastFull}} 年出道的是 {{lastLive}}、已畢業 {{lastGrad}}。沒有畢業也沒開台的人，可能是暫停活動、改用其他平台，或直播沒被偵測到，這份資料分不出來。{{firstFull}} 年以前出道的合計只有 {{earlyN}} 位，那幾年的比例容易波動。',
 
     'corp.title': '企業勢佔多少？',
-    'corp.p1': '目前名冊上的企業勢共 {{corp}} 位，約佔 {{corpShare}}。依出道年份看，{{firstFull}} 年出道者中企業勢佔 {{corpFirst}}，{{lastFull}} 年佔 {{corpLast}}；台灣 VTuber 仍以個人勢為主。這裡依名冊上的所屬計算：已畢業的成員仍算在原公司；畢業後轉為個人勢繼續活動的人算個人勢，這類人目前只有個位數。',
+    'corp.p1': '目前名冊上的企業勢共 {{corp}} 位，約佔 {{corpShare}}。依出道年份看，{{firstFull}} 年出道者中企業勢佔 {{corpFirst}}，{{lastFull}} 年佔 {{corpLast}}；台灣 VTuber 仍以個人勢為主。這裡依名冊上的所屬計算：已畢業的成員仍算在原公司；離開公司後轉為個人勢繼續活動的人算個人勢，這類人目前只有個位數。',
 
     'platform.title': 'YouTube 還是 Twitch？',
     'platform.p1': '{{both}} 的台灣 VTuber 兩個平台都有頻道，{{ytOnly}} 只有 YouTube，只在 Twitch 的只有 {{twOnlyN}} 位（{{twOnly}}）。「有頻道」不代表兩邊都常開台，但多數人至少會在 YouTube 留一個家。',
