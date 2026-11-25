@@ -68,7 +68,18 @@ const SongsSubmitPage = lazyWithPreload(() => import('./components/Pages/SongsSu
 // FAQ 題數常數是純值，與 lazy 元件分開 import 不會拖進 chunk
 import { COMPARE_FAQ_COUNT } from './components/Pages/comparisonMeta';
 import { REPORT_STREAM_HOURS_META } from './components/Pages/reportStreamHoursMeta';
+import { REPORT_DEBUT_META, REPORT_GROWTH_META } from './components/Pages/reportMeta';
+import { REPORTS } from './config/reports';
 const ReportStreamHoursPage = lazyWithPreload(() => import('./components/Pages/ReportStreamHoursPage').then(module => ({ 'default': module.ReportStreamHoursPage })));
+const ReportDebutTrendsPage = lazyWithPreload(() => import('./components/Pages/ReportDebutTrendsPage').then(module => ({ 'default': module.ReportDebutTrendsPage })));
+const ReportSubscriberGrowthPage = lazyWithPreload(() => import('./components/Pages/ReportSubscriberGrowthPage').then(module => ({ 'default': module.ReportSubscriberGrowthPage })));
+const ReportsIndexPage = lazyWithPreload(() => import('./components/Pages/ReportsIndexPage').then(module => ({ 'default': module.ReportsIndexPage })));
+/** 各篇資料報告的 lazy 元件與 schema 常數（SEO case 共用） */
+const REPORT_PAGES = {
+  reportStreamHours: { Page: ReportStreamHoursPage, meta: REPORT_STREAM_HOURS_META },
+  reportDebutTrends: { Page: ReportDebutTrendsPage, meta: REPORT_DEBUT_META },
+  reportSubscriberGrowth: { Page: ReportSubscriberGrowthPage, meta: REPORT_GROWTH_META },
+} as const;
 const CanvasPage = lazyWithPreload(() => import('./components/Pages/NewCanvasPage').then(module => ({ 'default': module.NewCanvasPage })));
 const InstructionsPage = lazyWithPreload(() => import('./components/Pages/InstructionsPage').then(module => ({ 'default': module.InstructionsPage })));
 const FAQPage = lazyWithPreload(() => import('./components/FAQPage').then(module => ({ 'default': module.FAQPage })));
@@ -87,7 +98,10 @@ const PAGE_CHUNKS: Partial<Record<PageType, { preload: () => Promise<void> }>> =
   terms: TermsPage,
   creator: CreatorPage,
   compare: ComparisonPage,
+  reports: ReportsIndexPage,
   reportStreamHours: ReportStreamHoursPage,
+  reportDebutTrends: ReportDebutTrendsPage,
+  reportSubscriberGrowth: ReportSubscriberGrowthPage,
   schedule: SchedulePage,
   scheduleSubmit: ScheduleSubmitPage,
   status: StatusPage,
@@ -414,12 +428,40 @@ export default function App() {
             </ChunkSuspense>
           </>
         );
-      case 'reportStreamHours': {
+      case 'reports': {
+        const path = PAGE_PATHS.reports;
+        const title = tx('seo:reports.title');
+        const description = tx('seo:reports.description');
+        return (
+          <>
+            <SEO
+              title={title}
+              description={description}
+              path={path}
+              jsonLd={graph(
+                webPage({
+                  type: 'CollectionPage', path, name: title, description, inLanguage,
+                  extra: { hasPart: REPORTS.map((r) => ({ '@id': `${pageUrl(PAGE_PATHS[r.page])}#article` })) },
+                }),
+                breadcrumb([{ name: 'MultiStream Hub', path: '/' }, { name: tx('reports:title'), path }]),
+              )}
+            />
+            <ChunkSuspense chunk={ReportsIndexPage} fallback={<div className="min-h-screen flex items-center justify-center">{t('common.loading')}</div>}>
+              <ReportsIndexPage />
+            </ChunkSuspense>
+          </>
+        );
+      }
+      case 'reportStreamHours':
+      case 'reportDebutTrends':
+      case 'reportSubscriberGrowth': {
         // 資料報告：Article（作者＝開發者本人）＋ Breadcrumb；FAQ 答案含快照數字內插，不放 FAQPage（App 不載 JSON）
-        const path = PAGE_PATHS.reportStreamHours;
-        const title = tx('seo:reportStreamHours.title');
-        const description = tx('seo:reportStreamHours.description');
-        const image = `${SEO_SITE_URL}${REPORT_STREAM_HOURS_META.image}`;
+        const { Page, meta } = REPORT_PAGES[currentPage];
+        const path = PAGE_PATHS[currentPage];
+        const title = tx(`seo:${currentPage}.title`);
+        const description = tx(`seo:${currentPage}.description`);
+        const image = `${SEO_SITE_URL}${meta.image}`;
+        const crumbNs = currentPage === 'reportStreamHours' ? 'reports' : currentPage === 'reportDebutTrends' ? 'reportDebut' : 'reportGrowth';
         return (
           <>
             <SEO
@@ -439,15 +481,19 @@ export default function App() {
                   mainEntityOfPage: { '@id': pageUrl(path) },
                   author: { '@id': PERSON_ID },
                   publisher: { '@id': ORG_ID },
-                  datePublished: REPORT_STREAM_HOURS_META.datePublished,
-                  dateModified: REPORT_STREAM_HOURS_META.dateModified,
+                  datePublished: meta.datePublished,
+                  dateModified: meta.dateModified,
                   isPartOf: { '@id': SITE_ID },
                 },
-                breadcrumb([{ name: 'MultiStream Hub', path: '/' }, { name: tx('reports:title'), path }]),
+                breadcrumb([
+                  { name: 'MultiStream Hub', path: '/' },
+                  { name: tx('reports:title'), path: PAGE_PATHS.reports },
+                  { name: tx(`${crumbNs}:crumb`), path },
+                ]),
               )}
             />
-            <ChunkSuspense chunk={ReportStreamHoursPage} fallback={<div className="min-h-screen flex items-center justify-center">{t('common.loading')}</div>}>
-              <ReportStreamHoursPage />
+            <ChunkSuspense chunk={Page} fallback={<div className="min-h-screen flex items-center justify-center">{t('common.loading')}</div>}>
+              <Page />
             </ChunkSuspense>
           </>
         );

@@ -78,10 +78,21 @@ Twitch follow import.
   next 7 days, just ended); tick several streamers to open them together on
   the canvas.
 
+- [Data reports](https://multistreaming.org/reports): index of original data
+  reports built from MultiStream Hub's own stream, roster and channel data.
+
 - [Report: when do Taiwanese VTubers stream?](https://multistreaming.org/reports/taiwan-vtuber-streaming-hours):
   original data report on 33,000+ Taiwanese VTuber live streams (Oct–Nov 2026):
   start hours, weekday vs weekend, stream length, corporate vs independent,
   top Twitch categories, with method and limitations.
+
+- [Report: Taiwanese VTuber debut trends](https://multistreaming.org/reports/taiwan-vtuber-debut-trends):
+  1,900+ Taiwanese VTuber debuts by year, month and weekday, how many of each
+  debut year are still streaming, corporate share and platform mix.
+
+- [Report: Taiwanese VTuber subscriber growth](https://multistreaming.org/reports/taiwan-vtuber-subscriber-growth):
+  8 weeks of daily subscriber/follower snapshots for 3,200+ channels: growth by
+  channel size, platform, streaming frequency and corporate vs independent.
 
 - [Compare](https://multistreaming.org/compare): honest feature comparison of
   MultiStream Hub vs MultiTwitch vs TwitchTheater vs Multistre.am (platforms,

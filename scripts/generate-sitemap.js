@@ -1,5 +1,5 @@
 const { SitemapStream, streamToPromise } = require('sitemap');
-const { createWriteStream, readFileSync } = require('fs');
+const { readFileSync, writeFileSync, renameSync } = require('fs');
 const { execSync } = require('child_process');
 const path = require('path');
 const { pathToFileURL } = require('url');
@@ -37,7 +37,10 @@ const ROUTE_SOURCES = {
   '/status': ['src/components/Pages/StatusPage.tsx', 'src/i18n/locales/zh-TW/status.ts'],
   '/vtubers': ['functions/lib/vtuber-directory.js', 'src/components/Pages/VtuberDirectoryPage.tsx', 'src/i18n/locales/zh-TW/schedule.ts'],
   '/songs': ['src/components/Pages/SongsPage.tsx', 'src/features/songs/components/console', 'src/i18n/locales/zh-TW/songs.ts'],
-  '/reports/taiwan-vtuber-streaming-hours': ['src/components/Pages/ReportStreamHoursPage.tsx', 'src/data/reports', 'src/i18n/locales/zh-TW/reports.ts'],
+  '/reports': ['src/components/Pages/ReportsIndexPage.tsx', 'src/config/reports.ts', 'src/i18n/locales/zh-TW/reports.ts'],
+  '/reports/taiwan-vtuber-streaming-hours': ['src/components/Pages/ReportStreamHoursPage.tsx', 'src/data/reports/stream-hours-2026-11.json', 'src/i18n/locales/zh-TW/reports.ts'],
+  '/reports/taiwan-vtuber-debut-trends': ['src/components/Pages/ReportDebutTrendsPage.tsx', 'src/data/reports/debut-trends-2026-11.json', 'src/i18n/locales/zh-TW/reportDebut.ts'],
+  '/reports/taiwan-vtuber-subscriber-growth': ['src/components/Pages/ReportSubscriberGrowthPage.tsx', 'src/data/reports/subscriber-growth-2026-11.json', 'src/i18n/locales/zh-TW/reportGrowth.ts'],
   // 教學文章（slug 清單解析自 src/config/guides.ts；tests/functions/sitemap.test.ts 鎖覆蓋率）
   ...Object.fromEntries(
     GUIDE_SLUGS.map((s) => [
@@ -77,7 +80,10 @@ const urls = [
   { url: '/status', changefreq: 'daily', priority: 0.4 },
   { url: '/vtubers', changefreq: 'daily', priority: 0.7 },
   { url: '/songs', changefreq: 'weekly', priority: 0.6 },
+  { url: '/reports', changefreq: 'monthly', priority: 0.6 },
   { url: '/reports/taiwan-vtuber-streaming-hours', changefreq: 'monthly', priority: 0.7 },
+  { url: '/reports/taiwan-vtuber-debut-trends', changefreq: 'monthly', priority: 0.7 },
+  { url: '/reports/taiwan-vtuber-subscriber-growth', changefreq: 'monthly', priority: 0.7 },
   ...GUIDE_SLUGS.map((s) => ({
     url: `/instructions/${s}`, changefreq: 'monthly', priority: 0.6,
   })),
@@ -93,11 +99,6 @@ localeModule
   .then(({ HREFLANGS, withLang, alternates }) => {
     // 創建 sitemap stream
     const sitemap = new SitemapStream({ hostname });
-    const writeStream = createWriteStream(outputPath);
-
-    // 將 sitemap stream 連接到寫入流
-    sitemap.pipe(writeStream);
-
     // 每條路由輸出英文與繁中兩筆，各帶 en／zh-TW／x-default 的 xhtml:link（Google 用它配對語言版本）
     urls.forEach((u) => {
       const links = alternates(hostname, u.url).map(({ hreflang, href }) => ({ lang: hreflang, url: href }));
@@ -109,10 +110,13 @@ localeModule
     // 結束 stream
     sitemap.end();
 
-    // 等待 sitemap stream 完成（而不是 writeStream）
     return streamToPromise(sitemap);
   })
-  .then(() => {
+  .then((xml) => {
+    // 先寫暫存檔再改名：多支測試並行重產時，讀的一方不會讀到寫到一半的檔
+    const tmp = `${outputPath}.${process.pid}.tmp`;
+    writeFileSync(tmp, xml);
+    renameSync(tmp, outputPath);
     console.log(`✅ Sitemap 已成功生成: ${outputPath}`);
   })
   .catch((error) => {

@@ -35,7 +35,7 @@ const L = {
     guideAccount: page(guidePage('account'), 'common:landing.footer.guide.account'),
     faq: page('faq', 'common:landing.footer.faq'),
     compare: page('compare', 'compare:title'),
-    report: page('reportStreamHours', 'reports:footer'),
+    report: page('reports', 'reports:title'),
     status: page('status', 'status:title'),
     privacy: page('privacy', 'common:landing.footer.privacy'),
     terms: page('terms', 'common:landing.footer.terms'),
@@ -71,5 +71,6 @@ export function isNavActive(current: PageType, to: RoutePage): boolean {
     if (to === 'schedule') return current === 'scheduleSubmit' || isSchedulePersonPage(current);
     if (to === 'songs') return current === 'songsSubmit';
     if (to === 'instructions') return isGuidePage(current);
+    if (to === 'reports') return current === 'reportStreamHours' || current === 'reportDebutTrends' || current === 'reportSubscriberGrowth';
     return false;
 }

@@ -22,8 +22,10 @@ import status from './status';
 import songs from './songs';
 import reports from './reports';
 import terms from './terms';
+import reportDebut from './reportDebut';
+import reportGrowth from './reportGrowth';
 
 export default {
   common, navbar, controlPanel, welcome, about, tutorial, versionHistory,
-  favorites, feedback, privacy, tags, youtubeRisk, stream, faq, announcements, seo, support, compare, schedule, status, songs, reports, terms,
+  favorites, feedback, privacy, tags, youtubeRisk, stream, faq, announcements, seo, support, compare, schedule, status, songs, reports, reportDebut, reportGrowth, terms,
 };
