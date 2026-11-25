@@ -4,7 +4,7 @@
 -- 畢業＝activity='graduate'（名單狀態）；近 30 天有開台＝last_live_at 在快照前 30 天內；
 -- 平台＝vtuber_channels 有 status='active' 的頻道（vtubers.youtube_channel_id 等舊欄位已不維護）。
 -- 企業勢＝與週表篩選同一規則（src/features/schedule/filters.ts matchesAgency）：所屬團體 kind='agency'，
--- 或目前有效的合作藝人連結到 agency；以快照當下的所屬判定。
+-- 或目前有效的合作藝人連結到 agency；依快照當下名冊的 group_id 判定（已畢業者多半保留原公司 group_id，仍算企業勢）。
 with v as (
   select v.debut_date, v.activity, v.last_live_at,
          exists (select 1 from vtuber_channels c where c.vtuber_id = v.id and c.platform = 'youtube' and c.status = 'active') as has_yt,

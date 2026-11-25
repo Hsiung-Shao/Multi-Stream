@@ -36,10 +36,10 @@ export default {
     'col.live30': 'Streamed in last 30 days',
     'col.graduated': 'Graduated',
     'col.corporate': 'Corporate share',
-    'cohort.p2': 'Between {{firstFull}} and {{lastFull}}, the earlier the debut, the fewer are still streaming: {{firstLive}} of the {{firstFull}} cohort streamed recently and {{firstGrad}} have graduated, versus {{lastLive}} and {{lastGrad}} for {{lastFull}}. Those who neither graduated nor streamed may be on hiatus, on another platform, or simply undetected; this data cannot tell them apart. Only {{earlyN}} debuted before {{firstFull}}, so those rows swing easily.',
+    'cohort.p2': 'Between {{firstFull}} and {{lastFull}}, the earlier the debut, the fewer are still streaming: {{firstLive}} of the {{firstFull}} cohort streamed recently and {{firstGrad}} have graduated, versus {{lastLive}} and {{lastGrad}} for {{lastFull}}. Those who neither graduated nor streamed may be on hiatus, on another platform, or simply undetected; this data cannot tell them apart. Only {{earlyN}} debuted before {{firstFull}} in total, so figures for those years swing easily.',
 
     'corp.title': 'How many are corporate?',
-    'corp.p1': 'The roster currently lists {{corp}} corporate VTubers, about {{corpShare}}. By debut year, corporate talents were {{corpFirst}} of the {{firstFull}} cohort and {{corpLast}} of {{lastFull}}; Taiwan’s VTuber scene is still mostly independent. This uses current affiliation: talents who left an agency and kept streaming count as independent, so earlier years may be understated.',
+    'corp.p1': 'The roster currently lists {{corp}} corporate VTubers, about {{corpShare}}. By debut year, corporate talents were {{corpFirst}} of the {{firstFull}} cohort and {{corpLast}} of {{lastFull}}; Taiwan’s VTuber scene is still mostly independent. This follows the roster: graduated talents still count under their former agency, while those who left and kept streaming as independents count as independent; there are only a handful of the latter.',
 
     'platform.title': 'YouTube or Twitch?',
     'platform.p1': '{{both}} of Taiwanese VTubers have channels on both platforms, {{ytOnly}} are YouTube only, and only {{twOnlyN}} ({{twOnly}}) are Twitch only. Having a channel does not mean streaming on both, but almost everyone keeps a home on YouTube.',
@@ -49,7 +49,7 @@ export default {
     'platform.both': 'YouTube + Twitch',
     'platform.youtubeOnly': 'YouTube only',
     'platform.twitchOnly': 'Twitch only',
-    'platform.none': 'No channel listed yet',
+    'platform.none': 'No active channel',
 
     'meaning.title': 'What this means',
     'meaning.p1': 'For viewers: at least {{fullMin}} newcomers debut every year, mostly at the weekend. If you want to catch a debut, the weekend stream schedule is the best place to look.',
