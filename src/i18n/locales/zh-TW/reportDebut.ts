@@ -16,14 +16,14 @@ export default {
     'method.p2': '「近 30 天有開台」用開台週表偵測到的最後一次直播判斷；「已畢業」來自名單上的狀態。企業勢的定義和開台週表「所屬」篩選相同：隸屬經紀公司（含合作藝人）。',
 
     'years.title': '每年有多少台灣 VTuber 出道？',
-    'years.p1': '{{firstFull}} 年起每年都有三百多位新人，{{peakYear}} 年最多（{{peakYearN}} 位），{{lastFull}} 年是 {{lastFullN}} 位，整體維持在差不多的規模。{{lastYear}} 年的名單還在補，不能拿來和前幾年比。',
+    'years.p1': '{{firstFull}} 年起每年至少有 {{fullMin}} 位新人，{{peakYear}} 年最多（{{peakYearN}} 位），之後逐年略減，{{lastFull}} 年是 {{lastFullN}} 位；名單補登有延遲，較近的年份可能偏少。{{lastYear}} 年的名單還在補，不能拿來和前幾年比。',
     'years.caption': '每年出道人數（有出道日者）',
     'years.partial': '{{year}}（未完整）',
     'col.year': '出道年份',
     'col.debuts': '出道人數',
 
     'when.title': '幾月、星期幾最多人出道？',
-    'when.p1': '出道日明顯偏向週末：平日每天平均約 {{weekdayAvg}} 位，週六有 {{sat}} 位，週五到週日合計佔 {{weekendShare}}。出道直播通常希望觀眾越多越好，週末是最常見的選擇。',
+    'when.p1': '出道日明顯偏向週末：週一到週四每天平均約 {{weekdayAvg}} 位，週六有 {{sat}} 位，週五到週日合計佔 {{weekendShare}}。出道直播通常希望觀眾越多越好，週末是最常見的選擇。',
     'when.dowCaption': '出道日的星期分布',
     'col.dow': '星期',
     'when.p2': '月份看 {{monthFrom}}–{{monthTo}} 年的完整年份：{{monthPeak}}最多（{{monthPeakN}} 位），{{monthLow}}最少（{{monthLowN}} 位），6 到 8 月與 12 月較多，暑假和年底是出道旺季。',
@@ -36,10 +36,10 @@ export default {
     'col.live30': '近 30 天有開台',
     'col.graduated': '已畢業',
     'col.corporate': '企業勢比例',
-    'cohort.p2': '越早出道，還在開台的比例越低：{{firstFull}} 年出道的是 {{firstLive}}、已畢業 {{firstGrad}}；{{lastFull}} 年出道的是 {{lastLive}}、已畢業 {{lastGrad}}。沒有畢業也沒開台的人，可能是暫停活動、改用其他平台，或直播沒被偵測到，這份資料分不出來。',
+    'cohort.p2': '{{firstFull}} 到 {{lastFull}} 年間，越早出道，還在開台的比例越低：{{firstFull}} 年出道的是 {{firstLive}}、已畢業 {{firstGrad}}；{{lastFull}} 年出道的是 {{lastLive}}、已畢業 {{lastGrad}}。沒有畢業也沒開台的人，可能是暫停活動、改用其他平台，或直播沒被偵測到，這份資料分不出來。{{firstFull}} 年以前出道的只有 {{earlyN}} 位，比例容易波動。',
 
     'corp.title': '企業勢佔多少？',
-    'corp.p1': '目前名冊上的企業勢共 {{corp}} 位，約佔 {{corpShare}}。依出道年份看，{{firstFull}} 年出道者中企業勢佔 {{corpFirst}}，{{lastFull}} 年佔 {{corpLast}}；台灣 VTuber 仍以個人勢為主。',
+    'corp.p1': '目前名冊上的企業勢共 {{corp}} 位，約佔 {{corpShare}}。依出道年份看，{{firstFull}} 年出道者中企業勢佔 {{corpFirst}}，{{lastFull}} 年佔 {{corpLast}}；台灣 VTuber 仍以個人勢為主。這裡以目前所屬計算，離開公司後繼續活動的人會算成個人勢，所以較早的年份可能偏低。',
 
     'platform.title': 'YouTube 還是 Twitch？',
     'platform.p1': '{{both}} 的台灣 VTuber 兩個平台都有頻道，{{ytOnly}} 只有 YouTube，只在 Twitch 的只有 {{twOnlyN}} 位（{{twOnly}}）。「有頻道」不代表兩邊都常開台，但多數人至少會在 YouTube 留一個家。',
@@ -52,7 +52,7 @@ export default {
     'platform.none': '尚未登錄頻道',
 
     'meaning.title': '這些數字代表什麼？',
-    'meaning.p1': '對觀眾來說：每年都有三百多位新人出道，而且多半選在週末。想找新人，週末看開台週表最容易遇到出道直播。',
+    'meaning.p1': '對觀眾來說：每年至少有 {{fullMin}} 位新人出道，而且多半選在週末。想找新人，週末看開台週表最容易遇到出道直播。',
     'meaning.p2': '對準備出道的人來說：週六是最擁擠的出道日，平日出道的人少很多，競爭也比較小；不過這是從出道人數推論，我們沒有出道直播的觀看人數可以證明哪一天效果比較好。',
 
     'limits.1': '只涵蓋 MultiStream Hub 有收錄、且有出道日的台灣 VTuber（{{debutCoverage}}）；沒有出道日的人不在年度統計裡。',

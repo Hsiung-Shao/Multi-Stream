@@ -188,7 +188,7 @@ export const ROUTE_META = {
     },
     '/reports/taiwan-vtuber-debut-trends': {
         type: 'article',
-        'zh-TW': { title: '台灣 VTuber 每年出道多少人？1,900 位出道年表（2017–2026）', description: '1,900 多位台灣 VTuber 的出道統計：每年出道人數、最常出道的月份與星期、各年出道者還在開台的比例、企業勢比例與平台分布。' },
+        'zh-TW': { title: '台灣 VTuber 每年出道多少人？1,900 多位出道年表（2017–2026）', description: '1,900 多位台灣 VTuber 的出道統計：每年出道人數、最常出道的月份與星期、各年出道者還在開台的比例、企業勢比例與平台分布。' },
         en: { title: 'Taiwanese VTuber Debuts by Year: 1,900+ Debuts Analyzed (2017–2026)', description: 'Debut statistics for 1,900+ Taiwanese VTubers: debuts per year, the most popular months and weekdays, how many of each debut year still stream, corporate share and platforms.' },
     },
     '/reports/taiwan-vtuber-subscriber-growth': {

@@ -31,6 +31,8 @@ export function deriveDebut(r: typeof data) {
             firstFull: first.year,
             lastFull: last.year,
             fullAvg: num(Math.round(sum(full.map((y) => y.debuts)) / full.length)),
+            fullMin: num(Math.min(...full.map((y) => y.debuts))),
+            earlyN: num(sum(r.byYear.filter((y) => y.year < FULL_FROM).map((y) => y.debuts))),
             peakYear: peak.year,
             peakYearN: num(peak.debuts),
             lastFullN: num(last.debuts),
@@ -48,8 +50,6 @@ export function deriveDebut(r: typeof data) {
             lastLive: pct(last.live30, last.debuts),
             firstGrad: pct(first.graduated, first.debuts),
             lastGrad: pct(last.graduated, last.debuts),
-            live30All: pct(r.live30, r.totalVtubers),
-            graduates: num(r.activity.graduate),
             corp: num(r.corporate),
             corpShare: pct(r.corporate, r.totalVtubers),
             corpFirst: pct(first.corporate, first.debuts),
@@ -65,9 +65,10 @@ export function deriveDebut(r: typeof data) {
 }
 
 export function ReportDebutTrendsPage() {
-    const { t, i18n } = useTranslation(['reports', 'reportDebut', 'reportGrowth']);
+    const { t } = useTranslation(['reports', 'reportDebut', 'reportGrowth']);
     const tx = t as unknown as TFn;
-    const monthName = (m: number) => new Intl.DateTimeFormat(i18n.language, { month: 'long', timeZone: 'UTC' }).format(Date.UTC(2000, m - 1, 1));
+    // 月名走翻譯 key（不用 Intl）：文案退回英文的語系，月名也要跟著英文
+    const monthName = (m: number) => tx(`reports:monthLong.${m}`);
     const derived = deriveDebut(data);
     const lastYear = derived.lastYear;
     const vars = { ...derived.vars, monthPeak: monthName(derived.vars.monthPeak), monthLow: monthName(derived.vars.monthLow) };

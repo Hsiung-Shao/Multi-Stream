@@ -54,7 +54,7 @@ export default {
     'compare.description': 'MultiStream Hub、MultiTwitch、TwitchTheater、Multistre.am 四款多直播工具比較：支援平台、同時路數、布局、多聊天室、分享連結、手機版與價格。',
     'reports.title': '台灣 VTuber 資料報告：開台時段、出道趨勢、訂閱數成長 - MultiStream Hub',
     'reports.description': 'MultiStream Hub 用自家收集的開台紀錄、VTuber 名冊與頻道每日數據寫成的原創資料報告，每篇附資料來源與限制。',
-    'reportDebutTrends.title': '台灣 VTuber 每年出道多少人？1,900 位出道年表（2017–2026）',
+    'reportDebutTrends.title': '台灣 VTuber 每年出道多少人？1,900 多位出道年表（2017–2026）',
     'reportDebutTrends.description': '1,900 多位台灣 VTuber 的出道統計：每年出道人數、最常出道的月份與星期、各年出道者還在開台的比例、企業勢比例與平台分布。',
     'reportSubscriberGrowth.title': '台灣 VTuber 訂閱數成長統計：3,200 個頻道 8 週數據（2026 年 10–11 月）',
     'reportSubscriberGrowth.description': '3,200 多個台灣 VTuber 頻道 8 週的訂閱數與追隨者變化：成長中位數、頻道規模差異、開台頻率與成長的關係，以及企業勢與個人勢比較。',

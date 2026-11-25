@@ -1,19 +1,21 @@
 -- 資料報告〈台灣 VTuber 出道與生態〉快照（唯讀）。
 -- 用法：對正式庫執行，回傳單一 JSON 欄 → 原樣存成 src/data/reports/debut-trends-<YYYY-MM>.json。
--- 口徑：台灣籍（nationality='TW'）；出道日取 vtubers.debut_date（外部名單匯入，不是每位都有）；
--- 畢業＝activity='graduate'（外部名單＋站內轉籍判定）；近 30 天有開台＝last_live_at 在快照前 30 天內。
+-- 口徑：台灣籍（nationality='TW'），排除公司官方頻道（is_official，與名冊 rosterSource 一致）；出道日取 vtubers.debut_date（外部名單匯入，不是每位都有）；
+-- 畢業＝activity='graduate'（名單狀態）；近 30 天有開台＝last_live_at 在快照前 30 天內；
+-- 平台＝vtuber_channels 有 status='active' 的頻道（vtubers.youtube_channel_id 等舊欄位已不維護）。
 -- 企業勢＝與週表篩選同一規則（src/features/schedule/filters.ts matchesAgency）：所屬團體 kind='agency'，
 -- 或目前有效的合作藝人連結到 agency；以快照當下的所屬判定。
 with v as (
   select v.debut_date, v.activity, v.last_live_at,
-         v.youtube_channel_id is not null as has_yt, v.twitch_channel_id is not null as has_tw,
+         exists (select 1 from vtuber_channels c where c.vtuber_id = v.id and c.platform = 'youtube' and c.status = 'active') as has_yt,
+         exists (select 1 from vtuber_channels c where c.vtuber_id = v.id and c.platform = 'twitch' and c.status = 'active') as has_tw,
          coalesce(g.kind = 'agency', false) or exists (
            select 1 from vtuber_group_links l join vtuber_groups lg on lg.id = l.group_id
            where l.vtuber_id = v.id and l.role = 'collaborator' and lg.kind = 'agency'
              and (l.since is null or l.since <= now()) and (l.until is null or l.until > now())
          ) as corp
   from vtubers v left join vtuber_groups g on g.id = v.group_id
-  where v.nationality = 'TW'
+  where v.nationality = 'TW' and not coalesce(v.is_official, false)
 ), d as (
   select *, extract(year from debut_date)::int as y,
          last_live_at >= now() - interval '30 days' as live30

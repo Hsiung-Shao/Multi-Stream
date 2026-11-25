@@ -16,14 +16,14 @@ export default {
     'method.p2': '“Streamed in the last 30 days” is based on the latest stream the stream schedule detected; “graduated” is the status on the roster. “Corporate” uses the same definition as the Agency filter on the stream schedule: signed to an agency, including collaborating talents.',
 
     'years.title': 'How many Taiwanese VTubers debut each year?',
-    'years.p1': 'Since {{firstFull}}, over 300 newcomers have debuted every year. {{peakYear}} was the busiest ({{peakYearN}}) and {{lastFull}} saw {{lastFullN}}, so the pace has stayed roughly flat. The {{lastYear}} list is still being filled in, so it cannot be compared with earlier years.',
+    'years.p1': 'Since {{firstFull}}, at least {{fullMin}} newcomers have debuted every year. {{peakYear}} was the busiest ({{peakYearN}}), with a slight decline since, to {{lastFullN}} in {{lastFull}}; the list is updated with a delay, so recent years may be undercounted. The {{lastYear}} list is still being filled in, so it cannot be compared with earlier years.',
     'years.caption': 'Debuts per year (VTubers with a debut date)',
     'years.partial': '{{year}} (partial)',
     'col.year': 'Debut year',
     'col.debuts': 'Debuts',
 
     'when.title': 'Which months and weekdays are most popular?',
-    'when.p1': 'Debut dates lean heavily towards the weekend: about {{weekdayAvg}} per weekday on average, {{sat}} on Saturdays, and {{weekendShare}} from Friday to Sunday. A debut stream wants as many viewers as possible, and the weekend is the usual choice.',
+    'when.p1': 'Debut dates lean heavily towards the weekend: about {{weekdayAvg}} a day on average from Monday to Thursday, {{sat}} on Saturdays, and {{weekendShare}} from Friday to Sunday. A debut stream wants as many viewers as possible, and the weekend is the usual choice.',
     'when.dowCaption': 'Debuts by day of the week',
     'col.dow': 'Day',
     'when.p2': 'By month, using the full years {{monthFrom}}–{{monthTo}}: {{monthPeak}} has the most debuts ({{monthPeakN}}) and {{monthLow}} the fewest ({{monthLowN}}). June to August and December are busier, around the summer and year-end holidays.',
@@ -36,10 +36,10 @@ export default {
     'col.live30': 'Streamed in last 30 days',
     'col.graduated': 'Graduated',
     'col.corporate': 'Corporate share',
-    'cohort.p2': 'The earlier the debut, the fewer are still streaming: {{firstLive}} of the {{firstFull}} cohort streamed recently and {{firstGrad}} have graduated, versus {{lastLive}} and {{lastGrad}} for {{lastFull}}. Those who neither graduated nor streamed may be on hiatus, on another platform, or simply undetected; this data cannot tell them apart.',
+    'cohort.p2': 'Between {{firstFull}} and {{lastFull}}, the earlier the debut, the fewer are still streaming: {{firstLive}} of the {{firstFull}} cohort streamed recently and {{firstGrad}} have graduated, versus {{lastLive}} and {{lastGrad}} for {{lastFull}}. Those who neither graduated nor streamed may be on hiatus, on another platform, or simply undetected; this data cannot tell them apart. Only {{earlyN}} debuted before {{firstFull}}, so those rows swing easily.',
 
     'corp.title': 'How many are corporate?',
-    'corp.p1': 'The roster currently lists {{corp}} corporate VTubers, about {{corpShare}}. By debut year, corporate talents were {{corpFirst}} of the {{firstFull}} cohort and {{corpLast}} of {{lastFull}}; Taiwan’s VTuber scene is still mostly independent.',
+    'corp.p1': 'The roster currently lists {{corp}} corporate VTubers, about {{corpShare}}. By debut year, corporate talents were {{corpFirst}} of the {{firstFull}} cohort and {{corpLast}} of {{lastFull}}; Taiwan’s VTuber scene is still mostly independent. This uses current affiliation: talents who left an agency and kept streaming count as independent, so earlier years may be understated.',
 
     'platform.title': 'YouTube or Twitch?',
     'platform.p1': '{{both}} of Taiwanese VTubers have channels on both platforms, {{ytOnly}} are YouTube only, and only {{twOnlyN}} ({{twOnly}}) are Twitch only. Having a channel does not mean streaming on both, but almost everyone keeps a home on YouTube.',
@@ -52,7 +52,7 @@ export default {
     'platform.none': 'No channel listed yet',
 
     'meaning.title': 'What this means',
-    'meaning.p1': 'For viewers: more than 300 newcomers debut every year, mostly at the weekend. If you want to catch a debut, the weekend stream schedule is the best place to look.',
+    'meaning.p1': 'For viewers: at least {{fullMin}} newcomers debut every year, mostly at the weekend. If you want to catch a debut, the weekend stream schedule is the best place to look.',
     'meaning.p2': 'For VTubers planning a debut: Saturday is the most crowded debut day and far fewer debut on weekdays, so there is less competition. This is inferred from debut counts alone; we have no viewer numbers for debut streams to show which day works better.',
 
     'limits.1': 'It only covers Taiwanese VTubers listed on MultiStream Hub with a debut date ({{debutCoverage}}); those without one are not in the yearly figures.',

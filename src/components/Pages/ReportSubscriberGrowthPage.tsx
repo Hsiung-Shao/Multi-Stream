@@ -18,9 +18,11 @@ export function deriveGrowth(r: typeof data) {
     const act = r.byActivity;
     const yt = r.byTier.youtube;
     const tw = r.byTier.twitch;
+    const days = (Date.parse(r.period.to) - Date.parse(r.period.from)) / 86_400_000;
     return {
         vars: {
             from: r.period.from,
+            weeks: Math.round(days / 7),
             to: r.period.to,
             channels: num(a.channels),
             yt: num(r.byPlatform.youtube.channels),
@@ -37,7 +39,6 @@ export function deriveGrowth(r: typeof data) {
             ytMid: growth(yt[2]!.medianPct),
             twSmall: growth(tw[0]!.medianPct),
             twMid: growth(tw[2]!.medianPct),
-            smallN: num(yt[0]!.channels + tw[0]!.channels),
             bigN: num(yt[3]!.channels + tw[3]!.channels),
             act0N: num(act[0]!.channels),
             act0Med: growth(act[0]!.medianPct),

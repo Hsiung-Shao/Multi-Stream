@@ -91,7 +91,7 @@ Twitch follow import.
   debut year are still streaming, corporate share and platform mix.
 
 - [Report: Taiwanese VTuber subscriber growth](https://multistreaming.org/reports/taiwan-vtuber-subscriber-growth):
-  8 weeks of daily subscriber/follower snapshots for 3,200+ channels: growth by
+  two subscriber/follower snapshots 8 weeks apart for 3,200+ channels: growth by
   channel size, platform, streaming frequency and corporate vs independent.
 
 - [Compare](https://multistreaming.org/compare): honest feature comparison of
