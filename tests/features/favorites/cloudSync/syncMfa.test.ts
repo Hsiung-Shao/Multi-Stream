@@ -122,6 +122,24 @@ describe('syncEngine × 2FA', () => {
         expect(status()).toBe('needs_mfa');
     });
 
+    it('M8 同步失敗後的本機改動改走完整同步、重新判斷 2FA', async () => {
+        login();
+        localStorage.setItem(SNAP, JSON.stringify({ ...empty, favorites: [fav('A'), fav('B')] }));
+        setLocal({ ...empty, favorites: [fav('A'), fav('B')] });
+        vi.mocked(needsMfa).mockResolvedValue(null);
+        await syncNow();
+        expect(status()).toBe('error');
+
+        vi.mocked(needsMfa).mockResolvedValue(true);
+        setLocal({ ...empty, favorites: [fav('A')] });
+        vi.useFakeTimers();
+        notifyLocalChange();
+        await vi.advanceTimersByTimeAsync(3100);
+
+        expect(applyChanges).not.toHaveBeenCalled();
+        expect(status()).toBe('needs_mfa');
+    });
+
     it('M5 needs_mfa 時本機改動不推', async () => {
         login();
         localStorage.setItem(SNAP, JSON.stringify({ ...empty, favorites: [fav('A')] }));

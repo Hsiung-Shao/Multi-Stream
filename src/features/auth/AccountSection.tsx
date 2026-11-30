@@ -26,6 +26,7 @@ function MfaPrompt() {
             if (!(await verifyMfaAndSync(code))) { setFailed(true); setCode(''); }
         } catch {
             setFailed(true);
+            setCode('');
         } finally {
             setBusy(false);
         }

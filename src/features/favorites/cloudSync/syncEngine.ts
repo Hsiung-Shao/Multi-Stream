@@ -126,7 +126,8 @@ async function pushLocal(): Promise<boolean> {
     const state = useSyncStatus.getState().state;
     if (!uid || state === 'needs_choice' || state === 'needs_mfa') return false;
     const snapshot = readSnapshot(uid);
-    if (!snapshot) return syncNow(); // 還沒完整同步過：走完整流程
+    // 還沒完整同步過，或上次失敗（可能是 2FA 沒過：RLS 擋下的刪除會刪 0 列卻不報錯）：走完整流程重新判斷
+    if (!snapshot || state === 'error') return syncNow();
     const result = mergeSync(readLocal(), snapshot, snapshot);
     if (isEmpty(result)) return true;
     const ok = await applyChanges(uid, result.upsert, result.remove);

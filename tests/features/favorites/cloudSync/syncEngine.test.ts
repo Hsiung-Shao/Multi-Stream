@@ -9,7 +9,7 @@ vi.mock('../../../../src/features/favorites/cloudSync/remote', () => ({
 }));
 
 import { fetchAll, applyChanges } from '../../../../src/features/favorites/cloudSync/remote';
-import { syncNow, notifyLocalChange } from '../../../../src/features/favorites/cloudSync/syncEngine';
+import { syncNow, notifyLocalChange, useSyncStatus } from '../../../../src/features/favorites/cloudSync/syncEngine';
 import { useAuthStore } from '../../../../src/features/auth/authStore';
 
 const fav = (id: string, over: Partial<FavoriteStream> = {}): FavoriteStream => ({
@@ -37,6 +37,7 @@ afterEach(() => {
     vi.clearAllTimers();
     vi.useRealTimers();
     useAuthStore.setState({ status: 'anon', user: null });
+    useSyncStatus.setState({ state: 'idle' });
     localStorage.clear();
 });
 
