@@ -22,13 +22,17 @@ function MfaPrompt() {
         if (busy) return;
         setBusy(true);
         setFailed(false);
-        const ok = await verifyMfaAndSync(code);
-        setBusy(false);
-        if (!ok) { setFailed(true); setCode(''); }
+        try {
+            if (!(await verifyMfaAndSync(code))) { setFailed(true); setCode(''); }
+        } catch {
+            setFailed(true);
+        } finally {
+            setBusy(false);
+        }
     };
     return (
         <form onSubmit={submit} className="space-y-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3">
-            <p className="text-sm text-foreground">{t('auth.sync_needs_mfa')}</p>
+            <p role="status" className="text-sm text-foreground">{t('auth.sync_needs_mfa')}</p>
             <div className="flex flex-wrap items-center gap-2">
                 <label htmlFor="mfa-sync-code" className="sr-only">{t('auth.mfa_code')}</label>
                 <Input

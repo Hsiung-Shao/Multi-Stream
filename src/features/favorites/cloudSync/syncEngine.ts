@@ -63,7 +63,10 @@ export function syncNow(): Promise<boolean> {
     running ??= (async () => {
         const uid = userId();
         if (!uid) return false;
-        if (await needsMfa()) { setStatus('needs_mfa'); return false; }
+        const mfa = await needsMfa();
+        // 查不出來就不讀：aal1 讀到的「空雲端」會被當成雲端刪光
+        if (mfa === null || userId() !== uid) { setStatus('error'); return false; }
+        if (mfa) { setStatus('needs_mfa'); return false; }
         const owner = localStorage.getItem(OWNER_KEY);
         const local = readLocal();
         if (owner && owner !== uid) {

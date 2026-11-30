@@ -33,15 +33,26 @@ export async function fetchAll(userId: string): Promise<SyncData | null> {
     }
 }
 
-/** 帳號綁了 2FA 但這次登入只到 aal1：收藏表的 RLS 會擋（讀到 0 筆、寫入 403），要先驗證 */
-export async function needsMfa(): Promise<boolean> {
+/** auth-js 的 MFA 呼叫不能帶 abortSignal：逾時就當失敗，畫面不會卡在處理中 */
+const withTimeout = <T,>(p: Promise<T>): Promise<T | null> =>
+    Promise.race([p, new Promise<null>(r => setTimeout(() => r(null), TIMEOUT_MS))]);
+
+/**
+ * 帳號綁了 2FA 但這次登入只到 aal1：收藏表的 RLS 會擋（讀到 0 筆、寫入 403），要先驗證。
+ * 帶 access token 才會向伺服器查即時的 factors（不帶只看本機快取，別台剛綁的 2FA 會漏掉 → 讀到假的空雲端）。
+ * 回 null＝查不出來，呼叫端不可讀雲端。
+ */
+export async function needsMfa(): Promise<boolean | null> {
     const sb = await getSupabase();
-    if (!sb) return false;
+    if (!sb) return null;
     try {
-        const { data, error } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
-        return !error && data.nextLevel === 'aal2' && data.currentLevel !== 'aal2';
+        const token = (await withTimeout(sb.auth.getSession()))?.data.session?.access_token;
+        if (!token) return null;
+        const res = await withTimeout(sb.auth.mfa.getAuthenticatorAssuranceLevel(token));
+        if (!res || res.error || !res.data) return null;
+        return res.data.nextLevel === 'aal2' && res.data.currentLevel !== 'aal2';
     } catch {
-        return false;
+        return null;
     }
 }
 
@@ -50,11 +61,11 @@ export async function verifyMfa(code: string): Promise<boolean> {
     const sb = await getSupabase();
     if (!sb) return false;
     try {
-        const { data: factors, error } = await sb.auth.mfa.listFactors();
-        const totp = factors?.totp?.[0];
-        if (error || !totp) return false;
-        const { error: verifyError } = await sb.auth.mfa.challengeAndVerify({ factorId: totp.id, code: code.trim() });
-        return !verifyError;
+        const factors = await withTimeout(sb.auth.mfa.listFactors());
+        const totp = factors?.data?.totp?.[0];
+        if (!factors || factors.error || !totp) return false;
+        const res = await withTimeout(sb.auth.mfa.challengeAndVerify({ factorId: totp.id, code: code.trim() }));
+        return !!res && !res.error;
     } catch {
         return false;
     }

@@ -62,6 +62,19 @@ describe('syncEngine × 2FA', () => {
         expect(readIds('favoriteStreams')).toEqual(['A']);
     });
 
+    it('M7 查不出要不要 2FA 時不讀雲端、標記失敗', async () => {
+        login();
+        setLocal({ ...empty, favorites: [fav('A')] });
+        vi.mocked(needsMfa).mockResolvedValue(null);
+
+        expect(await syncNow()).toBe(false);
+
+        expect(fetchAll).not.toHaveBeenCalled();
+        expect(applyChanges).not.toHaveBeenCalled();
+        expect(status()).toBe('error');
+        expect(readIds('favoriteStreams')).toEqual(['A']);
+    });
+
     it('M2 不需要 2FA 照舊同步', async () => {
         login();
         setLocal({ ...empty, favorites: [fav('A')] });
