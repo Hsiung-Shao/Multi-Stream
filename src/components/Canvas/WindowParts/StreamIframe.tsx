@@ -45,11 +45,14 @@ export function StreamIframe({
     // 上次套用給播放器的值與時間：輪詢讀到的實際值跟它比，才知道是不是使用者在播放器裡改的
     const driftRef = useRef<DriftState>({ applied: { volume, muted: isMuted }, appliedAt: 0, pending: null });
     const readyRef = useRef(false);
+    // 上次套用時頁面是否已被使用者互動過：還沒互動時瀏覽器會擋開聲音，那之後讀到的靜音不是使用者按的
+    const appliedActivatedRef = useRef(true);
     const onAudioDriftRef = useRef(onAudioDrift);
     onAudioDriftRef.current = onAudioDrift;
     const apply = (player: any, v: number, m: boolean) => {
         applyVolume(player, v, m, streamData.platform);
         driftRef.current = { applied: { volume: v, muted: m }, appliedAt: Date.now(), pending: null };
+        appliedActivatedRef.current = navigator.userActivation?.hasBeenActive ?? true;
     };
 
     // Track initialization state to prevent double creation
@@ -155,15 +158,34 @@ export function StreamIframe({
             const { report, next } = detectAudioDrift(state, read, Date.now());
             driftRef.current = next;
             if (!report) return;
-            // 頁面沒被互動過（瀏覽器擋自動播放聲音）的靜音不是使用者按的、不採用的也一樣：拉回目前設定
-            const activated = navigator.userActivation?.hasBeenActive ?? true;
-            if (!isUserDrift(report, state.applied, activated) || onAudioDriftRef.current?.(report) === false) {
+            // 套用時頁面還沒被互動過（瀏覽器擋開聲音）：這個靜音不是使用者按的，不寫回；等第一次互動時重新套用（下方 effect）
+            if (!isUserDrift(report, state.applied, appliedActivatedRef.current)) return;
+            // 不採用（播放器音量超過總音量上限）：拉回目前設定
+            if (onAudioDriftRef.current?.(report) === false) {
                 const { volume: v, isMuted: m } = latestAudioRef.current;
                 apply(player, v, m);
             }
         }, DRIFT_POLL_MS);
         return () => clearInterval(timer);
     }, [pollDrift, streamData.platform]);
+
+    // 頁面第一次被使用者點擊或按鍵時重新套用一次：載入時被瀏覽器擋下的開聲音，這時才會成功（不用定時重試）
+    useEffect(() => {
+        if (!pollDrift || (navigator.userActivation?.hasBeenActive ?? true)) return;
+        const onFirst = () => {
+            const player = playerRef.current;
+            if (!player || !readyRef.current) return;
+            const { volume: v, isMuted: m } = latestAudioRef.current;
+            apply(player, v, m);
+        };
+        const opts = { capture: true, once: true } as const;
+        window.addEventListener('pointerdown', onFirst, opts);
+        window.addEventListener('keydown', onFirst, opts);
+        return () => {
+            window.removeEventListener('pointerdown', onFirst, opts);
+            window.removeEventListener('keydown', onFirst, opts);
+        };
+    }, [pollDrift]);
 
     // Fix: Handle Page Visibility (Twitch Background Throttling & Resource Spike)
     useEffect(() => {

@@ -20,6 +20,8 @@ describe('R1 輸入框按 Enter／Esc 後交出焦點', () => {
         const { onCommit, input } = setup();
         fireEvent.change(input, { target: { value: '30' } });
         fireEvent.keyDown(input, { key: 'Enter' });
+        // review 第 2 輪：commit 後 blur 又觸發 onBlur 會套用第二次，總音量會被呼叫兩次全部靜音
+        expect(onCommit).toHaveBeenCalledTimes(1);
         expect(onCommit).toHaveBeenCalledWith(30);
         expect(document.activeElement).not.toBe(input);
     });
@@ -37,7 +39,7 @@ describe('R1 輸入框按 Enter／Esc 後交出焦點', () => {
     });
 });
 
-describe('R2 頁面沒被互動過時，「變靜音」不算使用者操作', () => {
+describe('R2 上次套用時頁面還沒被互動過，「變靜音」不算使用者操作', () => {
     const applied = { volume: 50, muted: false };
     it('沒互動過：回報變靜音不採用', () => {
         expect(isUserDrift({ volume: 50, muted: true }, applied, false)).toBe(false);
@@ -72,6 +74,13 @@ describe('R3 syncAudioDrift 回寫分支', () => {
 
     it('播放器音量調得比總音量高：不採用（回 false，讓播放器被拉回）', () => {
         expect(syncAudioDrift(ID, { volume: 80, muted: false })).toBe(false);
+        expect(cur().volume).toBe(100);
+    });
+
+    it('靜音中、播放器記住的音量比總音量高時解除靜音：照常寫入解除，只略過音量', () => {
+        useStreamStore.getState().updateStream(ID, { isMuted: true });
+        expect(syncAudioDrift(ID, { volume: 100, muted: false })).toBe(true);
+        expect(cur().isMuted).toBe(false);
         expect(cur().volume).toBe(100);
     });
 

@@ -15,7 +15,7 @@ export function VolumeNumberInput({ value, onCommit, label, dimmed }: {
     useEffect(() => { setDraft(String(value)); }, [value]);
 
     const commit = () => {
-        if (skipCommit.current) { skipCommit.current = false; return; }
+        if (skipCommit.current) return;
         const n = Number(draft.trim());
         if (draft.trim() === '' || !Number.isFinite(n)) { setDraft(String(value)); return; }
         const v = Math.max(0, Math.min(100, Math.round(n)));
@@ -34,8 +34,16 @@ export function VolumeNumberInput({ value, onCommit, label, dimmed }: {
                 onBlur={commit}
                 onKeyDown={e => {
                     // 套用或還原後交出焦點：面板收起只是隱藏，焦點留在框裡會讓全站快捷鍵失效
-                    if (e.key === 'Enter') { e.preventDefault(); commit(); e.currentTarget.blur(); }
-                    else if (e.key === 'Escape') { skipCommit.current = true; setDraft(String(value)); e.currentTarget.blur(); }
+                    // blur 會同步觸發 onBlur（同樣會套用）：套用或還原後，在「略過這次離開」的旗標下 blur，
+                    // 旗標用完立刻放掉（輸入框沒有焦點時 blur 不會觸發 onBlur，旗標不能留到下一次）
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        commit();
+                        skipCommit.current = true; e.currentTarget.blur(); skipCommit.current = false;
+                    } else if (e.key === 'Escape') {
+                        setDraft(String(value));
+                        skipCommit.current = true; e.currentTarget.blur(); skipCommit.current = false;
+                    }
                     else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
                         e.preventDefault();
                         const v = Math.max(0, Math.min(100, value + (e.key === 'ArrowUp' ? 1 : -1)));

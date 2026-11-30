@@ -8,14 +8,19 @@ export function syncAudioDrift(streamId: number, actual: AudioState): boolean {
     const cur = useStreamStore.getState().streams.find(s => s.id === streamId);
     if (!cur) return true;
     const patch: { isMuted?: boolean; volume?: number } = {};
-    if (actual.muted !== (cur.isMuted ?? false)) patch.isMuted = actual.muted;
+    const mutedChanged = actual.muted !== (cur.isMuted ?? false);
+    if (mutedChanged) patch.isMuted = actual.muted;
     // 靜音時播放器的音量沒有意義（我們靜音時不會設音量），只在有聲音時換算回每路音量
     if (!actual.muted) {
         const master = useUIStore.getState().masterVolume;
-        // 總音量是上限：播放器被調得比它大，store 表達不了，拉回去才不會面板顯示錯的數字
-        if (master > 0 && actual.volume > master) return false;
-        const v = toStreamVolume(actual.volume, master);
-        if (v !== null && v !== (cur.volume ?? 100)) patch.volume = v;
+        if (master > 0 && actual.volume > master) {
+            // 總音量是上限：播放器被調得比它大，store 表達不了。
+            // 同時解除了靜音就照常寫入解除（音量 effect 會用換算後的值把播放器拉回上限內）；只調音量就回 false 讓呼叫端拉回
+            if (!mutedChanged) return false;
+        } else {
+            const v = toStreamVolume(actual.volume, master);
+            if (v !== null && v !== (cur.volume ?? 100)) patch.volume = v;
+        }
     }
     if (patch.isMuted !== undefined || patch.volume !== undefined) useStreamStore.getState().updateStream(streamId, patch);
     return true;
