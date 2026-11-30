@@ -126,10 +126,12 @@ async function pushLocal(): Promise<boolean> {
     const state = useSyncStatus.getState().state;
     if (!uid || state === 'needs_choice' || state === 'needs_mfa') return false;
     const snapshot = readSnapshot(uid);
-    // 還沒完整同步過，或上次失敗（可能是 2FA 沒過：RLS 擋下的刪除會刪 0 列卻不報錯）：走完整流程重新判斷
-    if (!snapshot || state === 'error') return syncNow();
+    if (!snapshot) return syncNow(); // 還沒完整同步過：走完整流程
     const result = mergeSync(readLocal(), snapshot, snapshot);
+    // 沒有實質差異（例如開台檢查只改了觀看人數）就不動雲端，失敗狀態下也不重新下載
     if (isEmpty(result)) return true;
+    // 上次失敗（可能是 2FA 沒過：RLS 擋下的刪除會刪 0 列卻不報錯）：走完整流程重新判斷
+    if (state === 'error') return syncNow();
     const ok = await applyChanges(uid, result.upsert, result.remove);
     if (ok) { saveSnapshot(uid, result.local); void backupNow(); }
     setStatus(ok ? 'ok' : 'error');
