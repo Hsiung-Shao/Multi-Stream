@@ -29,6 +29,8 @@ const controlPanel = {
   'uncategorized': 'Uncategorized',
   'mediaControl': 'Media Control',
   'masterVolume': 'Master Volume',
+  'masterVolumeValue': 'Master volume value',
+  'streamVolumeValue': '#{{index}} {{name}} volume value',
   'masterVolumeDoubleClickHint': 'Double-click to unmute all individually muted streams',
   'muteAll': 'Mute All',
   'unmuteAll': 'Unmute All',

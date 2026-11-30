@@ -29,6 +29,8 @@ const controlPanel = {
   'uncategorized': '未分类',
   'mediaControl': '媒体控制',
   'masterVolume': '总音量',
+  'masterVolumeValue': '总音量数值',
+  'streamVolumeValue': '#{{index}} {{name}} 音量数值',
   'masterVolumeDoubleClickHint': '双击此处可解除所有直播的单独静音',
   'muteAll': '全部静音',
   'unmuteAll': '解除静音',

@@ -20,20 +20,23 @@ function renderItem(volume: number | undefined, masterMuted = false) {
     );
 }
 
+// 2026-11-30 起百分比文字改成可輸入的數字框（站上留言要求），斷言改讀輸入框的值
+const volumeInput = () => screen.getByLabelText('controlPanel:streamVolumeValue') as HTMLInputElement;
+
 describe('StreamListItem 音量顯示', () => {
-    it('音量 0 → 顯示 0%', () => {
+    it('音量 0 → 輸入框顯示 0，不是 100', () => {
         renderItem(0);
-        expect(screen.getByText('0%')).toBeTruthy();
-        expect(screen.queryByText('100%')).toBeNull();
+        expect(volumeInput().value).toBe('0');
     });
 
-    it('總靜音時括號內也顯示真實的 0%', () => {
+    it('總靜音時輸入框仍顯示這一路自己的音量並變暗', () => {
         renderItem(0, true);
-        expect(screen.getByText('0% (0%)')).toBeTruthy();
+        expect(volumeInput().value).toBe('0');
+        expect(volumeInput().closest('span')?.className).toContain('opacity-50');
     });
 
-    it('沒設定音量 → 預設 100%', () => {
+    it('沒設定音量 → 預設 100', () => {
         renderItem(undefined);
-        expect(screen.getByText('100%')).toBeTruthy();
+        expect(volumeInput().value).toBe('100');
     });
 });

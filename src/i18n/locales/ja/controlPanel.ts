@@ -29,6 +29,8 @@ const controlPanel = {
   'uncategorized': '未分類',
   'mediaControl': 'メディア制御',
   'masterVolume': 'マスターボリューム',
+  'masterVolumeValue': 'マスターボリュームの値',
+  'streamVolumeValue': '#{{index}} {{name}} のボリューム値',
   'masterVolumeDoubleClickHint': 'ダブルクリックで個別ミュートをすべて解除',
   'muteAll': 'すべてミュート',
   'unmuteAll': 'ミュート解除',

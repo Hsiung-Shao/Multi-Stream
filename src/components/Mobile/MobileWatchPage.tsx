@@ -6,6 +6,7 @@ import { Volume2, VolumeX, X, Tv, ChevronDown, ChevronUp } from 'lucide-react';
 import { Slider } from '../ui/slider';
 import { cn } from '../ui/utils';
 import { StreamIframe } from '../Canvas/WindowParts/StreamIframe';
+import { syncAudioDrift } from '../Canvas/WindowParts/syncAudioDrift';
 
 interface MobileWatchPageProps {
     isLandscape?: boolean;
@@ -98,6 +99,7 @@ export function MobileWatchPage({ isLandscape = false }: MobileWatchPageProps) {
                                         streamData={stream}
                                         volume={audio.volume}
                                         isMuted={audio.muted}
+                                        onAudioDrift={(x) => syncAudioDrift(stream.id, x)}
                                     />
                                 </div>
 
@@ -167,6 +169,7 @@ export function MobileWatchPage({ isLandscape = false }: MobileWatchPageProps) {
                                 streamData={stream}
                                 volume={audio.volume}
                                 isMuted={audio.muted}
+                                onAudioDrift={(x) => syncAudioDrift(stream.id, x)}
                             />
                         </div>
 

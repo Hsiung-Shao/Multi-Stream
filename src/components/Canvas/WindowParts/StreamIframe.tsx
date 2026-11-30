@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { usePlayerStore } from '../../../store/playerStore';
 import { apiLoader } from '../../../utils/apiLoader';
 import { StreamData } from '../../../utils/streamUtils';
+import { detectAudioDrift, type AudioState, type DriftState } from './audioDrift';
 
 interface StreamIframeProps {
     streamData: StreamData;
@@ -10,7 +11,12 @@ interface StreamIframeProps {
     onReady?: () => void;
     onError?: (error: string) => void;
     className?: string; // Allow styling from parent
+    /** 使用者在播放器裡自己按了靜音或調音量（store 不知道）時回報實際值；有傳才輪詢 */
+    onAudioDrift?: (actual: AudioState) => void;
 }
+
+// 讀播放器實際狀態的頻率：讀的是嵌入 API 的快取，不送網路請求
+const DRIFT_POLL_MS = 1000;
 
 declare global {
     interface Window {
@@ -25,7 +31,8 @@ export function StreamIframe({
     isMuted,
     onReady,
     onError,
-    className
+    className,
+    onAudioDrift,
 }: StreamIframeProps) {
     const registerPlayer = usePlayerStore(s => s.registerPlayer);
     const unregisterPlayer = usePlayerStore(s => s.unregisterPlayer);
@@ -35,6 +42,15 @@ export function StreamIframe({
     // 使用者在播放器就緒前就按了取消靜音，READY 會拿舊值把它蓋回靜音。一律讀最新值。
     const latestAudioRef = useRef({ volume, isMuted });
     latestAudioRef.current = { volume, isMuted };
+    // 上次套用給播放器的值與時間：輪詢讀到的實際值跟它比，才知道是不是使用者在播放器裡改的
+    const driftRef = useRef<DriftState>({ applied: { volume, muted: isMuted }, appliedAt: 0, pending: null });
+    const readyRef = useRef(false);
+    const onAudioDriftRef = useRef(onAudioDrift);
+    onAudioDriftRef.current = onAudioDrift;
+    const apply = (player: any, v: number, m: boolean) => {
+        applyVolume(player, v, m, streamData.platform);
+        driftRef.current = { applied: { volume: v, muted: m }, appliedAt: Date.now(), pending: null };
+    };
 
     // Track initialization state to prevent double creation
     const isInitializingRef = useRef(false);
@@ -99,6 +115,7 @@ export function StreamIframe({
             if (!entry || entry.player === playerRef.current) {
                 unregisterPlayer(streamData.id);
             }
+            readyRef.current = false;
 
             // Cleanup Player Instance
             if (playerRef.current) {
@@ -119,9 +136,28 @@ export function StreamIframe({
     // Fix: Add useEffect for volume and mute updates
     useEffect(() => {
         if (playerRef.current) {
-            applyVolume(playerRef.current, volume, isMuted, streamData.platform);
+            apply(playerRef.current, volume, isMuted);
         }
     }, [volume, isMuted, streamData.platform]);
+
+    // 播放器內部改了靜音或音量 → 回報給父層寫回 store（媒體控制面板才不會顯示錯的狀態）
+    const pollDrift = !!onAudioDrift;
+    useEffect(() => {
+        if (!pollDrift) return;
+        const timer = setInterval(() => {
+            const player = playerRef.current;
+            if (!player || !readyRef.current || document.visibilityState === 'hidden') return;
+            const actual = readAudio(player, streamData.platform);
+            if (!actual) return;
+            // 兩邊都靜音時音量不比：我們靜音時不設音量，播放器的音量可能是舊值
+            const state = driftRef.current;
+            const read = actual.muted && state.applied.muted ? { ...actual, volume: state.applied.volume } : actual;
+            const { report, next } = detectAudioDrift(state, read, Date.now());
+            driftRef.current = next;
+            if (report) onAudioDriftRef.current?.(report);
+        }, DRIFT_POLL_MS);
+        return () => clearInterval(timer);
+    }, [pollDrift, streamData.platform]);
 
     // Fix: Handle Page Visibility (Twitch Background Throttling & Resource Spike)
     useEffect(() => {
@@ -233,7 +269,8 @@ export function StreamIframe({
         player.addEventListener(window.Twitch.Player.READY, () => {
             if (isCancelled()) return;
             const { volume: v, isMuted: m } = latestAudioRef.current;
-            applyVolume(player, v, m, 'twitch');
+            apply(player, v, m);
+            readyRef.current = true;
             onReady?.();
         });
     };
@@ -269,7 +306,8 @@ export function StreamIframe({
                     playerRef.current = event.target;
                     handleYouTubeLiveSeek(event.target);
                     const { volume: v, isMuted: m } = latestAudioRef.current;
-                    applyVolume(event.target, v, m, 'youtube');
+                    apply(event.target, v, m);
+                    readyRef.current = true;
                     registerPlayer(streamData.id, { type: 'youtube', player: event.target });
                     onReady?.();
                 },
@@ -313,6 +351,21 @@ function applyVolume(player: any, vol: number, muted: boolean, platform: string)
     } catch (e) {
         // Ignore errors if player not ready
     }
+}
+
+/** 讀播放器目前的實際靜音與音量（0–100）；播放器還沒準備好或方法不存在回 null */
+function readAudio(player: any, platform: string): AudioState | null {
+    try {
+        if (platform === 'twitch') {
+            if (typeof player.getMuted !== 'function' || typeof player.getVolume !== 'function') return null;
+            return { muted: !!player.getMuted(), volume: Math.round(Number(player.getVolume()) * 100) };
+        }
+        if (platform === 'youtube') {
+            if (typeof player.isMuted !== 'function' || typeof player.getVolume !== 'function') return null;
+            return { muted: !!player.isMuted(), volume: Math.round(Number(player.getVolume())) };
+        }
+    } catch { /* 播放器已卸載 */ }
+    return null;
 }
 
 function getTwitchParents() {

@@ -1,6 +1,7 @@
 import { Volume2, VolumeX, RefreshCw, X, ChevronUp, ChevronDown, GripVertical } from 'lucide-react';
 import { Button } from '../ui/button';
 import { Slider } from '../ui/slider';
+import { VolumeNumberInput } from './VolumeNumberInput';
 import { cn } from '../ui/utils';
 import { StreamData } from '../../utils/streamUtils';
 import { TFunction } from 'i18next';
@@ -149,9 +150,13 @@ export const StreamListItem = ({
                         step={1}
                         className="flex-1 [&_[data-slot=slider-range]]:bg-cyan-400 [&_[data-slot=slider-thumb]]:border-cyan-400"
                     />
-                    <span className="text-xs min-w-[40px] text-right text-cyan-400">
-                        {masterMuted ? `0% (${stream.volume ?? 100}%)` : `${stream.volume ?? 100}%`}
-                    </span>
+                    {/* 總靜音時仍顯示這一路自己的音量，以變暗表示目前聽不到 */}
+                    <VolumeNumberInput
+                        value={stream.volume ?? 100}
+                        dimmed={masterMuted || stream.isMuted}
+                        label={t('controlPanel:streamVolumeValue', { index: index + 1, name: getStreamDisplayName(stream) })}
+                        onCommit={(v) => onVolumeChange(stream.id, v)}
+                    />
                 </div>
             </div>
         </div>

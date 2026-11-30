@@ -8,6 +8,7 @@ import { GripHorizontal, X, RefreshCw, Maximize2, Minimize2, Star, MessageSquare
 import { useTranslation } from 'react-i18next';
 import { WindowRenderProps } from '../Canvas';
 import { StreamIframe } from '../Canvas/WindowParts/StreamIframe';
+import { syncAudioDrift } from '../Canvas/WindowParts/syncAudioDrift';
 import { StreamChat } from '../StreamChat';
 import { ChatPopoutButton } from '../ChatPopoutButton';
 import { Button } from '../ui/button';
@@ -145,6 +146,9 @@ export const CanvasStreamContent = memo(function CanvasStreamContent({
     // Requirement: Individual Mute > Master Mute (Priority).
     // ...
     const effectiveMuted = stream.isMuted ?? false;
+
+    // 使用者在播放器裡自己按靜音或調音量：寫回 store
+    const handleAudioDrift = useCallback((a: { volume: number; muted: boolean }) => syncAudioDrift(stream.id, a), [stream.id]);
 
     const title = useMemo(() => {
         return stream.displayName || stream.channelId || 'Unknown';
@@ -298,6 +302,7 @@ export const CanvasStreamContent = memo(function CanvasStreamContent({
                         streamData={stream}
                         volume={effectiveVolume}
                         isMuted={effectiveMuted}
+                        onAudioDrift={handleAudioDrift}
                     />
                 )}
             </div>

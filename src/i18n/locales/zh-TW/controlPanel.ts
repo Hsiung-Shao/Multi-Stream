@@ -29,6 +29,8 @@ const controlPanel = {
   'uncategorized': '未分類',
   'mediaControl': '媒體控制',
   'masterVolume': '總音量',
+  'masterVolumeValue': '總音量數值',
+  'streamVolumeValue': '#{{index}} {{name}} 音量數值',
   'masterVolumeDoubleClickHint': '雙擊此處可解除所有串流的個別靜音',
   'muteAll': '全部靜音',
   'unmuteAll': '解除靜音',

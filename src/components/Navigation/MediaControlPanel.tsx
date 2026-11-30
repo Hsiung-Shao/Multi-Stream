@@ -20,6 +20,7 @@ import { ScrollArea } from '../ui/scroll-area';
 import { Label } from '../ui/label';
 import { Sliders, VolumeX, Volume2 } from 'lucide-react';
 import { StreamListItem } from './StreamListItem';
+import { VolumeNumberInput } from './VolumeNumberInput';
 import { useUIStore } from '../../store/useUIStore';
 import { useStreamStore } from '../../store/useStreamStore';
 import { track } from '../../utils/analytics';
@@ -106,6 +107,18 @@ export const MediaControlPanel = ({ isExpanded, onMouseLeave, variant = 'popover
         setMasterMuted(next);
         useStreamStore.getState().setAllMuted(next);
         track.toggleMuteAll(next);
+    };
+
+    // 總音量（滑桿與數字輸入共用）：拉到 0 自動全部靜音，從靜音拉回大於 0 自動解除
+    const applyMasterVolume = (newVal: number) => {
+        setMasterVolume(newVal);
+        if (newVal === 0 && !masterMuted) {
+            setMasterMuted(true);
+            useStreamStore.getState().setAllMuted(true);
+        } else if (newVal > 0 && masterMuted) {
+            setMasterMuted(false);
+            useStreamStore.getState().setAllMuted(false);
+        }
     };
 
     // 處理雙擊總靜音 (解鎖所有的單獨靜音)
@@ -236,9 +249,12 @@ export const MediaControlPanel = ({ isExpanded, onMouseLeave, variant = 'popover
                             {t('controlPanel:masterVolume') || '總音量'}
                         </Label>
                         <div className="flex items-center gap-2">
-                            <span className="text-sm min-w-[48px] text-right font-semibold tabular-nums" style={{ color: MEDIA_ACCENT }}>
-                                {masterMuted ? '0%' : `${masterVolume}%`}
-                            </span>
+                            <VolumeNumberInput
+                                value={masterVolume}
+                                dimmed={masterMuted}
+                                label={t('controlPanel:masterVolumeValue')}
+                                onCommit={applyMasterVolume}
+                            />
                             <Switch
                                 checked={!masterMuted}
                                 onCheckedChange={(checked: boolean) => {
@@ -258,21 +274,7 @@ export const MediaControlPanel = ({ isExpanded, onMouseLeave, variant = 'popover
                         min={0}
                         max={100}
                         step={1}
-                        onValueChange={(value) => {
-                            const newVal = value[0];
-                            setMasterVolume(newVal);
-
-                            // Volume 0 -> Auto Mute (Batch)
-                            if (newVal === 0 && !masterMuted) {
-                                setMasterMuted(true);
-                                useStreamStore.getState().setAllMuted(true);
-                            }
-                            // Volume > 0 -> Auto Unmute (Batch) from Muted state
-                            else if (newVal > 0 && masterMuted) {
-                                setMasterMuted(false);
-                                useStreamStore.getState().setAllMuted(false);
-                            }
-                        }}
+                        onValueChange={(value) => applyMasterVolume(value[0])}
                         className="w-full [&_[data-slot=slider-range]]:bg-cyan-400 [&_[data-slot=slider-thumb]]:border-cyan-400"
                     />
                 </div>
