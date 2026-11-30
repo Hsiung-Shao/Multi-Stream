@@ -30,3 +30,13 @@ export function toStreamVolume(actual: number, master: number): number | null {
     if (master <= 0) return null;
     return Math.max(0, Math.min(100, Math.round((actual * 100) / master)));
 }
+
+/**
+ * 「變靜音」要頁面被使用者互動過才算使用者操作：沒互動過的頁面，瀏覽器會擋自動播放聲音，
+ * 播放器被迫維持靜音，不能當成使用者按的（否則會寫進 store 並存檔，之後解除全部靜音也救不回）。
+ * 使用者在播放器 iframe 裡點擊，互動狀態也會傳到上層頁面，所以真的在播放器裡按的靜音不受影響。
+ */
+export function isUserDrift(report: AudioState, applied: AudioState, userActivated: boolean): boolean {
+    if (report.muted && !applied.muted) return userActivated;
+    return true;
+}

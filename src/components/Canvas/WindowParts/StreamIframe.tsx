@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { usePlayerStore } from '../../../store/playerStore';
 import { apiLoader } from '../../../utils/apiLoader';
 import { StreamData } from '../../../utils/streamUtils';
-import { detectAudioDrift, type AudioState, type DriftState } from './audioDrift';
+import { detectAudioDrift, isUserDrift, type AudioState, type DriftState } from './audioDrift';
 
 interface StreamIframeProps {
     streamData: StreamData;
@@ -11,8 +11,8 @@ interface StreamIframeProps {
     onReady?: () => void;
     onError?: (error: string) => void;
     className?: string; // Allow styling from parent
-    /** 使用者在播放器裡自己按了靜音或調音量（store 不知道）時回報實際值；有傳才輪詢 */
-    onAudioDrift?: (actual: AudioState) => void;
+    /** 使用者在播放器裡自己按了靜音或調音量（store 不知道）時回報實際值；有傳才輪詢。回 false 表示不採用，會把播放器拉回目前設定 */
+    onAudioDrift?: (actual: AudioState) => boolean;
 }
 
 // 讀播放器實際狀態的頻率：讀的是嵌入 API 的快取，不送網路請求
@@ -154,7 +154,13 @@ export function StreamIframe({
             const read = actual.muted && state.applied.muted ? { ...actual, volume: state.applied.volume } : actual;
             const { report, next } = detectAudioDrift(state, read, Date.now());
             driftRef.current = next;
-            if (report) onAudioDriftRef.current?.(report);
+            if (!report) return;
+            // 頁面沒被互動過（瀏覽器擋自動播放聲音）的靜音不是使用者按的、不採用的也一樣：拉回目前設定
+            const activated = navigator.userActivation?.hasBeenActive ?? true;
+            if (!isUserDrift(report, state.applied, activated) || onAudioDriftRef.current?.(report) === false) {
+                const { volume: v, isMuted: m } = latestAudioRef.current;
+                apply(player, v, m);
+            }
         }, DRIFT_POLL_MS);
         return () => clearInterval(timer);
     }, [pollDrift, streamData.platform]);

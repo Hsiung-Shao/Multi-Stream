@@ -190,7 +190,8 @@ export const RoomShell = () => {
                     <PopoverTrigger asChild>
                         <BarButton aria-label={t('room.media')} pressed={mediaOpen}><SlidersHorizontal size={16} /> {t('room.media')}</BarButton>
                     </PopoverTrigger>
-                    <PopoverContent side="top" align="center" sideOffset={10} className="z-[60] w-[340px] max-h-[70vh] overflow-y-auto border-white/10 bg-[#0f1119] p-0 text-white">
+                    <PopoverContent side="top" align="center" sideOffset={10} className="z-[60] w-[340px] max-h-[70vh] overflow-y-auto border-white/10 bg-[#0f1119] p-0 text-white"
+                        onEscapeKeyDown={(e: KeyboardEvent) => { if (document.activeElement instanceof HTMLInputElement) e.preventDefault(); }}>
                         <MediaControlPanel variant="inline" isExpanded />
                     </PopoverContent>
                 </Popover>
