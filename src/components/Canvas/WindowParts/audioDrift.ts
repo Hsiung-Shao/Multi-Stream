@@ -36,7 +36,9 @@ export function toStreamVolume(actual: number, master: number): number | null {
  * 播放器被迫維持靜音，不能當成使用者按的（否則會寫進 store 並存檔，之後解除全部靜音也救不回）。
  * 使用者在播放器 iframe 裡點擊，互動狀態也會傳到上層頁面，所以真的在播放器裡按的靜音不受影響。
  */
-export function isUserDrift(report: AudioState, applied: AudioState, userActivated: boolean): boolean {
-    if (report.muted && !applied.muted) return userActivated;
+export function isUserDrift(report: AudioState, applied: AudioState, appliedActivated: boolean, nowActivated = false): boolean {
+    // 「現在已互動」也算：頁面上的互動會先重新套用（StreamIframe 的首次互動監聽），
+    // 走到這裡還「現在已互動」的，互動只會來自播放器 iframe 內，也就是使用者自己在播放器裡按的
+    if (report.muted && !applied.muted) return appliedActivated || nowActivated;
     return true;
 }

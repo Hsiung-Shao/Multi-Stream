@@ -47,6 +47,10 @@ describe('R2 上次套用時頁面還沒被互動過，「變靜音」不算使�
     it('互動過：回報變靜音採用', () => {
         expect(isUserDrift({ volume: 50, muted: true }, applied, true)).toBe(true);
     });
+    it('上次套用時沒互動、現在已互動（使用者在播放器裡按的）：回報變靜音採用', () => {
+        // review 第 3 輪：只看套用當下會把使用者在播放器裡按的第一個靜音當成瀏覽器擋的
+        expect(isUserDrift({ volume: 50, muted: true }, applied, false, true)).toBe(true);
+    });
     it('沒互動過：解除靜音或改音量仍採用', () => {
         expect(isUserDrift({ volume: 50, muted: false }, { volume: 50, muted: true }, false)).toBe(true);
         expect(isUserDrift({ volume: 80, muted: false }, applied, false)).toBe(true);

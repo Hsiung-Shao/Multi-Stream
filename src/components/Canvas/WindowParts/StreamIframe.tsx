@@ -159,7 +159,7 @@ export function StreamIframe({
             driftRef.current = next;
             if (!report) return;
             // 套用時頁面還沒被互動過（瀏覽器擋開聲音）：這個靜音不是使用者按的，不寫回；等第一次互動時重新套用（下方 effect）
-            if (!isUserDrift(report, state.applied, appliedActivatedRef.current)) return;
+            if (!isUserDrift(report, state.applied, appliedActivatedRef.current, navigator.userActivation?.hasBeenActive ?? true)) return;
             // 不採用（播放器音量超過總音量上限）：拉回目前設定
             if (onAudioDriftRef.current?.(report) === false) {
                 const { volume: v, isMuted: m } = latestAudioRef.current;
@@ -172,19 +172,22 @@ export function StreamIframe({
     // 頁面第一次被使用者點擊或按鍵時重新套用一次：載入時被瀏覽器擋下的開聲音，這時才會成功（不用定時重試）
     useEffect(() => {
         if (!pollDrift || (navigator.userActivation?.hasBeenActive ?? true)) return;
+        // 觸控的 pointerdown、Esc 這類事件瀏覽器不算互動：還沒被標成已互動就繼續等（用 pointerup，觸控放開才算）
         const onFirst = () => {
+            if (!(navigator.userActivation?.hasBeenActive ?? true)) return;
+            remove();
             const player = playerRef.current;
             if (!player || !readyRef.current) return;
             const { volume: v, isMuted: m } = latestAudioRef.current;
             apply(player, v, m);
         };
-        const opts = { capture: true, once: true } as const;
-        window.addEventListener('pointerdown', onFirst, opts);
-        window.addEventListener('keydown', onFirst, opts);
-        return () => {
-            window.removeEventListener('pointerdown', onFirst, opts);
-            window.removeEventListener('keydown', onFirst, opts);
+        const remove = () => {
+            window.removeEventListener('pointerup', onFirst, true);
+            window.removeEventListener('keydown', onFirst, true);
         };
+        window.addEventListener('pointerup', onFirst, true);
+        window.addEventListener('keydown', onFirst, true);
+        return remove;
     }, [pollDrift]);
 
     // Fix: Handle Page Visibility (Twitch Background Throttling & Resource Spike)
