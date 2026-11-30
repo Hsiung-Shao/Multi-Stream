@@ -94,7 +94,7 @@ describe('換帳號：本機收藏屬於另一個帳號時先問', () => {
     async function setup() {
         const fetchAll = vi.fn(async () => data({ favorites: [fav('cloudB')] }));
         const applyChanges = vi.fn(async () => true);
-        vi.doMock('../../../../src/features/favorites/cloudSync/remote', () => ({ fetchAll, applyChanges }));
+        vi.doMock('../../../../src/features/favorites/cloudSync/remote', () => ({ fetchAll, applyChanges, needsMfa: async () => false }));
         const engine = await import('../../../../src/features/favorites/cloudSync/syncEngine');
         const { useAuthStore } = await import('../../../../src/features/auth/authStore');
         useAuthStore.setState({ status: 'authed', user: { id: 'userB', displayName: 'B', providers: [] } });

@@ -33,6 +33,33 @@ export async function fetchAll(userId: string): Promise<SyncData | null> {
     }
 }
 
+/** 帳號綁了 2FA 但這次登入只到 aal1：收藏表的 RLS 會擋（讀到 0 筆、寫入 403），要先驗證 */
+export async function needsMfa(): Promise<boolean> {
+    const sb = await getSupabase();
+    if (!sb) return false;
+    try {
+        const { data, error } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+        return !error && data.nextLevel === 'aal2' && data.currentLevel !== 'aal2';
+    } catch {
+        return false;
+    }
+}
+
+/** 用驗證器的 6 位數字把 session 升到 aal2（流程同後台登入） */
+export async function verifyMfa(code: string): Promise<boolean> {
+    const sb = await getSupabase();
+    if (!sb) return false;
+    try {
+        const { data: factors, error } = await sb.auth.mfa.listFactors();
+        const totp = factors?.totp?.[0];
+        if (error || !totp) return false;
+        const { error: verifyError } = await sb.auth.mfa.challengeAndVerify({ factorId: totp.id, code: code.trim() });
+        return !verifyError;
+    } catch {
+        return false;
+    }
+}
+
 /** 先刪除，再寫分類與標籤（收藏會參照它們），最後寫收藏 */
 export async function applyChanges(
     userId: string,

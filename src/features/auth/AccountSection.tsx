@@ -1,5 +1,5 @@
 /** 設定頁的「帳號」卡片：未登入顯示三種登入方式；已登入顯示名稱、登出、刪除帳號 */
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../../components/ui/button';
 import {
@@ -7,13 +7,51 @@ import {
     AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '../../components/ui/alert-dialog';
 import { useAuthStore, signIn, signOut, deleteAccount, type AuthProvider } from './authStore';
-import { useSyncStatus, resolveAccountSwitch } from '../favorites/cloudSync/syncEngine';
+import { Input } from '../../components/ui/input';
+import { useSyncStatus, resolveAccountSwitch, verifyMfaAndSync } from '../favorites/cloudSync/syncEngine';
 import { LinkedProviders, MySubmissions } from './AccountExtras';
+
+/** 帳號綁了 2FA、這次登入沒驗證：輸入驗證器的 6 位數字後才能同步收藏 */
+function MfaPrompt() {
+    const { t } = useTranslation('common');
+    const [code, setCode] = useState('');
+    const [busy, setBusy] = useState(false);
+    const [failed, setFailed] = useState(false);
+    const submit = async (e: FormEvent) => {
+        e.preventDefault();
+        if (busy) return;
+        setBusy(true);
+        setFailed(false);
+        const ok = await verifyMfaAndSync(code);
+        setBusy(false);
+        if (!ok) { setFailed(true); setCode(''); }
+    };
+    return (
+        <form onSubmit={submit} className="space-y-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3">
+            <p className="text-sm text-foreground">{t('auth.sync_needs_mfa')}</p>
+            <div className="flex flex-wrap items-center gap-2">
+                <label htmlFor="mfa-sync-code" className="sr-only">{t('auth.mfa_code')}</label>
+                <Input
+                    id="mfa-sync-code"
+                    value={code}
+                    onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    placeholder="000000"
+                    className="w-28 tabular-nums"
+                />
+                <Button type="submit" size="sm" disabled={busy || code.length !== 6}>{t('auth.mfa_verify')}</Button>
+            </div>
+            {failed && <p role="alert" className="text-sm text-red-500">{t('auth.mfa_failed')}</p>}
+        </form>
+    );
+}
 
 /** 收藏同步狀態；本機收藏屬於另一個帳號時讓使用者選併入或改用雲端 */
 function SyncStatus() {
     const { t } = useTranslation('common');
     const state = useSyncStatus(s => s.state);
+    if (state === 'needs_mfa') return <MfaPrompt />;
     if (state === 'needs_choice') {
         return (
             <div role="alert" className="space-y-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3">

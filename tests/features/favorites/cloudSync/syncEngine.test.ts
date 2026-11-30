@@ -5,6 +5,7 @@ import type { SyncData } from '../../../../src/features/favorites/cloudSync/merg
 vi.mock('../../../../src/features/favorites/cloudSync/remote', () => ({
     fetchAll: vi.fn(),
     applyChanges: vi.fn(),
+    needsMfa: vi.fn(async () => false),
 }));
 
 import { fetchAll, applyChanges } from '../../../../src/features/favorites/cloudSync/remote';
