@@ -58,7 +58,7 @@ function merge3<T extends { id: string }>(
 const keepLocalExtras = <T extends object>(r: T, l: T | undefined): T => (l ? { ...l, ...r } : r);
 
 /** 同一個頻道的身分（各裝置的收藏 id 是隨機產生的，只能靠頻道判斷是不是同一筆） */
-const identity = (f: FavoriteStream) => `${f.platform}:${(f.channelId || f.videoId || f.url || '').toLowerCase()}`;
+export const identity = (f: FavoriteStream) => `${f.platform}:${(f.channelId || f.videoId || f.url || '').toLowerCase()}`;
 
 /**
  * 本機「快照之後才新增」的項目，若雲端已有同名分類／同一個頻道（id 不同），改用雲端那筆的 id：

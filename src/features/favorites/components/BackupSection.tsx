@@ -12,6 +12,35 @@ import { useState } from 'react';
 import { forgetSyncSnapshots } from '../cloudSync/syncEngine';
 import { listCloudSwitchBackups, mergeBackupInto, type CloudSwitchBackup } from '../cloudSync/switchBackups';
 
+const INVALID_FORMAT = 'invalid_format';
+
+/**
+ * 套用匯入的備份內容。格式不對就丟錯、什麼都不動；格式對才先丟掉同步快照再寫入：
+ * 下一次同步只聯集，備份裡沒有的收藏不會被當成刪除而連雲端一起刪
+ */
+export async function applyImportedBackup(data: any): Promise<void> {
+    if (!data || (!data.version && (!data.favoriteStreams || !Array.isArray(data.favoriteStreams)))) {
+        throw new Error(INVALID_FORMAT);
+    }
+    forgetSyncSnapshots();
+    // 恢復邏輯與原版 FavoritesManager.tsx (Line 694-716) 一致
+    if (data.version) {
+        if (data.userSettings) localStorage.setItem('userSettings', JSON.stringify(data.userSettings));
+        if (data.favoriteStreams) favoritesService.saveFavorites(data.favoriteStreams);
+        if (data.favoriteCategories) favoritesService.saveCategories(data.favoriteCategories);
+        if (data.preference_tags) tagsService.saveTags(data.preference_tags);
+        if (data.multiStreamLayout) localStorage.setItem('multiStreamLayout', JSON.stringify(data.multiStreamLayout));
+        // 舊版備份檔沒有 customLayouts：保留目前的自訂布局，不清空
+        const customLayouts = sanitizeCustomLayouts(data.customLayouts);
+        if (customLayouts) {
+            useStreamStore.setState({ customLayouts });
+            await layoutStorage.saveToBackup(customLayouts);
+        }
+    }
+    tagsService.initializeDefaults();
+    if (backupService.isEnabled()) await backupService.backup();
+}
+
 interface BackupSectionProps {
     onSuccess: (message: string) => void;
     onError: (message: string) => void;
@@ -66,36 +95,14 @@ export function BackupSection({ onSuccess, onError }: BackupSectionProps) {
             try {
                 const text = await file.text();
                 const data = JSON.parse(text);
-                // 先丟掉同步快照：下一次同步只聯集，備份裡沒有的收藏不會被當成刪除而連雲端一起刪
-                forgetSyncSnapshots();
-
-                if (!data.version && (!data.favoriteStreams || !Array.isArray(data.favoriteStreams))) {
-                    throw new Error(t('backup.invalid_format'));
-                }
-
-                // 恢復邏輯與原版 FavoritesManager.tsx (Line 694-716) 一致
-                if (data.version) {
-                    if (data.userSettings) localStorage.setItem('userSettings', JSON.stringify(data.userSettings));
-                    if (data.favoriteStreams) favoritesService.saveFavorites(data.favoriteStreams);
-                    if (data.favoriteCategories) favoritesService.saveCategories(data.favoriteCategories);
-                    if (data.preference_tags) tagsService.saveTags(data.preference_tags);
-                    if (data.multiStreamLayout) localStorage.setItem('multiStreamLayout', JSON.stringify(data.multiStreamLayout));
-                    // 舊版備份檔沒有 customLayouts：保留目前的自訂布局，不清空
-                    const customLayouts = sanitizeCustomLayouts(data.customLayouts);
-                    if (customLayouts) {
-                        useStreamStore.setState({ customLayouts });
-                        await layoutStorage.saveToBackup(customLayouts);
-                    }
-                }
-
-                tagsService.initializeDefaults();
-                if (backupService.isEnabled()) await backupService.backup();
+                await applyImportedBackup(data);
 
                 logEvent('Favorites', 'import_json', 'file_upload');
                 onSuccess(t('backup.import_success'));
                 setTimeout(() => window.location.reload(), 1000); // 重新啟動以載入全新數據庫
             } catch (error) {
-                onError(t('backup.import_error', { error: error instanceof Error ? error.message : t('backup.unknown_error') }));
+                const msg = error instanceof Error ? (error.message === INVALID_FORMAT ? t('backup.invalid_format') : error.message) : t('backup.unknown_error');
+                onError(t('backup.import_error', { error: msg }));
             } finally {
                 setIsProcessing(false);
             }

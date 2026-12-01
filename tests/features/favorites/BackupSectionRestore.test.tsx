@@ -33,3 +33,21 @@ describe('備份頁還原卡片', () => {
         expect(saved).toEqual(['A', 'X']);
     });
 });
+
+describe('匯入流程（review 第 1 輪）', () => {
+    it('R11 匯入有效備份時清掉同步快照、保留擁有者', async () => {
+        const mod = await import('../../../src/features/favorites/components/BackupSection');
+        localStorage.setItem('ms_cloud_sync:u1', '{}');
+        localStorage.setItem('ms_cloud_sync_owner', 'u1');
+        await (mod as unknown as { applyImportedBackup: (d: unknown) => Promise<void> }).applyImportedBackup({ version: '1', favoriteStreams: [] });
+        expect(localStorage.getItem('ms_cloud_sync:u1')).toBeNull();
+        expect(localStorage.getItem('ms_cloud_sync_owner')).toBe('u1');
+    });
+
+    it('R12 格式不對的檔案不清快照', async () => {
+        const mod = await import('../../../src/features/favorites/components/BackupSection');
+        localStorage.setItem('ms_cloud_sync:u1', '{}');
+        await expect((mod as unknown as { applyImportedBackup: (d: unknown) => Promise<void> }).applyImportedBackup({ foo: 1 })).rejects.toThrow();
+        expect(localStorage.getItem('ms_cloud_sync:u1')).toBe('{}');
+    });
+});

@@ -59,7 +59,11 @@ const isEmpty = (r: ReturnType<typeof mergeSync>) =>
  * 丟掉所有帳號的同步快照（不動擁有者）：下一次同步走「第一次同步只聯集、不刪」。
  * 匯入備份前呼叫：否則備份裡沒有的收藏會被當成本機刪除，連雲端與其他裝置一起刪。
  */
+/** 每次丟掉快照就 +1：進行中的同步看到它變了，就不再用（也不寫回）舊快照 */
+let snapshotGen = 0;
+
 export function forgetSyncSnapshots(): void {
+    snapshotGen += 1;
     const keys: string[] = [];
     for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i);
@@ -91,16 +95,21 @@ export function syncNow(): Promise<boolean> {
                 return false;
             }
         }
+        const gen = snapshotGen;
         const snapshot = readSnapshot(uid);
         setStatus('syncing');
         const remote = await fetchAll(uid);
         if (!remote || userId() !== uid) { setStatus('error'); return false; }
         lastPull = Date.now();
-        const result = mergeSync(readLocal(), remote, snapshot);
+        // 讀雲端期間快照被丟掉（匯入備份）：改用聯集，舊快照會把匯入後少掉的收藏當成刪除
+        const result = mergeSync(readLocal(), remote, gen === snapshotGen ? snapshot : null);
         writeLocal(result.local);
         // 空差異時 applyChanges 不會發任何請求
         const ok = await applyChanges(uid, result.upsert, result.remove);
-        if (ok) { saveSnapshot(uid, result.local); localStorage.setItem(OWNER_KEY, uid); }
+        if (ok) {
+            if (gen === snapshotGen) saveSnapshot(uid, result.local);
+            localStorage.setItem(OWNER_KEY, uid);
+        }
         setStatus(ok ? 'ok' : 'error');
         return ok;
     })().finally(() => { running = null; });
@@ -138,6 +147,7 @@ async function pushLocal(): Promise<boolean> {
     const uid = userId();
     const state = useSyncStatus.getState().state;
     if (!uid || state === 'needs_choice' || state === 'needs_mfa') return false;
+    const gen = snapshotGen;
     const snapshot = readSnapshot(uid);
     if (!snapshot) return syncNow(); // 還沒完整同步過：走完整流程
     const result = mergeSync(readLocal(), snapshot, snapshot);
@@ -146,7 +156,11 @@ async function pushLocal(): Promise<boolean> {
     // 上次失敗（可能是 2FA 沒過：RLS 擋下的刪除會刪 0 列卻不報錯）：走完整流程重新判斷
     if (state === 'error') return syncNow();
     const ok = await applyChanges(uid, result.upsert, result.remove);
-    if (ok) { saveSnapshot(uid, result.local); void backupNow(); }
+    if (ok) {
+        // 推送期間快照被丟掉（匯入備份）：不寫回舊的，下一次同步走聯集
+        if (gen === snapshotGen) saveSnapshot(uid, result.local);
+        void backupNow();
+    }
     setStatus(ok ? 'ok' : 'error');
     return ok;
 }

@@ -143,3 +143,57 @@ describe('換帳號前的備份', () => {
         expect(remove).toEqual({ favorites: [], categories: [], tags: [] });
     });
 });
+
+describe('review 第 1 輪：競態與去重', () => {
+    const deferred = <T,>() => { let resolve!: (v: T) => void; const p = new Promise<T>(r => { resolve = r; }); return { p, resolve }; };
+
+    it('R7 同步讀雲端時被清快照，合併改用聯集不刪', async () => {
+        login();
+        localStorage.setItem('ms_cloud_sync_owner', 'u1');
+        localStorage.setItem(SNAP, JSON.stringify({ ...empty, favorites: [fav('A'), fav('B')] }));
+        setLocal({ ...empty, favorites: [fav('A'), fav('B')] });
+        const remote = deferred<SyncData>();
+        vi.mocked(fetchAll).mockReturnValue(remote.p);
+        const run = syncNow();
+        await Promise.resolve(); await Promise.resolve();
+        forget();
+        setLocal({ ...empty, favorites: [fav('A')] });
+        remote.resolve({ ...empty, favorites: [fav('A'), fav('B')] });
+        await run;
+        for (const call of vi.mocked(applyChanges).mock.calls) expect(call[2]).toEqual({ favorites: [], categories: [], tags: [] });
+        expect(readIds('favoriteStreams')).toEqual(['A', 'B']);
+    });
+
+    it('R8 推送進行中被清快照，結束後不把舊快照寫回', async () => {
+        login();
+        localStorage.setItem('ms_cloud_sync_owner', 'u1');
+        setLocal({ ...empty, favorites: [fav('A')] });
+        vi.mocked(fetchAll).mockResolvedValue({ ...empty, favorites: [fav('A')] });
+        const push = deferred<boolean>();
+        vi.mocked(applyChanges).mockReturnValue(push.p);
+        const run = syncNow();
+        await vi.waitFor(() => expect(applyChanges).toHaveBeenCalled());
+        forget();
+        push.resolve(true);
+        await run;
+        expect(localStorage.getItem(SNAP)).toBeNull();
+    });
+
+    it('R9 併入時同名分類沿用本機的 id', async () => {
+        const { mergeBackupInto } = await loadBackups();
+        const x = { ...fav('X'), categoryId: 'c9' };
+        const { result, added } = mergeBackupInto({ ...empty, categories: [cat('c1', 'VTuber')] }, { ...empty, categories: [cat('c9', 'VTuber')], favorites: [x] });
+        expect(ids(result.categories)).toEqual(['c1']);
+        expect(result.favorites.find(f => f.id === 'X')?.categoryId).toBe('c1');
+        expect(added.categories).toBe(0);
+    });
+
+    it('R10 併入時同一個頻道（id 不同）不重複', async () => {
+        const { mergeBackupInto } = await loadBackups();
+        const local = { ...fav('a1'), channelId: 'kspksp' };
+        const backup = { ...fav('b9'), channelId: 'KSPKSP' };
+        const { result, added } = mergeBackupInto({ ...empty, favorites: [local] }, { ...empty, favorites: [backup] });
+        expect(ids(result.favorites)).toEqual(['a1']);
+        expect(added.favorites).toBe(0);
+    });
+});
