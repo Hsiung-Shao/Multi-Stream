@@ -3,7 +3,7 @@
 // Supabase 只在登入當下交出 Twitch 的 provider_refresh_token，之後不保存也不續期，所以：
 //   POST   登入回來時前端送 refresh_token → 換新並驗證屬於這個帳號連結的 Twitch 身分、有 chat:edit → 加密存起來
 //   GET    解密 → 向 Twitch 換新（refresh token 會輪換，新的加密存回）→ 回 access token（前端只放記憶體）
-//   DELETE 登出或取消授權時刪除
+//   DELETE 解除 Twitch 綁定時刪除（登出不刪：伺服器保管的權杖留著，下次登入照常發言）
 // 只處理「token 驗出的那個使用者」的列；上游錯誤一律 502、不回傳上游內容。
 
 import { jsonResponse, handleOptions, readJsonBody } from '../../lib/cors.js';

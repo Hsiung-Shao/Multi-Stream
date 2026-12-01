@@ -129,7 +129,7 @@ describe('取 Twitch 發言權杖的 2FA 把關', () => {
         expect(res.status).toBe(200);
     });
 
-    it('A6 登出時 DELETE 刪權杖：有 verified factor 且 aal1 也不被擋', async () => {
+    it('A6 解除 Twitch 綁定時 DELETE 刪權杖：有 verified factor 且 aal1 也不被擋', async () => {
         userFactors = VERIFIED;
         const res = await del(AAL1);
         await notMfaRequired(res);
