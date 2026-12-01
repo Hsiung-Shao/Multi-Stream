@@ -15,8 +15,10 @@ export async function onRequestPost(context) {
     const { request, env } = context;
     const reply = (data, status) => jsonResponse(data, status, request, NO_STORE);
 
-    const { userId, verified } = await getUserIdFromRequest(request, env);
+    const { userId, verified, mfaPending } = await getUserIdFromRequest(request, env);
     if (!verified || !userId) return reply({ ok: false, error: 'unauthorized' }, 401);
+    // 開了兩步驟驗證的帳號要先通過才能刪：只盜到某一家登入帳號的人不能把帳號永久刪掉
+    if (mfaPending) return reply({ ok: false, error: 'mfa_required' }, 403);
 
     const responses = await remove(env, 'announcement_responses', `user_id=eq.${encodeURIComponent(userId)}`);
     if (!responses.ok) {

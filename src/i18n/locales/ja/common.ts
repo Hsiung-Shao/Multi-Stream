@@ -139,6 +139,7 @@ const common = {
   'chat.jump_latest': '最新へ',
   'chat.send_sign_in': 'Twitch でログインするとここから発言できます',
   'chat.send_relogin': '発言するには Twitch でもう一度ログインしてください',
+  'chat.send_needs_mfa': '2 段階認証コードを入力するとチャットできます',
   'chat.send_connecting': '発言の準備中…',
   'chat.send_target': '送信先チャンネル',
   'chat.send_placeholder': '{{channel}} に送信',

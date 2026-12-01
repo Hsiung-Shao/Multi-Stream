@@ -139,6 +139,7 @@ const common = {
   'chat.jump_latest': '回到最新',
   'chat.send_sign_in': '用 Twitch 登录后即可在这里发言',
   'chat.send_relogin': '重新用 Twitch 登录以启用发言',
+  'chat.send_needs_mfa': '输入两步验证码后即可发言',
   'chat.send_connecting': '正在准备发言…',
   'chat.send_target': '发言到哪个频道',
   'chat.send_placeholder': '发到 {{channel}}',

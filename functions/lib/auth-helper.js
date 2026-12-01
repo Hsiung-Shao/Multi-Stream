@@ -33,7 +33,10 @@ function decodeAal(token) {
  *
  * @param {Request} request
  * @param {Object} env
- * @returns {Promise<{ userId: string|null, verified: boolean, aal: 'aal1'|'aal2' }>}
+ * mfaPending：帳號有已驗證的兩步驟因子、這個 token 卻還是 aal1（只過了第一關）。
+ * 交出權杖、刪帳號這類動作要擋：否則盜到 Twitch／Google／Discord 任一家帳號就能繞過本站 2FA
+ *
+ * @returns {Promise<{ userId: string|null, verified: boolean, aal: 'aal1'|'aal2', mfaPending?: boolean }>}
  */
 export async function getUserIdFromRequest(request, env) {
     const authHeader = request.headers.get('Authorization') || '';
@@ -61,10 +64,13 @@ export async function getUserIdFromRequest(request, env) {
             return { userId: null, verified: false, aal: 'aal1' };
         }
         const user = await res.json();
+        const aal = decodeAal(token);
+        const mfaEnrolled = Array.isArray(user?.factors) && user.factors.some(f => f?.status === 'verified');
         return {
             userId: typeof user?.id === 'string' ? user.id : null,
             verified: true,
-            aal: decodeAal(token),
+            aal,
+            mfaPending: mfaEnrolled && aal !== 'aal2',
         };
     } catch {
         return { userId: null, verified: false, aal: 'aal1' };

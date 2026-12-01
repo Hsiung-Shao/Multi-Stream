@@ -5,7 +5,8 @@
 import type { Session } from '@supabase/supabase-js';
 
 export interface ChatCredentials { login: string; token: string }
-export type CredResult = { kind: 'ok'; creds: ChatCredentials } | { kind: 'missing' } | { kind: 'error' };
+/** mfa＝帳號開了兩步驟驗證、這次登入還沒通過：伺服器不交權杖，通過後再取 */
+export type CredResult = { kind: 'ok'; creds: ChatCredentials } | { kind: 'missing' } | { kind: 'mfa' } | { kind: 'error' };
 
 const REFRESH_BEFORE_MS = 10 * 60_000;
 /** signIn 跳轉前記下這次用哪個平台登入（session 裡的 provider_refresh_token 屬於「這次」的平台） */
@@ -47,6 +48,10 @@ async function call(method: 'GET' | 'POST', accessToken: string, body?: unknown)
 async function toResult(res: Response | null, userId: string, gen: number): Promise<CredResult> {
     if (gen !== generation) return { kind: 'error' };
     if (!res) return { kind: 'error' };
+    if (res.status === 403) {
+        const body = await res.clone().json().catch(() => null) as { error?: string } | null;
+        if (body?.error === 'mfa_required') { cached = null; return { kind: 'mfa' }; }
+    }
     if (res.status === 404 || res.status === 403) { cached = null; return { kind: 'missing' }; }
     if (!res.ok) return { kind: 'error' };
     const d = await res.json().catch(() => null) as { access_token?: string; expires_in?: number; login?: string } | null;

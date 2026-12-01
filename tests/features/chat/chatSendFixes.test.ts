@@ -127,6 +127,14 @@ describe('chatToken：權杖交付與重取', () => {
         expect(await m.fetchChatCredentials('jwt', 'u')).toEqual({ kind: 'missing' });
     });
 
+    it('兩步驟驗證未通過（403 mfa_required）回報 mfa，不當成沒授權', async () => {
+        const m = await import('../../../src/features/chat/chatToken');
+        vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ ok: false, error: 'mfa_required' }), { status: 403 })));
+        expect(await m.fetchChatCredentials('jwt', 'u')).toEqual({ kind: 'mfa' });
+        vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 403 })));
+        expect(await m.fetchChatCredentials('jwt', 'u')).toEqual({ kind: 'missing' });
+    });
+
     it('權杖快取綁定登入帳號：換成另一個帳號（不同登入 token）時不沿用前一位的權杖', async () => {
         const fetchMock = vi.fn(async (_u: string, init?: RequestInit) => new Response(JSON.stringify({
             access_token: (init?.headers as Record<string, string>).Authorization === 'Bearer jwtA' ? 'tokA' : 'tokB', expires_in: 3600, login: 'me',

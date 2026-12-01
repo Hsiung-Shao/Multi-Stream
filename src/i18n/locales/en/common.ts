@@ -139,6 +139,7 @@ const common = {
   'chat.jump_latest': 'Jump to latest',
   'chat.send_sign_in': 'Sign in with Twitch to chat here',
   'chat.send_relogin': 'Sign in with Twitch again to enable chatting',
+  'chat.send_needs_mfa': 'Enter your two-step verification code to chat',
   'chat.send_connecting': 'Getting chat ready…',
   'chat.send_target': 'Channel to send to',
   'chat.send_placeholder': 'Message {{channel}}',

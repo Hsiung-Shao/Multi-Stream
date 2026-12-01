@@ -139,6 +139,7 @@ const common = {
   'chat.jump_latest': '최신으로',
   'chat.send_sign_in': 'Twitch로 로그인하면 여기서 채팅할 수 있습니다',
   'chat.send_relogin': '채팅하려면 Twitch로 다시 로그인하세요',
+  'chat.send_needs_mfa': '2단계 인증 코드를 입력하면 채팅할 수 있습니다',
   'chat.send_connecting': '채팅 준비 중…',
   'chat.send_target': '보낼 채널',
   'chat.send_placeholder': '{{channel}}에 메시지',

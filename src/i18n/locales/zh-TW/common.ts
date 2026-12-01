@@ -138,6 +138,7 @@ const common = {
   'chat.jump_latest': '回到最新',
   'chat.send_sign_in': '用 Twitch 登入後即可在這裡發言',
   'chat.send_relogin': '重新用 Twitch 登入以啟用發言',
+  'chat.send_needs_mfa': '輸入兩步驟驗證碼後即可發言',
   'chat.send_connecting': '正在準備發言…',
   'chat.send_target': '發言到哪個頻道',
   'chat.send_placeholder': '傳到 {{channel}}',

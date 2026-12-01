@@ -18,10 +18,11 @@ const TWITCH_TIMEOUT_MS = 10_000;
 
 const reply = (request, data, status) => jsonResponse(data, status, request, NO_STORE);
 
-async function authed(context) {
+async function authed(context, { requireMfa = false } = {}) {
     const { request, env } = context;
-    const { userId, verified } = await getUserIdFromRequest(request, env);
+    const { userId, verified, mfaPending } = await getUserIdFromRequest(request, env);
     if (!verified || !userId) return { error: reply(request, { ok: false, error: 'unauthorized' }, 401) };
+    if (requireMfa && mfaPending) return { error: reply(request, { ok: false, error: 'mfa_required' }, 403) };
     // 每人每小時 60 次（前端約 50 分鐘才取一次，正常用不到）
     if (!(await checkKvQuota(env.RATE_LIMIT_KV, `chat-token:${userId}:${quotaWindow().hour}`, 60, 3700))) {
         return { error: reply(request, { ok: false, error: 'rate_limited' }, 429) };
@@ -104,7 +105,8 @@ export async function onRequestPost(context) {
 
 export async function onRequestGet(context) {
     const { request, env } = context;
-    const a = await authed(context);
+    // 交出權杖前要求通過兩步驟驗證（存入、刪除不用：Twitch 續期權杖只在登入當下拿得到，那時還是 aal1）
+    const a = await authed(context, { requireMfa: true });
     if (a.error) return a.error;
     try {
         const row = await select(env, `${TABLE}?user_id=eq.${encodeURIComponent(a.userId)}&select=twitch_user_id,login,refresh_token_enc`);
