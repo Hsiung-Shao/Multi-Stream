@@ -2,8 +2,7 @@ import { useState, type ComponentType, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { switchLanguage, languageItemHandlers } from '../../i18n/switchLanguage';
-import { urlLangOf } from '../../../functions/lib/locale.js';
-import { pageToPath } from '../../config/routes';
+import { RouteLink } from '../../components/Navigation/RouteLink';
 import { useUIStore, type IslandStyle } from '../../store/useUIStore';
 import {
     Select,
@@ -26,7 +25,7 @@ import {
 } from '../../components/ui/alert-dialog';
 import { ScrollArea } from '../../components/ui/scroll-area';
 import { cn } from '../../components/ui/utils';
-import { Sun, Moon, Monitor, Github, Coffee, HeartHandshake, MessageSquare, ExternalLink } from 'lucide-react';
+import { Sun, Moon, Monitor, Github, Coffee, HeartHandshake, MessageSquare, ArrowUpRight } from 'lucide-react';
 import { logEvent, track } from '../../utils/analytics';
 import { AccountSection } from '../auth/AccountSection';
 import { useBackupActions } from '../favorites/components/BackupSection';
@@ -196,7 +195,7 @@ function BackupRows() {
 
 /**
  * 全域設定的五個區塊。page＝/settings 獨立頁（文件捲動）；modal＝畫布上收藏管理視窗的設定分頁
- * （自己捲動，頂端附「在獨立頁面開啟」，開新分頁以免離開畫布讓直播中斷）
+ * （自己捲動，頂端附「在獨立頁面開啟」：同分頁切過去，會離開畫布）
  */
 export function SettingsSections({ variant }: { variant: 'modal' | 'page' }) {
     const { t, i18n } = useTranslation(['common', 'favorites']);
@@ -368,15 +367,16 @@ export function SettingsSections({ variant }: { variant: 'modal' | 'page' }) {
             <div className="flex flex-col gap-6 max-w-2xl mx-auto w-full py-4 px-2 pr-4">
                 <div className="flex items-center justify-between gap-4 px-1">
                     <h2 className="text-xl font-medium text-foreground">{t('favorites:settings')}</h2>
-                    <a
-                        href={pageToPath('settings', urlLangOf(i18n.language)) ?? '/settings'}
-                        target="_blank"
-                        rel="noopener"
+                    {/* 同分頁切過去（串流留在記憶體，回畫布會接著播）；不開新分頁：兩個分頁會互相覆寫收藏、版面與設定 */}
+                    <RouteLink
+                        to="settings"
+                        onClick={() => closeModal('favorites')}
+                        title={t('favorites:settingsPage.open_page_hint')}
                         className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground"
                     >
                         {t('favorites:settingsPage.open_page')}
-                        <ExternalLink className="size-3.5" />
-                    </a>
+                        <ArrowUpRight className="size-3.5" />
+                    </RouteLink>
                 </div>
                 {body}
             </div>

@@ -18,7 +18,7 @@ import {
 } from '../ui/popover';
 import { useLiveStatusCheck } from '../../features/favorites/useLiveStatusCheck';
 import { showLiveRefreshToast } from '../../features/favorites/liveRefreshToast';
-import { ISLAND_PANEL_STYLE } from './islandTokens';
+import { SOLID_PANEL_STYLE } from './islandTokens';
 
 // 灰階面板＋單一強調色（紫）＋直播紅點；數字用等寬字
 const ACCENT = '#7c3aed';
@@ -212,7 +212,7 @@ export const IslandFavoritesMenu = ({
                 side="top"
                 align="center"
                 sideOffset={16}
-                style={{ ...ISLAND_PANEL_STYLE, background: '#19191b', borderRadius: 16, border: '1px solid rgba(237,237,237,0.08)', boxShadow: '0 16px 40px rgba(0,0,0,0.5)', color: '#ededed' }}
+                style={{ ...SOLID_PANEL_STYLE, color: '#ededed' }}
             >
                 <div className="flex items-center justify-between" style={{ height: 52, padding: '0 12px 0 16px' }}>
                     <h2 style={{ margin: 0, fontSize: 15, fontWeight: 500 }}>

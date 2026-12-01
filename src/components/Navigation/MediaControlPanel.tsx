@@ -23,14 +23,15 @@ import { useStreamStore } from '../../store/useStreamStore';
 import { track } from '../../utils/analytics';
 import { cn } from '../ui/utils';
 import { useTranslation } from 'react-i18next';
-import { ISLAND_PANEL_STYLE } from './islandTokens';
+import { SOLID_PANEL_STYLE } from './islandTokens';
 
 // 一路一條推桿；拖曳把手是名稱鈕（點一下＝選取，拖超過 4px＝排序）
 const SortableStrip = (props: Omit<React.ComponentProps<typeof StreamListItem>, 'dragHandleProps' | 'isDragging'> & { id: string }) => {
     const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: props.id });
     return (
         <div ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition, zIndex: isDragging ? 10 : 1, position: 'relative' }}>
-            <StreamListItem {...props} isDragging={isDragging} dragHandleProps={{ ...attributes, ...listeners }} />
+            {/* 不帶 aria-roledescription／aria-describedby：dnd-kit 預設說明是「按空白鍵拿起」，這裡空白鍵是選取、鍵盤排序走底列左移/右移 */}
+            <StreamListItem {...props} isDragging={isDragging} dragHandleProps={{ tabIndex: attributes.tabIndex, ...listeners }} />
         </div>
     );
 };
@@ -139,7 +140,7 @@ export const MediaControlPanel = ({ isExpanded, onMouseLeave, variant = 'popover
                 )}
             style={variant === 'inline'
                 ? undefined
-                : { ...ISLAND_PANEL_STYLE, background: '#19191b', borderRadius: 16, border: '1px solid rgba(237,237,237,0.08)', boxShadow: '0 16px 40px rgba(0,0,0,0.5)' }}
+                : SOLID_PANEL_STYLE}
         >
             <div className={cn('flex items-center justify-between border-b border-[rgba(237,237,237,0.06)]', compact ? 'h-12 pl-4 pr-3' : 'h-[52px] px-4')}>
                 <h2 className={cn('m-0 font-medium', compact ? 'text-sm' : 'text-[15px]')}>{t('common.media') || '媒體控制'}</h2>

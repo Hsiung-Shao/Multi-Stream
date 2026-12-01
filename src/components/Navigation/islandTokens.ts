@@ -33,6 +33,14 @@ export const ISLAND_PANEL_STYLE: CSSProperties = {
     boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06), 0 30px 60px -18px rgba(0,0,0,0.75)',
 };
 
+/** 媒體控制與收藏清單的實心面板（石墨灰）：不透明底，不用背景模糊（疊在影片上模糊很耗 GPU） */
+export const SOLID_PANEL_STYLE: CSSProperties = {
+    background: '#19191b',
+    borderRadius: 16,
+    border: '1px solid rgba(237,237,237,0.08)',
+    boxShadow: '0 16px 40px rgba(0,0,0,0.5)',
+};
+
 /** 面板 header 的 30×30 功能色 icon chip */
 export function islandHeaderChipStyle(accent: string): CSSProperties {
     return {

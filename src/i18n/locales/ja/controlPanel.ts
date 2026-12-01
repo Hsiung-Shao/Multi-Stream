@@ -41,7 +41,6 @@ const controlPanel = {
   'moveUp': '上に移動',
   'moveDown': '下に移動',
   'remove': '削除',
-  'selectStream': 'この配信を選択',
   'streamCount': '{{count}} 本',
   'faderHint': 'M はミュート。点灯中はその配信がミュート中です',
   'moveRight': '右へ移動',

@@ -7,9 +7,10 @@ import { TFunction } from 'i18next';
 
 /** 推桿共用樣式：灰色軌道、圓角方塊推頭；填色由各條自己給 */
 export const faderClass = (height: 'tall' | 'short', fill: string) => cn(
-    'min-h-0 [&_[data-slot=slider-track]]:w-1.5 [&_[data-slot=slider-track]]:bg-[#2c2c2f]',
+    // Slider 預設的直式高度帶 data-[orientation=vertical] 變體（權重較高），這裡要用同一變體才蓋得過
+    'data-[orientation=vertical]:min-h-0 [&_[data-slot=slider-track]]:w-1.5 [&_[data-slot=slider-track]]:bg-[#2c2c2f]',
     '[&_[data-slot=slider-thumb]]:h-3 [&_[data-slot=slider-thumb]]:w-7 [&_[data-slot=slider-thumb]]:rounded-[4px] [&_[data-slot=slider-thumb]]:border-0 [&_[data-slot=slider-thumb]]:bg-[#ededed] [&_[data-slot=slider-thumb]]:shadow-[0_1px_2px_rgba(0,0,0,0.5)]',
-    height === 'tall' ? 'h-[180px]' : 'h-[120px]',
+    height === 'tall' ? 'data-[orientation=vertical]:h-[180px]' : 'data-[orientation=vertical]:h-[120px]',
     fill,
 );
 

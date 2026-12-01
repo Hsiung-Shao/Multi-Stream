@@ -41,7 +41,6 @@ const controlPanel = {
   'moveUp': '위로 이동',
   'moveDown': '아래로 이동',
   'remove': '제거',
-  'selectStream': '이 방송 선택',
   'streamCount': '{{count}}개',
   'faderHint': 'M은 음소거이며, 켜져 있으면 해당 방송이 음소거된 상태입니다',
   'moveRight': '오른쪽으로 이동',

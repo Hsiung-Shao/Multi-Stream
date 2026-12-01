@@ -117,6 +117,7 @@ export default {
   'settingsPage.backup_file': 'Backup file',
   'settingsPage.back_to_canvas': 'Back to canvas',
   'settingsPage.open_page': 'Open as a page',
+  'settingsPage.open_page_hint': 'Leaves the canvas; streams reload when you go back',
   'settingsPage.nav_about': 'About',
   'settingsPage.nav_data': 'Data and backup',
   'settingsPage.nav_playback': 'Playback',

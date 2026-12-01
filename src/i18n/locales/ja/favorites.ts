@@ -105,6 +105,7 @@ export default {
   'settingsPage.backup_file': 'バックアップファイル',
   'settingsPage.back_to_canvas': 'キャンバスに戻る',
   'settingsPage.open_page': '単独ページで開く',
+  'settingsPage.open_page_hint': 'キャンバスから移動します。戻ると配信は再読み込みされます',
   'settingsPage.nav_about': 'このサイトについて',
   'settingsPage.nav_data': 'データとバックアップ',
   'settingsPage.nav_playback': '再生',

@@ -118,6 +118,7 @@ export default {
   'settingsPage.backup_file': '備份檔',
   'settingsPage.back_to_canvas': '回畫布',
   'settingsPage.open_page': '在獨立頁面開啟',
+  'settingsPage.open_page_hint': '會離開畫布，回到畫布時直播會重新載入',
   'settingsPage.nav_about': '關於',
   'settingsPage.nav_data': '資料與備份',
   'settingsPage.nav_playback': '播放',

@@ -41,7 +41,6 @@ const controlPanel = {
   'moveUp': 'Move Up',
   'moveDown': 'Move Down',
   'remove': 'Remove',
-  'selectStream': 'Select this stream',
   'streamCount': '{{count}} streams',
   'faderHint': 'M mutes a stream; it lights up while muted',
   'moveRight': 'Move right',

@@ -19,18 +19,20 @@ export function SettingsPage() {
     const tx = t as unknown as (key: string) => string;
     const [active, setActive] = useState<SettingsSectionId>('account');
 
-    // 捲到哪一區就高亮哪一個導覽（jsdom 等沒有 IntersectionObserver 的環境只保留預設）
+    // 捲到哪一區就高亮哪一個導覽：頂端已過視窗 30% 的最後一區；捲到底時選最後一區（短區塊到不了上方）
     useEffect(() => {
-        if (typeof IntersectionObserver === 'undefined') return;
-        const io = new IntersectionObserver(
-            entries => {
-                const hit = entries.filter(e => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
-                if (hit) setActive(hit.target.id as SettingsSectionId);
-            },
-            { rootMargin: '0px 0px -60% 0px' },
-        );
-        SETTINGS_SECTION_IDS.forEach(id => { const el = document.getElementById(id); if (el) io.observe(el); });
-        return () => io.disconnect();
+        const onScroll = () => {
+            let current: SettingsSectionId = SETTINGS_SECTION_IDS[0];
+            for (const id of SETTINGS_SECTION_IDS) {
+                const el = document.getElementById(id);
+                if (el && el.getBoundingClientRect().top <= window.innerHeight * 0.3) current = id;
+            }
+            if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2) current = SETTINGS_SECTION_IDS[SETTINGS_SECTION_IDS.length - 1];
+            setActive(current);
+        };
+        onScroll();
+        window.addEventListener('scroll', onScroll, { passive: true });
+        return () => window.removeEventListener('scroll', onScroll);
     }, []);
 
     return (
