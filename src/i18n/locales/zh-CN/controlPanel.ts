@@ -41,6 +41,11 @@ const controlPanel = {
   'moveUp': '上移',
   'moveDown': '下移',
   'remove': '移除',
+  'selectStream': '选取这一路',
+  'streamCount': '{{count}} 路',
+  'faderHint': 'M 是静音，亮起代表这一路已静音',
+  'moveRight': '右移',
+  'moveLeft': '左移',
 };
 
 export default controlPanel;

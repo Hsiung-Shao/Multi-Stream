@@ -252,7 +252,7 @@ function parseUrls(xml: string) {
 }
 
 describe('sitemap', () => {
-    const EXCLUDED = new Set(['/admin', '/canvas', '/schedule/submit', '/songs/submit']);
+    const EXCLUDED = new Set(['/admin', '/settings', '/canvas', '/schedule/submit', '/songs/submit']);
     let xml = '';
     beforeAll(() => {
         execSync('node scripts/generate-sitemap.js', { cwd: rootDir, stdio: 'ignore' });

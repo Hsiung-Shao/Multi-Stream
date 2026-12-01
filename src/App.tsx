@@ -65,6 +65,7 @@ const InstructionsPage = lazyWithPreload(() => import('./components/Pages/Instru
 const FAQPage = lazyWithPreload(() => import('./components/FAQPage').then(module => ({ 'default': module.FAQPage })));
 const SupportPage = lazyWithPreload(() => import('./components/SupportPage').then(module => ({ 'default': module.SupportPage })));
 const NotFoundPage = lazyWithPreload(() => import('./components/NotFoundPage').then(module => ({ 'default': module.NotFoundPage })));
+const SettingsPage = lazyWithPreload(() => import('./components/Pages/SettingsPage').then(module => ({ 'default': module.SettingsPage })));
 const AdminPage = lazyWithPreload(() => import('./features/admin/AdminPage').then(module => ({ 'default': module.AdminPage })));
 // 全站常駐但非首屏所需的全域元件，集中為單一 lazy chunk（見 DeferredGlobals.tsx）
 const DeferredGlobals = lazyWithPreload(() => import('./components/DeferredGlobals'));
@@ -86,6 +87,7 @@ const PAGE_CHUNKS: Partial<Record<PageType, { preload: () => Promise<void> }>> =
   support: SupportPage,
   'not-found': NotFoundPage,
   admin: AdminPage,
+  settings: SettingsPage,
   // home：LandingPage 是靜態 import，沒有 chunk
 };
 
@@ -565,6 +567,16 @@ export default function App() {
             />
             <ChunkSuspense chunk={SupportPage} fallback={<div className="min-h-screen flex items-center justify-center">{t('common.loading')}</div>}>
               <SupportPage />
+            </ChunkSuspense>
+          </>
+        );
+      case 'settings':
+        return (
+          <>
+            {/* 個人設定不進索引；_headers 與 edge 另有 X-Robots-Tag */}
+            <SEO noindex title={`${tx('favorites:settingsPage.title')} - MultiStream Hub`} />
+            <ChunkSuspense chunk={SettingsPage} fallback={<div className="min-h-screen flex items-center justify-center">{t('common.loading')}</div>}>
+              <SettingsPage />
             </ChunkSuspense>
           </>
         );

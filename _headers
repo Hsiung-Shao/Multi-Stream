@@ -35,6 +35,12 @@
 /admin
   X-Robots-Tag: noindex, follow
 
+/settings
+  X-Robots-Tag: noindex, follow
+
+/zh-TW/settings
+  X-Robots-Tag: noindex, follow
+
 # Vite 產出的 hashed 資產（build/assets 只有 [name]-[hash].js/.css/.woff2，內容永不變動）
 # 與下方 /*.png 等圖片規則沒有路徑交集，不會發生 Cache-Control 合併
 /assets/*

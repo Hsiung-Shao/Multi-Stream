@@ -60,7 +60,7 @@ describe('SettingsSection 非語言選單不碰語言（review 第 3 輪 bug）'
     it('L24 原始碼鎖：只有語言 SelectItem 掛 languageItemHandlers，關閉視窗模式的選項沒有', async () => {
         const { readFileSync } = await import('node:fs');
         const { resolve } = await import('node:path');
-        const src = readFileSync(resolve(__dirname, '../../src/features/favorites/components/SettingsSection.tsx'), 'utf8');
+        const src = readFileSync(resolve(__dirname, '../../src/features/settings/SettingsSections.tsx'), 'utf8');
         expect(src).toContain("<SelectItem value=\"zh-TW\" {...languageItemHandlers('zh-TW')}>");
         expect(src).toMatch(/<SelectItem value="remove">/);
         expect(src).toMatch(/<SelectItem value="empty">/);

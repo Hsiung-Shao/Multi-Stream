@@ -9,7 +9,7 @@ import { AddFavoriteDialog, AddFavoriteFormValues } from './AddFavoriteDialog';
 import { BatchImportSection } from './BatchImportSection';
 import { BackupSection } from './BackupSection';
 import { TwitchIntegrationSection } from './TwitchIntegrationSection';
-import { SettingsSection } from './SettingsSection';
+import { SettingsSections } from '../../settings/SettingsSections';
 import { LayoutManagerSection } from './LayoutManagerSection';
 import { VersionHistorySection } from './VersionHistorySection';
 import { favoritesService } from '../FavoritesService';
@@ -467,7 +467,7 @@ export function FavoritesManagerMain({ theme, onClose }: FavoritesManagerMainPro
                         )}
 
                         {activeTab === 'global_settings' && (
-                            <SettingsSection />
+                            <SettingsSections variant="modal" />
                         )}
 
                         {activeTab === 'categories' && (

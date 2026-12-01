@@ -11,10 +11,10 @@ import { splitLangPath, withLang, type UrlLang } from '../../functions/lib/local
  */
 
 /**
- * 有固定 URL 的頁面（'settings' 無路由、'not-found' 保留使用者輸入的錯誤網址）。
+ * 有固定 URL 的頁面（'not-found' 保留使用者輸入的錯誤網址）。
  * 個人週表頁 schedule:<slug> 的 slug 是資料庫任意值，不在這張表裡（見 schedulePerson.ts）。
  */
-export type RoutePage = Exclude<PageType, 'settings' | 'not-found' | SchedulePersonPage>;
+export type RoutePage = Exclude<PageType, 'not-found' | SchedulePersonPage>;
 
 const GUIDE_PATHS = Object.fromEntries(
     GUIDE_SLUGS.map((s) => [guidePage(s), guidePath(s)]),
@@ -29,6 +29,8 @@ export const PAGE_PATHS: Record<RoutePage, string> = {
     support: '/support',
     privacy: '/privacy',
     admin: '/admin',
+    // 全域設定（個人資料，不預渲染、noindex）
+    settings: '/settings',
     creator: '/about/creator',
     compare: '/compare',
     schedule: '/schedule',

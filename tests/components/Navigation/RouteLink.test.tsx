@@ -82,7 +82,7 @@ describe('routes 對照表', () => {
         expect(pageToPath('home')).toBe('/');
         expect(pageToPath('faq')).toBe('/faq');
         expect(pageToPath('not-found')).toBeNull();
-        expect(pageToPath('settings')).toBe('/');
+        expect(pageToPath('settings')).toBe('/settings');
     });
 
     it('教學文章路由：instructions:<slug> ↔ /instructions/<slug>，未知 slug 為 404', () => {

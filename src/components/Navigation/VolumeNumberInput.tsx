@@ -2,11 +2,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { cn } from '../ui/utils';
 
-export function VolumeNumberInput({ value, onCommit, label, dimmed }: {
+export function VolumeNumberInput({ value, onCommit, label, dimmed, className }: {
     value: number;
     onCommit: (v: number) => void;
     label: string;
     dimmed?: boolean;
+    className?: string;
 }) {
     const [draft, setDraft] = useState(String(value));
     // Esc 還原後離開輸入框：這次的離開不套用（setDraft 還沒生效，草稿仍是打到一半的值）
@@ -24,7 +25,7 @@ export function VolumeNumberInput({ value, onCommit, label, dimmed }: {
     };
 
     return (
-        <span className={cn('inline-flex items-center gap-0.5 text-cyan-400', dimmed && 'opacity-50')}>
+        <span className={cn('inline-flex items-center', dimmed && 'opacity-50')}>
             <input
                 type="text"
                 inputMode="numeric"
@@ -51,9 +52,8 @@ export function VolumeNumberInput({ value, onCommit, label, dimmed }: {
                     }
                 }}
                 onFocus={e => e.currentTarget.select()}
-                className="h-6 w-10 rounded border border-white/15 bg-white/5 px-1 text-right text-xs tabular-nums text-cyan-300 outline-none focus:border-cyan-400"
+                className={cn('h-[26px] w-11 rounded-md border border-[rgba(237,237,237,0.08)] bg-[#141415] px-0 text-center font-mono text-xs tabular-nums text-[#ededed] outline-none focus:border-[#7c3aed]', className)}
             />
-            <span className="text-xs">%</span>
         </span>
     );
 }

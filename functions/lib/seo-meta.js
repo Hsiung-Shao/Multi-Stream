@@ -191,6 +191,11 @@ export const ROUTE_META = {
         'zh-TW': { title: '投稿歌回時間軸 - MultiStream Hub', description: '把 VTuber 歌回的歌曲時間軸投稿到歌回播放清單：貼上影片網址與留言裡的時間軸，自動拆成一首一首，送出就會更新，馬上能連續播放。' },
         en: { title: 'Submit Karaoke Stream Timestamps - MultiStream Hub', description: 'Add song timestamps for a VTuber karaoke stream to the song playlist: paste the video link and the timestamp comment, it splits into songs automatically and goes live as soon as you submit.' },
     },
+    '/settings': {
+        noindex: true,
+        'zh-TW': { title: '設定 - MultiStream Hub', description: '' },
+        en: { title: 'Settings - MultiStream Hub', description: '' },
+    },
     '/admin': {
         noindex: true,
         'zh-TW': { title: 'Admin - MultiStream Hub', description: '' },

@@ -1,164 +1,119 @@
-import { Volume2, VolumeX, RefreshCw, X, ChevronUp, ChevronDown, GripVertical } from 'lucide-react';
-import { Button } from '../ui/button';
+import type { HTMLAttributes } from 'react';
 import { Slider } from '../ui/slider';
 import { VolumeNumberInput } from './VolumeNumberInput';
 import { cn } from '../ui/utils';
 import { StreamData } from '../../utils/streamUtils';
 import { TFunction } from 'i18next';
 
+/** 推桿共用樣式：灰色軌道、圓角方塊推頭；填色由各條自己給 */
+export const faderClass = (height: 'tall' | 'short', fill: string) => cn(
+    'min-h-0 [&_[data-slot=slider-track]]:w-1.5 [&_[data-slot=slider-track]]:bg-[#2c2c2f]',
+    '[&_[data-slot=slider-thumb]]:h-3 [&_[data-slot=slider-thumb]]:w-7 [&_[data-slot=slider-thumb]]:rounded-[4px] [&_[data-slot=slider-thumb]]:border-0 [&_[data-slot=slider-thumb]]:bg-[#ededed] [&_[data-slot=slider-thumb]]:shadow-[0_1px_2px_rgba(0,0,0,0.5)]',
+    height === 'tall' ? 'h-[180px]' : 'h-[120px]',
+    fill,
+);
+
+/** M 鈕：亮起（白底黑字）＝已靜音 */
+export const muteBtnClass = (muted: boolean) => cn(
+    'h-6 w-8 rounded-md border text-[11px] transition-colors',
+    muted ? 'border-transparent bg-[#ededed] font-medium text-[#141415]' : 'border-[rgba(237,237,237,0.08)] bg-[#232325] text-[#a1a1a6] hover:text-[#ededed]',
+);
+
+const PLATFORM_DOT: Record<string, string> = { twitch: '#a78bfa', youtube: '#f2555a' };
+
+export const streamDisplayName = (stream: StreamData, t: TFunction<['common', 'controlPanel']>) =>
+    stream.displayName || (stream as { name?: string }).name || stream.videoId || t('media.stream_fallback_name', { id: stream.id });
+
 interface StreamListItemProps {
     stream: StreamData;
     index: number;
+    compact: boolean;
+    selected: boolean;
     isDragging?: boolean;
     masterMuted: boolean;
-    totalStreams: number;
+    onSelect: (id: number) => void;
     onToggleMute: (id: number) => void;
     onVolumeChange: (id: number, volume: number) => void;
-    onMoveUp: (index: number) => void;
-    onMoveDown: (index: number) => void;
-    onRefresh: (id: number) => void;
-    onRemove: (id: number) => void;
-    t: TFunction<["common", "controlPanel"]>;
-    dragListeners?: any;
+    t: TFunction<['common', 'controlPanel']>;
+    /** dnd-kit 的拖曳把手屬性（掛在名稱上：點一下＝選取，拖動＝排序） */
+    dragHandleProps?: HTMLAttributes<HTMLButtonElement>;
 }
 
+/** 媒體面板的一路推桿：名稱、直式音量推桿、數字框、M（靜音） */
 export const StreamListItem = ({
     stream,
     index,
+    compact,
+    selected,
     isDragging,
     masterMuted,
-    totalStreams,
+    onSelect,
     onToggleMute,
     onVolumeChange,
-    onMoveUp,
-    onMoveDown,
-    onRefresh,
-    onRemove,
     t,
-    dragListeners
+    dragHandleProps,
 }: StreamListItemProps) => {
-
-    // 獲取串流顯示名稱
-    const getStreamDisplayName = (stream: any) => {
-        return stream.displayName || stream.name || stream.videoId || t('media.stream_fallback_name', { id: stream.id });
-    };
+    const name = streamDisplayName(stream, t);
+    const muted = !!stream.isMuted;
+    const volume = stream.volume ?? 100;
 
     return (
         <div
+            role="group"
+            aria-label={name}
             className={cn(
-                "rounded-lg border transition-all text-white",
-                isDragging
-                    ? "!bg-cyan-500 !border-cyan-300 shadow-2xl ring-4 ring-cyan-300/50 scale-105 !text-white"
-                    : "bg-white/[0.04] border-white/[0.06]"
+                'flex flex-col items-center gap-2.5 rounded-[10px] py-3 transition-colors',
+                compact ? 'w-14' : 'w-16',
+                selected ? 'bg-[#232325]' : 'hover:bg-[#1f1f21]',
+                isDragging && 'bg-[#2c2c2f] shadow-[0_8px_24px_rgba(0,0,0,0.5)]',
             )}
         >
-            {/* 串流項目標題列 */}
-            <div className="flex items-center gap-2 px-3 py-2 border-b border-white/[0.06]">
-                <div
-                    className="cursor-grab active:cursor-grabbing hover:text-white text-gray-500 flex-shrink-0 touch-none"
-                    {...dragListeners}
-                >
-                    <GripVertical className="size-4" />
-                </div>
-                <div className="flex-1 min-w-0">
-                    <div className="text-sm font-medium text-gray-300 truncate" title={getStreamDisplayName(stream)}>
-                        #{index + 1} - {getStreamDisplayName(stream)}
-                    </div>
-                </div>
-
-                {/* 控制按鈕 */}
-                <div className="flex items-center gap-1 flex-shrink-0">
-                    {/* 靜音按鈕 */}
-                    <Button
-                        variant="ghost"
-                        size="icon"
-                        className={cn(
-                            "h-6 w-6 p-0",
-                            stream.isMuted
-                                ? "text-red-400 hover:bg-red-900/30"
-                                : "text-gray-400 hover:bg-gray-700"
-                        )}
-                        onClick={() => onToggleMute(stream.id)}
-                        title={stream.isMuted ? t('media.unmute_stream') : t('media.mute_stream')}
-                    >
-                        {stream.isMuted ? (
-                            <VolumeX className="size-3" />
-                        ) : (
-                            <Volume2 className="size-3" />
-                        )}
-                    </Button>
-
-                    {/* 上移按鈕 */}
-                    <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-6 w-6 p-0 text-gray-400 hover:bg-gray-700"
-                        onClick={() => onMoveUp(index)}
-                        disabled={index === 0}
-                        title={t('controlPanel:moveUp') || '上移'}
-                    >
-                        <ChevronUp className="size-3" />
-                    </Button>
-
-                    {/* 下移按鈕 */}
-                    <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-6 w-6 p-0 text-gray-400 hover:bg-gray-700"
-                        onClick={() => onMoveDown(index)}
-                        disabled={index === totalStreams - 1}
-                        title={t('controlPanel:moveDown') || '下移'}
-                    >
-                        <ChevronDown className="size-3" />
-                    </Button>
-
-                    {/* 重整按鈕 */}
-                    <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-6 w-6 p-0 text-gray-400 hover:bg-gray-700"
-                        onClick={() => onRefresh(stream.id)}
-                        title={t('common.refresh')}
-                    >
-                        <RefreshCw className="size-3" />
-                    </Button>
-
-                    {/* 關閉按鈕 */}
-                    <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-6 w-6 p-0 text-gray-400 hover:bg-red-900/30 hover:text-red-400"
-                        onClick={() => onRemove(stream.id)}
-                        title={t('controlPanel:remove') || '關閉'}
-                    >
-                        <X className="size-3" />
-                    </Button>
-                </div>
-            </div>
-
-            {/* 音量控制 */}
-            <div className="px-3 py-2 space-y-2">
-                <div className="flex items-center gap-2">
-                    <span className="text-xs text-gray-400">
-                        🔊 {t('controlPanel:volume') || '音量'}
-                    </span>
-                    <Slider
-                        value={[stream.volume ?? 100]}
-                        onValueChange={(vals) => onVolumeChange(stream.id, vals[0])}
-                        min={0}
-                        max={100}
-                        step={1}
-                        className="flex-1 [&_[data-slot=slider-range]]:bg-cyan-400 [&_[data-slot=slider-thumb]]:border-cyan-400"
-                    />
-                    {/* 總靜音時仍顯示這一路自己的音量，以變暗表示目前聽不到 */}
-                    <VolumeNumberInput
-                        value={stream.volume ?? 100}
-                        dimmed={masterMuted || stream.isMuted}
-                        label={t('controlPanel:streamVolumeValue', { index: index + 1, name: getStreamDisplayName(stream) })}
-                        onCommit={(v) => onVolumeChange(stream.id, v)}
-                    />
-                </div>
-            </div>
+            <button
+                type="button"
+                {...dragHandleProps}
+                aria-pressed={selected}
+                title={name}
+                onClick={() => onSelect(stream.id)}
+                className={cn(
+                    'flex w-full cursor-grab items-center justify-center gap-1 px-1 active:cursor-grabbing touch-none',
+                    compact ? 'text-[11px]' : 'text-xs',
+                    selected ? 'text-[#ededed]' : muted ? 'text-[#85858b]' : 'text-[#a1a1a6]',
+                )}
+            >
+                <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full" style={{ background: PLATFORM_DOT[stream.platform] ?? '#85858b' }} />
+                <span className="truncate">{name}</span>
+            </button>
+            <Slider
+                orientation="vertical"
+                thumbLabel={`${name} ${t('controlPanel:volume')}`}
+                value={[volume]}
+                onValueChange={(vals) => onVolumeChange(stream.id, vals[0])}
+                min={0}
+                max={100}
+                step={1}
+                className={cn(
+                    faderClass(compact ? 'short' : 'tall', selected ? '[&_[data-slot=slider-range]]:bg-[#ededed]' : '[&_[data-slot=slider-range]]:bg-[#a1a1a6]'),
+                    (muted || masterMuted) && 'opacity-40',
+                )}
+            />
+            {/* 總靜音時仍顯示這一路自己的音量，以變暗表示目前聽不到 */}
+            <VolumeNumberInput
+                value={volume}
+                dimmed={masterMuted || muted}
+                label={t('controlPanel:streamVolumeValue', { index: index + 1, name })}
+                onCommit={(v) => onVolumeChange(stream.id, v)}
+                className={selected ? 'border-[#7c3aed]' : undefined}
+            />
+            <button
+                type="button"
+                aria-pressed={muted}
+                aria-label={muted ? t('media.unmute_stream') : t('media.mute_stream')}
+                title={muted ? t('media.unmute_stream') : t('media.mute_stream')}
+                onClick={() => onToggleMute(stream.id)}
+                className={muteBtnClass(muted)}
+            >
+                M
+            </button>
         </div>
     );
 };

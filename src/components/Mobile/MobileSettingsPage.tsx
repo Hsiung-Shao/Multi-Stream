@@ -3,7 +3,7 @@ import { switchLanguage, languageItemHandlers } from '../../i18n/switchLanguage'
 import { useUIStore } from '../../store/useUIStore';
 import { RouteLink } from '../Navigation/RouteLink';
 import type { RoutePage } from '../../config/routes';
-import { Sun, Moon, Globe, Info, FileText, HelpCircle, MessageSquareHeart, History, Heart, CalendarDays, Activity, Music } from 'lucide-react';
+import { Sun, Moon, Globe, Info, FileText, HelpCircle, MessageSquareHeart, History, Heart, CalendarDays, Activity, Music, UserRound } from 'lucide-react';
 import {
     Select,
     SelectContent,
@@ -32,6 +32,13 @@ export function MobileSettingsPage() {
     return (
         <div className="flex-1 overflow-y-auto px-4 pt-4 pb-20">
             <h1 className="text-2xl font-bold mb-6">{t('mobile.settings.title', '設定')}</h1>
+
+            {/* 帳號、同步、備份等完整設定在 /settings */}
+            <section className="mb-6">
+                <div className="rounded-xl bg-gray-900/50 border border-white/5 overflow-hidden">
+                    <SettingsLink icon={UserRound} label={t('auth.account_and_sign_in')} to="settings" />
+                </div>
+            </section>
 
             {/* Theme */}
             <section className="mb-6">

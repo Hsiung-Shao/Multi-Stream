@@ -46,7 +46,8 @@ interface BackupSectionProps {
     onError: (message: string) => void;
 }
 
-export function BackupSection({ onSuccess, onError }: BackupSectionProps) {
+/** 備份的三個動作（下載、匯入、併入換帳號前的備份）：收藏管理的備份分頁與設定頁共用 */
+export function useBackupActions({ onSuccess, onError }: BackupSectionProps) {
     const { t } = useTranslation(['favorites', 'common']);
     const [isProcessing, setIsProcessing] = useState(false);
     const [switchBackups] = useState<CloudSwitchBackup[]>(() => listCloudSwitchBackups());
@@ -109,6 +110,13 @@ export function BackupSection({ onSuccess, onError }: BackupSectionProps) {
         };
         input.click();
     };
+
+    return { isProcessing, switchBackups, handleMergeSwitchBackup, handleExportJSON, handleImportJSON };
+}
+
+export function BackupSection(props: BackupSectionProps) {
+    const { t } = useTranslation(['favorites', 'common']);
+    const { isProcessing, switchBackups, handleMergeSwitchBackup, handleExportJSON, handleImportJSON } = useBackupActions(props);
 
     return (
         <div className="flex-1 flex flex-col gap-8 max-w-2xl mx-auto w-full py-4 overflow-y-auto pr-4">

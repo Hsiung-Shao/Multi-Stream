@@ -223,7 +223,7 @@ export async function onRequest(context) {
 
     const headers = new Headers(transformed.headers);
     for (const [key, value] of Object.entries(HTML_SECURITY_HEADERS)) headers.set(key, value);
-    if (rawPath === '/admin') headers.set('X-Robots-Tag', 'noindex, follow');
+    if (rawPath === '/admin' || rawPath === '/settings') headers.set('X-Robots-Tag', 'noindex, follow');
 
     if (request.method === 'HEAD') return new Response(null, { status, headers });
     return new Response(transformed.body, { status, headers });
