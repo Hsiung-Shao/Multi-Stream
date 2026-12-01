@@ -6,6 +6,17 @@ export interface VersionData {
 
 export const versionHistoryData: VersionData[] = [
     {
+        version: 'v3.10.0',
+        dateKey: 'versionHistory:v3.10.0.date',
+        changeKeys: [
+            'versionHistory:v3.10.0.account',
+            'versionHistory:v3.10.0.room',
+            'versionHistory:v3.10.0.chat',
+            'versionHistory:v3.10.0.media',
+            'versionHistory:v3.10.0.docs',
+        ],
+    },
+    {
         version: 'v3.9.0',
         dateKey: 'versionHistory:v3.9.0.date',
         changeKeys: [

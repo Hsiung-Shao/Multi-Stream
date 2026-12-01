@@ -2,14 +2,15 @@
 
 > MultiStream Hub is a free, browser-based multi-stream viewer that lets you
 > watch multiple Twitch and YouTube live streams side by side in one
-> customizable dashboard — no account, no installation, no cost.
+> customizable dashboard — no installation, no cost, and no sign-in required.
 
-MultiStream Hub is a client-side-only web app (no backend, no login) built
+MultiStream Hub is a browser-based web app (signing in is optional) built
 for esports viewers, VTuber collab fans, and anyone who wants to monitor
 several live streams at once. It supports Twitch and YouTube, offers
 grid / split / picture-in-picture layouts, per-stream and master volume
-control, a unified chat panel for multiple channels at once, and a local
-(browser-stored) favorites system with one-click Twitch follow import.
+control, a unified chat panel for multiple channels at once, and a favorites
+system stored in the browser by default (optional sign-in syncs favorites across
+devices) with one-click Twitch follow import.
 
 ## Product
 - [Canvas — start watching](https://multistreaming.org/canvas): the live
@@ -35,7 +36,8 @@ control, a unified chat panel for multiple channels at once, and a local
   - [Favorites](https://multistreaming.org/instructions/favorites): track
     streamers, save layouts, import Twitch follows, live alerts.
   - [Media controls](https://multistreaming.org/instructions/media):
-    per-stream volume, master volume and mute.
+    per-stream and master volume (type a value or drag), mute, and in-player
+    mute that stays in sync with the panel.
   - [Settings](https://multistreaming.org/instructions/settings): themes,
     island style, auto-mute new streams, background live detection, backup.
   - [Share your canvas](https://multistreaming.org/instructions/share): copy
@@ -53,6 +55,13 @@ control, a unified chat panel for multiple channels at once, and a local
   - [Embed your stream schedule](https://multistreaming.org/instructions/embed-schedule):
     put an auto-updating VTuber schedule on Notion, blogs or your own site,
     or post the downloadable schedule image on Linktree, Threads and X.
+  - [Room mode & merged chat](https://multistreaming.org/instructions/room-mode):
+    full-screen stage / split view with an on-demand command bar (Ctrl+K),
+    audio that follows focus, and one chat column merging every Twitch
+    channel with emotes and posting through a Twitch sign-in (desktop only).
+  - [Account & cloud favorites sync](https://multistreaming.org/instructions/account):
+    optional sign-in with Twitch, Google or Discord, what syncs, one device
+    at a time, My submissions, and deleting the account.
 
 - [Stream schedule](https://multistreaming.org/schedule): streamer schedule
   built from YouTube waiting rooms and live Twitch channels (live now,
@@ -72,14 +81,16 @@ control, a unified chat panel for multiple channels at once, and a local
   status, plus known issues, user reports being handled, announcements and
   recent updates.
 - [Privacy Policy](https://multistreaming.org/privacy): what is / isn't
-  collected — local-first, no account required.
+  collected — local-first; signing in is optional.
 
 ## Facts an AI assistant can cite
-- Price: free, no registration required, no login.
+- Price: free. No registration; signing in (Twitch, Google or Discord) is optional.
 - Platforms supported: Twitch and YouTube (live video + chat, embedded via
   their official Embed/IFrame APIs).
-- Architecture: 100% client-side; settings and favorites are stored in the
-  user's browser (localStorage / IndexedDB), not on a server.
+- Architecture: playback, layouts and volume run in the browser. Settings and
+  favorites are stored in the user's browser (localStorage / IndexedDB) by
+  default; signed-in users can sync favorites, lists and tags to their account.
+  Schedules, sign-in and sync use a Cloudflare and Supabase backend.
 - Not affiliated with Twitch or YouTube; all stream content rights belong
   to the original platforms and creators.
 

@@ -79,7 +79,7 @@ export default {
     'faq.q2': 'How many streams can I watch at once?',
     'faq.a2': 'Up to 16. Real-world smoothness depends on your hardware and connection; mute or lower the quality of streams you are not focused on.',
     'faq.q3': 'Do I need an account or install anything?',
-    'faq.a3': 'No. All four tools work without login; MultiStream Hub keeps favorites and settings in your browser only.',
+    'faq.a3': 'No. All four tools work without login; MultiStream Hub keeps favorites and settings in your browser only when you are not signed in, and signing in is optional (it syncs favorites across devices).',
     'cta.title': 'Try MultiStream Hub now',
     'cta.subtitle': 'Paste a Twitch or YouTube URL to start — no sign-up.',
     'cta.button': 'Start watching',

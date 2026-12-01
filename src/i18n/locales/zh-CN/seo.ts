@@ -10,8 +10,7 @@ export default {
     'about.description':
         '了解 MultiStream Hub 的功能特色、技术架构和开发者信息。一个完全免费的多平台直播观看工具，支持 Twitch 和 YouTube。',
     'privacy.title': '隐私政策 - MultiStream Hub',
-    'privacy.description':
-        'MultiStream Hub 隐私政策。了解我们如何保护您的隐私——本网站为纯前端工具，绝大多数数据仅存储在您的浏览器本地。',
+    'privacy.description': 'MultiStream Hub 隐私政策。了解我们如何保护您的隐私，以及我们收集和使用数据的方式。不登录也能使用全部观看功能，绝大多数数据仅存储在您的浏览器本地；登录是选用的。',
     'instructions.title': '使用教程：多直播排版、聊天室、音量与分享 - MultiStream Hub',
     'instructions.description': '一步步学会 MultiStream Hub：添加 Twitch 与 YouTube 直播、多直播排版、聊天室与音量、收藏与分享链接，完整功能指南。',
     'support.title': '支持我们 - MultiStream Hub',
@@ -42,6 +41,10 @@ export default {
     'instructions.watch-multiple-twitch-streams.description': '免费把多个 Twitch 直播并排同时观看：输入频道名、选布局、聊天室一起看，再把整组直播分享成一条链接。',
     'instructions.embed-schedule.title': '把开播周表嵌进你的网站：Linktree、Notion、博客教程 - MultiStream Hub',
     'instructions.embed-schedule.description': '教你把会自动更新的开播周表嵌进 Notion、博客或自建网站，以及 Linktree、Threads 这类不能嵌入的地方改贴下载的周表图。',
+    'instructions.room-mode.title': '房间模式与合并聊天室：全屏舞台、声音跟随焦点 - MultiStream Hub',
+    'instructions.room-mode.description': '教你用房间模式把画面全部留给直播：底部指令栏与 Ctrl K、舞台与平分切换、声音跟随焦点，以及把所有 Twitch 聊天室合并成一栏、用 Twitch 账号发言与使用表情。',
+    'instructions.account.title': '账号与云端收藏同步：登录、换设备、删除账号 - MultiStream Hub',
+    'instructions.account.description': '登录是选用的。说明用 Twitch、Google 或 Discord 登录后同步哪些数据、怎么换设备与换账号、为什么同一账号只能在一个设备登录，以及我的投稿与删除账号。',
     'creator.title': '开发者 Hsiung-Shao - MultiStream Hub',
     'creator.description': '认识 MultiStream Hub 的独立开发者 Hsiung-Shao：为什么做这个免费的多直播观看工具，以及如何联系与支持。',
     'compare.title': 'MultiTwitch 替代方案比较：4 款多直播同时观看工具',

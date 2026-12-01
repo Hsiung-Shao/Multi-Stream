@@ -47,3 +47,7 @@
 4. alt / 圖說加在 `src/i18n/locales/*/tutorial.ts` 的 `img.<camelCase>.alt` / `.cap`，**五個語系都要**
 
 ⚠ 轉檔腳本會檢查 `MAP` 裡**每一個**來源檔都存在，缺一個就整批失敗。worktree 若沒有早期草稿圖，先從主工作區 `image/ToDo/` 複製過來。
+
+## 2026-12-02 新增兩篇教學（封面借用既有截圖，內文無圖）
+- `/instructions/room-mode`：目前借用 `island-fullscreen.webp`。待補：房間模式底部指令列、舞台＋候場、合併聊天室與貼圖選單
+- `/instructions/account`：目前借用 `island-settings.webp`。待補：設定頁「帳號」區（要用測試帳號拍，避免露出個人資料）

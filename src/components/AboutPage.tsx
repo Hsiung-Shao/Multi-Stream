@@ -66,7 +66,7 @@ export function AboutPage() {
   const pills: { icon: LucideIcon; label: string }[] = [
     { icon: Gift, label: tx('about:pillFree', { defaultValue: '完全免費' }) },
     { icon: Github, label: tx('about:pillOpenSource', { defaultValue: '開源專案' }) },
-    { icon: CodeXml, label: tx('about:pillFrontend', { defaultValue: '純前端' }) },
+    { icon: CodeXml, label: tx('about:pillFrontend', { defaultValue: '本地優先' }) },
     { icon: UserX, label: tx('about:pillNoSignup', { defaultValue: '無需註冊' }) },
   ];
 
@@ -239,7 +239,7 @@ export function AboutPage() {
           <SectionHead
             eyebrow={tx('about:techEyebrow', { defaultValue: 'Under the hood' })}
             title={tx('about:techTitle')}
-            sub={tx('about:techSub', { defaultValue: '輕量、純前端、本地優先 —— 沒有後端伺服器，也不收你的資料。' })}
+            sub={tx('about:techSub', { defaultValue: '輕量、本地優先 —— 不登入就不會收集能識別你的資料，登入也是選用的。' })}
           />
           <div className="ab-tech">
             {tech.map((tItem, i) => {
@@ -409,7 +409,7 @@ export function AboutPage() {
                 {tx('about:localFirstTitle', { defaultValue: '你的資料留在你這裡' })}
               </h3>
               <p className="ab-privacy-desc">
-                {tx('about:localFirstDesc', { defaultValue: '我們重視你的隱私權。你的設定與收藏資料都儲存在你的瀏覽器本地（LocalStorage 與 IndexedDB），我們不會收集能識別你個人的資料。唯一會回傳的是被加入的 YouTube 頻道 ID —— 以匿名、聚合的方式統計熱門頻道，不綁定任何使用者或裝置。' })}
+                {tx('about:localFirstDesc', { defaultValue: '我們重視你的隱私權。不登入時，你的設定與收藏資料都儲存在你的瀏覽器本地（LocalStorage 與 IndexedDB），我們不會收集能識別你個人的資料。唯一會回傳的是被加入的 YouTube 頻道 ID —— 以匿名、聚合的方式統計熱門頻道，不綁定任何使用者或裝置。' })}
               </p>
               <RouteLink to="privacy" className="ab-privacy-link">
                 {tx('about:privacyLinkText', { defaultValue: '詳細的隱私權政策請參閱：隱私權政策' })}

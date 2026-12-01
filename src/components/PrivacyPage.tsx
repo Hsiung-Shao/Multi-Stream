@@ -6,13 +6,7 @@
 // SEO 由 App.tsx 在 case 'privacy' 外層統一處理,此處不重複以免雙標題。
 
 import type { ReactNode } from 'react';
-import {
-  ArrowLeft, Globe, Sun, Moon,
-  ShieldCheck, Lock, HardDrive, CodeXml, BadgeDollarSign, BarChart3,
-  Users, MousePointerClick, Clock, X, ShieldOff, CheckCircle2,
-  Megaphone, Eye, Database, FileText, AlertCircle, Cookie,
-  type LucideIcon,
-} from 'lucide-react';
+import { ArrowLeft, Globe, Sun, Moon, ShieldCheck, Lock, HardDrive, CodeXml, BadgeDollarSign, BarChart3, Users, MousePointerClick, Clock, X, ShieldOff, CheckCircle2, Megaphone, Eye, Database, FileText, AlertCircle, Cookie, type LucideIcon, UserCheck } from 'lucide-react';
 import { Button } from './ui/button';
 import { RouteLink } from './Navigation/RouteLink';
 import { SiteFooter } from './SiteFooter';
@@ -66,6 +60,7 @@ export function PrivacyPage({ theme, onThemeToggle }: PrivacyPageProps) {
     { icon: Clock, text: tx('privacy:collect3') },
     { icon: BarChart3, text: tx('privacy:collect4') },
     { icon: FileText, text: tx('privacy:collect5') },
+    { icon: UserCheck, text: tx('privacy:collect6') },
   ];
 
   // 我們不收集什麼(design 新增)
@@ -120,7 +115,7 @@ export function PrivacyPage({ theme, onThemeToggle }: PrivacyPageProps) {
       body: (
         <>
           <p className="pv-p">{tx('privacy:section2.intro')}</p>
-          <PvList items={[tx('privacy:section2.item1'), tx('privacy:section2.item2'), tx('privacy:section2.item3'), tx('privacy:section2.item6')]} />
+          <PvList items={[tx('privacy:section2.item1'), tx('privacy:section2.item2'), tx('privacy:section2.item3'), tx('privacy:section2.item6'), tx('privacy:section2.item7')]} />
           <p className="pv-p" style={{ marginTop: 12, fontWeight: 600, color: 'var(--foreground)' }}>{tx('privacy:section2.youCan')}</p>
           <PvList items={[tx('privacy:section2.item4'), tx('privacy:section2.item5')]} />
         </>

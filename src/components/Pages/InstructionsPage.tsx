@@ -21,7 +21,7 @@ import { StaticPageHeader } from '../StaticPageHeader';
 import {
     Search, SearchX, LayoutTemplate, LayoutGrid, List as ListIcon,
     Sparkles, Clock, ArrowRight, ArrowLeft, ChevronRight, ShieldCheck,
-    Rocket, Volume2, Star, Settings as SettingsIcon, Tv, Share2, Keyboard, CalendarClock, MonitorPlay, CodeXml,
+    Rocket, Volume2, Star, Settings as SettingsIcon, Tv, Share2, Keyboard, CalendarClock, MonitorPlay, CodeXml, MessagesSquare, UserRound,
     type LucideIcon,
 } from 'lucide-react';
 
@@ -965,6 +965,103 @@ export function InstructionsPage() {
                 },
                 {
                     id: 'stats', heading: tx('embedGuide.stats'), blocks: [{ type: 'p', text: tx('embedGuide.stats.p1') }],
+                },
+            ],
+        },
+        {
+            slug: 'room-mode',
+            title: tx('roomGuide.title'),
+            excerpt: tx('roomGuide.excerpt'),
+            category: 'advanced',
+            catLabel: tx('tabs.advanced'),
+            readLabel: readLabel(6),
+            accent: '#8b5cf6', accent2: '#6d28d9', icon: MessagesSquare,
+            sections: [
+                {
+                    id: 'what', heading: tx('roomGuide.what'), blocks: [
+                        { type: 'p', text: tx('roomGuide.what.p1') },
+                        { type: 'p', text: tx('roomGuide.what.p2') },
+                    ],
+                },
+                {
+                    id: 'enable', heading: tx('roomGuide.enable'), blocks: [
+                        { type: 'steps', items: [tx('roomGuide.enable.1'), tx('roomGuide.enable.2'), tx('roomGuide.enable.3')] },
+                    ],
+                },
+                {
+                    id: 'bar', heading: tx('roomGuide.bar'), blocks: [
+                        { type: 'p', text: tx('roomGuide.bar.p1') },
+                        { type: 'p', text: tx('roomGuide.bar.p2') },
+                        { type: 'p', text: tx('roomGuide.bar.p3') },
+                    ],
+                },
+                {
+                    id: 'stage', heading: tx('roomGuide.stage'), blocks: [
+                        { type: 'p', text: tx('roomGuide.stage.p1') },
+                        { type: 'p', text: tx('roomGuide.stage.p2') },
+                        { type: 'p', text: tx('roomGuide.stage.p3') },
+                    ],
+                },
+                { id: 'audio', heading: tx('roomGuide.audio'), blocks: [{ type: 'p', text: tx('roomGuide.audio.p1') }] },
+                {
+                    id: 'chat', heading: tx('roomGuide.chat'), blocks: [
+                        { type: 'p', text: tx('roomGuide.chat.p1') },
+                        { type: 'p', text: tx('roomGuide.chat.p2') },
+                        { type: 'p', text: tx('roomGuide.chat.p3') },
+                    ],
+                },
+                {
+                    id: 'send', heading: tx('roomGuide.send'), blocks: [
+                        { type: 'steps', items: [tx('roomGuide.send.1'), tx('roomGuide.send.2'), tx('roomGuide.send.3'), tx('roomGuide.send.4')] },
+                        { type: 'link', text: tx('roomGuide.send.accountLink'), label: tx('accountGuide.title'), to: guidePage('account') },
+                    ],
+                },
+                {
+                    id: 'limits', heading: tx('roomGuide.limits'), blocks: [
+                        { type: 'steps', items: [tx('roomGuide.limits.1'), tx('roomGuide.limits.2'), tx('roomGuide.limits.3')] },
+                    ],
+                },
+            ],
+        },
+        {
+            slug: 'account',
+            title: tx('accountGuide.title'),
+            excerpt: tx('accountGuide.excerpt'),
+            category: 'advanced',
+            catLabel: tx('tabs.advanced'),
+            readLabel: readLabel(5),
+            accent: '#0ea5e9', accent2: '#0369a1', icon: UserRound,
+            sections: [
+                { id: 'what', heading: tx('accountGuide.what'), blocks: [{ type: 'p', text: tx('accountGuide.what.p1') }] },
+                {
+                    id: 'signin', heading: tx('accountGuide.signin'), blocks: [
+                        { type: 'steps', items: [tx('accountGuide.signin.1'), tx('accountGuide.signin.2'), tx('accountGuide.signin.3')] },
+                    ],
+                },
+                {
+                    id: 'sync', heading: tx('accountGuide.sync'), blocks: [
+                        { type: 'p', text: tx('accountGuide.sync.p1') },
+                        { type: 'p', text: tx('accountGuide.sync.p2') },
+                        { type: 'p', text: tx('accountGuide.sync.p3') },
+                    ],
+                },
+                {
+                    id: 'switch', heading: tx('accountGuide.switch'), blocks: [
+                        { type: 'steps', items: [tx('accountGuide.switch.1'), tx('accountGuide.switch.2'), tx('accountGuide.switch.3')] },
+                    ],
+                },
+                { id: 'single', heading: tx('accountGuide.single'), blocks: [{ type: 'p', text: tx('accountGuide.single.p1') }] },
+                { id: 'link', heading: tx('accountGuide.link'), blocks: [{ type: 'p', text: tx('accountGuide.link.p1') }] },
+                { id: 'subs', heading: tx('accountGuide.subs'), blocks: [{ type: 'p', text: tx('accountGuide.subs.p1') }] },
+                {
+                    id: 'leave', heading: tx('accountGuide.leave'), blocks: [
+                        { type: 'steps', items: [tx('accountGuide.leave.1'), tx('accountGuide.leave.2')] },
+                    ],
+                },
+                {
+                    id: 'faq', heading: tx('accountGuide.faq'), blocks: ([1, 2, 3] as const).map((n): Block => (
+                        { type: 'callout', title: tx(`accountGuide.faq.q${n}`), text: tx(`accountGuide.faq.a${n}`) }
+                    )),
                 },
             ],
         },

@@ -68,12 +68,12 @@ export const ROUTE_META = {
         'zh-TW': {
             title: '隱私權政策 - MultiStream Hub',
             description:
-                'MultiStream Hub 隱私權政策。了解我們如何保護您的隱私，以及我們收集和使用資料的方式。本網站為純前端工具，絕大多數資料僅儲存於您的瀏覽器本地。',
+                'MultiStream Hub 隱私權政策。了解我們如何保護您的隱私，以及我們收集和使用資料的方式。不登入也能使用全部觀看功能，絕大多數資料僅儲存於您的瀏覽器本地；登入是選用的。',
         },
         en: {
             title: 'Privacy Policy - MultiStream Hub',
             description:
-                'MultiStream Hub privacy policy. Learn how we protect your privacy — this is a client-side tool and most data stays in your browser.',
+                'MultiStream Hub privacy policy. Learn how we protect your privacy — you can use every viewing feature without signing in and most data stays in your browser; signing in is optional.',
         },
     },
     '/support': {
@@ -148,6 +148,16 @@ export const ROUTE_META = {
         type: 'article',
         'zh-TW': { title: '把開台週表嵌進你的網站：Linktree、Notion、部落格教學 - MultiStream Hub', description: '教你把會自動更新的開台週表嵌進 Notion、部落格或自架網站，以及 Linktree、Threads 這類不能嵌入的地方改貼下載的週表圖。' },
         en: { title: 'Embed a VTuber Stream Schedule on Your Site: Linktree, Notion, Blogs - MultiStream Hub', description: 'Embed an auto-updating VTuber stream schedule in Notion, a blog or your own site, and post a downloadable schedule image where embeds are not allowed, like Linktree and Threads.' },
+    },
+    '/instructions/room-mode': {
+        type: 'article',
+        'zh-TW': { title: '房間模式與合併聊天室：全螢幕舞台、聲音跟著焦點 - MultiStream Hub', description: '教你用房間模式把畫面全部留給直播：底部指令列與 Ctrl K、舞台與平分切換、聲音跟著焦點，以及把所有 Twitch 聊天室合併成一欄、用 Twitch 帳號發言與使用貼圖。' },
+        en: { title: 'Room Mode and Merged Chat: Full-Screen Stage, Audio That Follows Focus - MultiStream Hub', description: 'How to give the whole screen to your streams with room mode: the bottom command bar and Ctrl K, stage and split view, audio that follows focus, and one merged Twitch chat where you can post and use emotes with your Twitch account.' },
+    },
+    '/instructions/account': {
+        type: 'article',
+        'zh-TW': { title: '帳號與雲端收藏同步：登入、換裝置、刪除帳號 - MultiStream Hub', description: '登入是選用的。說明用 Twitch、Google 或 Discord 登入後同步哪些資料、怎麼換裝置與換帳號、為什麼同一帳號只能在一個裝置登入，以及我的投稿與刪除帳號。' },
+        en: { title: 'Account and Cloud Favorites Sync: Sign In, Switch Devices, Delete Your Account - MultiStream Hub', description: 'Signing in is optional. What syncs after you sign in with Twitch, Google or Discord, how to switch devices and accounts, why one account can be signed in on only one device, plus My submissions and deleting your account.' },
     },
     '/about/creator': {
         'zh-TW': { title: '開發者 Hsiung-Shao - MultiStream Hub', description: '認識 MultiStream Hub 的獨立開發者 Hsiung-Shao：為什麼做這個免費的多直播觀看工具，以及如何聯絡與支持。' },

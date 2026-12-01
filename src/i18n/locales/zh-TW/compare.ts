@@ -80,7 +80,7 @@ export default {
     'faq.q2': '最多能同時看幾個直播？',
     'faq.a2': '16 個。實際流暢度取決於你的電腦與網路；建議把不看的視窗靜音或改較低畫質。',
     'faq.q3': '需要註冊或安裝嗎？',
-    'faq.a3': '不需要。四款工具都免登入；MultiStream Hub 的收藏與設定只存在你的瀏覽器。',
+    'faq.a3': '不需要。四款工具都免登入；MultiStream Hub 不登入時，收藏與設定只存在你的瀏覽器，登入是選用的（登入後收藏可跨裝置同步）。',
     'cta.title': '立即試試 MultiStream Hub',
     'cta.subtitle': '貼上 Twitch 或 YouTube 網址就能開始，不用註冊。',
     'cta.button': '開始觀看',
