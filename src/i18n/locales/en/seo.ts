@@ -1,7 +1,7 @@
 // Per-page SEO meta (title/description) — English.
 // ⚠ functions/lib/seo-meta.js (edge injection) keeps a zh-TW/en copy, locked in sync by tests/functions/seoEdge.test.ts.
 export default {
-    'home.title': 'Free Multistream Viewer: Watch Multiple Twitch & YouTube Streams | MultiStream Hub',
+    'home.title': 'Free Multistream Viewer – Up to 16 Twitch & YouTube Streams',
     'home.description':
         'Free multistream viewer & Twitch multiview: watch up to 16 Twitch and YouTube live streams at once with multi-chat, per-stream volume and shareable layouts. No sign-up.',
     'canvas.title': 'Start Watching - MultiStream Hub | Multistream Viewer',

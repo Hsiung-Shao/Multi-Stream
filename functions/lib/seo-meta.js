@@ -15,7 +15,7 @@ export const ROUTE_META = {
                 'MultiStream Hub 是免費的多視窗直播觀看工具：Twitch 多開、YouTube 多開都可以，最多 16 個直播同時看。提供多種布局、聊天室整合、獨立音量與收藏功能，無需註冊即可使用。',
         },
         en: {
-            title: 'Free Multistream Viewer: Watch Multiple Twitch & YouTube Streams | MultiStream Hub',
+            title: 'Free Multistream Viewer – Up to 16 Twitch & YouTube Streams',
             description:
                 'Free multistream viewer & Twitch multiview: watch up to 16 Twitch and YouTube live streams at once with multi-chat, per-stream volume and shareable layouts. No sign-up.',
         },
