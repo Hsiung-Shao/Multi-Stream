@@ -1,4 +1,4 @@
-import { Download, Upload, ShieldCheck, AlertTriangle } from 'lucide-react';
+import { Download, Upload, ShieldCheck, AlertTriangle, History } from 'lucide-react';
 import { Button } from '../../../components/ui/button';
 import { useTranslation } from 'react-i18next';
 import { backupService } from '../../backup/index';
@@ -9,6 +9,8 @@ import { favoritesService } from '../FavoritesService';
 import { tagsService } from '../TagsService';
 import { logEvent } from '../../../utils/analytics';
 import { useState } from 'react';
+import { forgetSyncSnapshots } from '../cloudSync/syncEngine';
+import { listCloudSwitchBackups, mergeBackupInto, type CloudSwitchBackup } from '../cloudSync/switchBackups';
 
 interface BackupSectionProps {
     onSuccess: (message: string) => void;
@@ -18,6 +20,18 @@ interface BackupSectionProps {
 export function BackupSection({ onSuccess, onError }: BackupSectionProps) {
     const { t } = useTranslation(['favorites', 'common']);
     const [isProcessing, setIsProcessing] = useState(false);
+    const [switchBackups] = useState<CloudSwitchBackup[]>(() => listCloudSwitchBackups());
+
+    // 換帳號前的本機備份：只加不刪地併回目前收藏（登入中會照常推上雲端）
+    const handleMergeSwitchBackup = (b: CloudSwitchBackup) => {
+        const local = { favorites: favoritesService.getFavorites(), categories: favoritesService.getCategories(), tags: tagsService.getAllTags() };
+        const { result, added } = mergeBackupInto(local, b.data);
+        if (added.categories) favoritesService.saveCategories(result.categories);
+        if (added.tags) tagsService.saveTags(result.tags);
+        if (added.favorites) favoritesService.saveFavorites(result.favorites);
+        logEvent('Favorites', 'merge_switch_backup');
+        onSuccess(t('backup.switch_merged', { count: added.favorites }));
+    };
 
     const handleExportJSON = () => {
         try {
@@ -52,6 +66,8 @@ export function BackupSection({ onSuccess, onError }: BackupSectionProps) {
             try {
                 const text = await file.text();
                 const data = JSON.parse(text);
+                // 先丟掉同步快照：下一次同步只聯集，備份裡沒有的收藏不會被當成刪除而連雲端一起刪
+                forgetSyncSnapshots();
 
                 if (!data.version && (!data.favoriteStreams || !Array.isArray(data.favoriteStreams))) {
                     throw new Error(t('backup.invalid_format'));
@@ -146,6 +162,32 @@ export function BackupSection({ onSuccess, onError }: BackupSectionProps) {
                     </Button>
                 </div>
             </div>
+
+            {switchBackups.length > 0 && (
+                <div className="p-8 rounded-3xl border border-border bg-card">
+                    <div className="flex items-center gap-4 mb-6">
+                        <div className="p-3 rounded-2xl bg-muted text-muted-foreground">
+                            <History className="size-6" />
+                        </div>
+                        <div>
+                            <h3 className="text-xl font-normal text-foreground">{t('backup.switch_title')}</h3>
+                            <p className="text-sm text-muted-foreground">{t('backup.switch_desc')}</p>
+                        </div>
+                    </div>
+                    <ul className="space-y-2">
+                        {switchBackups.map(b => (
+                            <li key={b.key} className="flex items-center justify-between gap-4 rounded-xl bg-muted/50 px-4 py-3">
+                                <span className="text-sm text-foreground tabular-nums">
+                                    {new Date(b.savedAt).toLocaleString()} · {t('backup.switch_count', { count: b.favoritesCount })}
+                                </span>
+                                <Button type="button" variant="outline" size="sm" onClick={() => handleMergeSwitchBackup(b)}>
+                                    {t('backup.switch_merge')}
+                                </Button>
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            )}
         </div>
     );
 }

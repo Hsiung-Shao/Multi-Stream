@@ -55,6 +55,19 @@ const isEmpty = (r: ReturnType<typeof mergeSync>) =>
     !r.upsert.favorites.length && !r.upsert.categories.length && !r.upsert.tags.length
     && !r.remove.favorites.length && !r.remove.categories.length && !r.remove.tags.length;
 
+/**
+ * 丟掉所有帳號的同步快照（不動擁有者）：下一次同步走「第一次同步只聯集、不刪」。
+ * 匯入備份前呼叫：否則備份裡沒有的收藏會被當成本機刪除，連雲端與其他裝置一起刪。
+ */
+export function forgetSyncSnapshots(): void {
+    const keys: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k?.startsWith(SNAPSHOT_PREFIX)) keys.push(k);
+    }
+    keys.forEach(k => localStorage.removeItem(k));
+}
+
 let running: Promise<boolean> | null = null;
 let lastPull = 0;
 

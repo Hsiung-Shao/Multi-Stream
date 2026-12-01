@@ -1,0 +1,35 @@
+// 備份頁「換帳號前的收藏」卡片（R6，只依介面規格撰寫）
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import i18n from '../../../src/i18n/i18n';
+import { BackupSection } from '../../../src/features/favorites/components/BackupSection';
+
+const tr = (key: string) => i18n.t(key, { ns: 'favorites' });
+// 文字若含插值，只取 {{ 之前的固定字樣比對
+const prefix = (key: string) => tr(key).split('{{')[0].trim();
+
+const fav = (id: string) => ({
+    id, url: `https://twitch.tv/${id}`, name: `name-${id}`, platform: 'twitch', channelId: id,
+    videoId: null, categoryId: null, tagIds: [], addedAt: '2026-01-01T00:00:00.000Z',
+});
+
+beforeEach(async () => {
+    await i18n.changeLanguage('zh-TW');
+    localStorage.clear();
+});
+
+describe('備份頁還原卡片', () => {
+    it('R6 看得到卡片與按鈕，按下後備份併入本機並回呼 onSuccess', async () => {
+        localStorage.setItem('backup_cloud_switch_1700000000000', JSON.stringify({ favorites: [fav('X')], categories: [], tags: [] }));
+        localStorage.setItem('favoriteStreams', JSON.stringify([fav('A')]));
+        const onSuccess = vi.fn();
+        render(<BackupSection onSuccess={onSuccess} onError={vi.fn()} />);
+
+        expect(screen.getByText(tr('backup.switch_title'))).toBeTruthy();
+        fireEvent.click(screen.getByRole('button', { name: new RegExp(prefix('backup.switch_merge')) }));
+
+        await waitFor(() => expect(onSuccess).toHaveBeenCalled());
+        const saved = (JSON.parse(localStorage.getItem('favoriteStreams') ?? '[]') as { id: string }[]).map(f => f.id).sort();
+        expect(saved).toEqual(['A', 'X']);
+    });
+});
