@@ -259,14 +259,18 @@ export async function authHeaders(): Promise<Record<string, string>> {
     return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
-/** 刪除自己的帳號（伺服器端驗證 token 後刪除），成功後登出 */
-export async function deleteAccount(): Promise<boolean> {
+/** 刪除自己的帳號（伺服器端驗證 token 後刪除），成功後登出；'mfa'＝帳號開了兩步驟驗證、這次登入還沒通過 */
+export async function deleteAccount(): Promise<boolean | 'mfa'> {
     const token = await getAccessToken();
     if (!token) return false;
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 15_000);
     try {
         const res = await fetch('/api/account/delete', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, signal: ctrl.signal });
+        if (res.status === 403) {
+            const body = await res.json().catch(() => null) as { error?: string } | null;
+            if (body?.error === 'mfa_required') return 'mfa';
+        }
         if (!res.ok) return false;
         await signOut();
         return true;

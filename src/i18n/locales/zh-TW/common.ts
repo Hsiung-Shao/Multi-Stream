@@ -94,6 +94,7 @@ const common = {
   'auth.sign_out': '登出',
   'auth.delete_account': '刪除帳號',
   'auth.delete_failed': '刪除失敗，請稍後再試。',
+  'auth.delete_needs_mfa': '這個帳號開了兩步驟驗證，請先在上方輸入驗證碼再刪除帳號。',
   'auth.delete_confirm_title': '確定要刪除帳號？',
   'auth.delete_confirm_desc': '雲端上的收藏、分類、標籤與聊天授權會永久刪除，無法復原。這台裝置上的收藏會保留；你送出的投稿、回報與意見會保留，但不再和帳號關聯。',
   'auth.cancel': '取消',

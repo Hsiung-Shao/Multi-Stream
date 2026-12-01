@@ -105,7 +105,7 @@ export function AccountSection() {
     const { t } = useTranslation('common');
     const { status, user, kicked } = useAuthStore();
     const [confirmOpen, setConfirmOpen] = useState(false);
-    const [deleteFailed, setDeleteFailed] = useState(false);
+    const [deleteFailed, setDeleteFailed] = useState<false | 'failed' | 'mfa'>(false);
 
     if (status !== 'authed' || !user) {
         return (
@@ -135,7 +135,7 @@ export function AccountSection() {
                     {t('auth.delete_account')}
                 </Button>
             </div>
-            {deleteFailed && <p role="alert" className="text-sm text-red-500">{t('auth.delete_failed')}</p>}
+            {deleteFailed && <p role="alert" className="text-sm text-red-500">{t(deleteFailed === 'mfa' ? 'auth.delete_needs_mfa' : 'auth.delete_failed')}</p>}
             <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
                 <AlertDialogContent>
                     <AlertDialogHeader>
@@ -146,7 +146,7 @@ export function AccountSection() {
                         <AlertDialogCancel>{t('auth.cancel')}</AlertDialogCancel>
                         <AlertDialogAction
                             className="bg-red-600 hover:bg-red-500"
-                            onClick={() => { deleteAccount().then(ok => setDeleteFailed(!ok)); }}
+                            onClick={() => { deleteAccount().then(r => setDeleteFailed(r === true ? false : r === 'mfa' ? 'mfa' : 'failed')); }}
                         >
                             {t('auth.delete_account')}
                         </AlertDialogAction>

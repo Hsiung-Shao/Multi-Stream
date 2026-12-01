@@ -95,6 +95,7 @@ const common = {
   'auth.sign_out': '로그아웃',
   'auth.delete_account': '계정 삭제',
   'auth.delete_failed': '삭제하지 못했습니다. 잠시 후 다시 시도하세요.',
+  'auth.delete_needs_mfa': '이 계정은 2단계 인증을 사용합니다. 위에서 인증 코드를 입력한 뒤 계정을 삭제하세요.',
   'auth.delete_confirm_title': '계정을 삭제할까요?',
   'auth.delete_confirm_desc': '클라우드의 즐겨찾기, 분류, 태그, 채팅 권한이 영구 삭제되며 되돌릴 수 없습니다. 이 기기의 즐겨찾기는 유지됩니다. 보낸 제보, 신고, 의견은 사이트에 남지만 계정과의 연결은 해제됩니다.',
   'auth.cancel': '취소',

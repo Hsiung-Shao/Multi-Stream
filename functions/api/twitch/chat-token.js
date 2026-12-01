@@ -105,7 +105,8 @@ export async function onRequestPost(context) {
 
 export async function onRequestGet(context) {
     const { request, env } = context;
-    // 交出權杖前要求通過兩步驟驗證（存入、刪除不用：Twitch 續期權杖只在登入當下拿得到，那時還是 aal1）
+    // 交出權杖前要求通過兩步驟驗證。存入不擋：Twitch 續期權杖只在登入當下拿得到，那時還是 aal1；
+    // 刪除不擋：只在解除 Twitch 綁定時呼叫，最多讓人得重新用 Twitch 登入，不會交出任何東西
     const a = await authed(context, { requireMfa: true });
     if (a.error) return a.error;
     try {

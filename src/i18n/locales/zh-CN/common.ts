@@ -95,6 +95,7 @@ const common = {
   'auth.sign_out': '退出登录',
   'auth.delete_account': '删除账号',
   'auth.delete_failed': '删除失败，请稍后再试。',
+  'auth.delete_needs_mfa': '这个账号开启了两步验证，请先在上方输入验证码再删除账号。',
   'auth.delete_confirm_title': '确定要删除账号？',
   'auth.delete_confirm_desc': '云端上的收藏、分类、标签与聊天授权会永久删除，无法恢复。这台设备上的收藏会保留；你提交的投稿、反馈与意见会保留，但不再与账号关联。',
   'auth.cancel': '取消',

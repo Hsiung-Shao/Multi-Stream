@@ -95,6 +95,7 @@ const common = {
   'auth.sign_out': 'Sign out',
   'auth.delete_account': 'Delete account',
   'auth.delete_failed': 'Could not delete the account. Please try again later.',
+  'auth.delete_needs_mfa': 'This account uses two-step verification. Enter your code above before deleting the account.',
   'auth.delete_confirm_title': 'Delete your account?',
   'auth.delete_confirm_desc': 'Your cloud favorites, categories, tags and chat authorization will be permanently deleted. Favorites on this device are kept. Your submissions, reports and feedback stay on the site but are no longer linked to an account.',
   'auth.cancel': 'Cancel',

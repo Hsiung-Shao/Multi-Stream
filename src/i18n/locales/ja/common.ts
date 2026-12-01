@@ -95,6 +95,7 @@ const common = {
   'auth.sign_out': 'ログアウト',
   'auth.delete_account': 'アカウントを削除',
   'auth.delete_failed': '削除できませんでした。しばらくしてからもう一度お試しください。',
+  'auth.delete_needs_mfa': 'このアカウントは 2 段階認証が有効です。上で認証コードを入力してから削除してください。',
   'auth.delete_confirm_title': 'アカウントを削除しますか？',
   'auth.delete_confirm_desc': 'クラウド上のお気に入り・カテゴリ・タグ・チャット認可は完全に削除され、元に戻せません。この端末のお気に入りは残ります。送信した投稿・報告・ご意見はサイトに残りますが、アカウントとの関連付けは外れます。',
   'auth.cancel': 'キャンセル',
