@@ -67,4 +67,4 @@ http.createServer((req, res) => {
     res.writeHead(200, { ...headers, 'content-length': body.length });
     res.end(body);
   }
-}).listen(PORT, '127.0.0.1', () => console.log(`static server on http://localhost:${PORT} serving ${ROOT}`));
+}).listen(PORT, '127.0.0.1', () => console.log(`static server on http://127.0.0.1:${PORT} serving ${ROOT}`));
