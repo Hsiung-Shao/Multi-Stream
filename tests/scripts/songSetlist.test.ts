@@ -421,6 +421,17 @@ describe('審查發現的問題', () => {
     expect(clean('1:00 A / 某（原曲：テルーの唄 / 手嶌葵）').artist).toBe('某');
   });
 
+  it.each(['~', '|'])('T22 一長串 %s 不會卡住', (c) => {
+    const t0 = performance.now();
+    parseSetlist(`10:00 好聽${c.repeat(22)}啊 / 某`);
+    expect(performance.now() - t0).toBeLessThan(500);
+  });
+
+  it('T22 中文的影片移除訊息算看不到', () => {
+    expect(classifyError('ERROR: [youtube] x: 這部影片已遭移除')).toBe('gone');
+    expect(classifyError('ERROR: [youtube] x: 無法播放這部影片')).toBe('gone');
+  });
+
   it('T21 限流訊息要停，不能當成影片看不到', () => {
     const limited = "ERROR: [youtube] x: Video unavailable. This content isn't available, try again later. The current session has been rate-limited by YouTube";
     expect(classifyError(limited)).toBe('blocked');

@@ -20,7 +20,7 @@ const dir = (name) => {
 };
 
 /** 私人、會員、下架：影片本身不能看，是結果不是故障 */
-const UNAVAILABLE_RE = /私人影片|private video|video (?:is )?(?:unavailable|not available)|會員|members-only|members on|has been (?:removed|terminated)|live event|premieres|年齡|confirm your age/i;
+const UNAVAILABLE_RE = /私人影片|無法播放這部影片|影片已.{0,6}移除|private video|video (?:is )?(?:unavailable|not available)|會員|members-only|members on|has been (?:removed|terminated)|live event|premieres|年齡|confirm your age/i;
 const BLOCKED_RE = /429|not a bot|不是機器人|captcha|too many requests|rate-limited|try again later/i;
 
 /** blocked＝被限流要停；gone＝影片本身不能看；retry＝暫時錯誤 */

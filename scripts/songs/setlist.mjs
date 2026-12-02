@@ -17,7 +17,7 @@ const NUMBERING_RE = /^\s*(?:[#＃]\s*\d{1,3}[.)、]?|\d{1,3}\s*[.)、．](?!\d)
 const BARE_NUMBERING_RE = new RegExp(String.raw`^\s*\d{1,3}\s+(?=[\[(【]?${TIME})`);
 const SUBLINE_RE = /^\s*[└├│┗┣╰╚]/u;
 /** ＝LOVE、≠ME、≒JOY 的符號是團名，不是裝飾 */
-const EDGE = String.raw`(?:[\s\p{So}\p{Sk}\p{Cf}\p{Mn} -⁯•·・*|｜:：,，、~～〜♪-]|(?![=＝≠≒])\p{Sm})+`;
+const EDGE = String.raw`(?:(?![=＝≠≒])[\s\p{So}\p{Sk}\p{Sm}\p{Cf}\p{Mn} -⁯•·・*|｜:：,，、~～〜♪-])+`;
 const LEADING_EDGE_RE = new RegExp(`^${EDGE}`, 'u');
 const TRAILING_EDGE_RE = new RegExp(`${EDGE}$`, 'u');
 /** 依序嘗試：斜線最明確，歌名自己可能含連字號 */
