@@ -117,6 +117,7 @@ const common = {
   'auth.unlink_short': 'Unlink',
   'auth.linked': 'Linked',
   'auth.link_failed': 'Could not link or unlink. Please try again later.',
+  'auth.link_needs_mfa': 'This account uses two-step verification. Enter your code before changing sign-in methods.',
   'auth.kicked': 'Your account signed in on another device, so this one was signed out.',
   'auth.my_submissions': 'My submissions',
   'auth.sub_loading': 'Loading…',

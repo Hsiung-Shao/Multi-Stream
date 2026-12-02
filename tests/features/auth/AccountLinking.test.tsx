@@ -8,7 +8,8 @@ const { client, getSupabase } = vi.hoisted(() => {
     const client = {
         auth: {
             linkIdentity: vi.fn(async (_args: unknown) => ({ data: {}, error: null })),
-            getSession: vi.fn(async () => ({ data: { session: null }, error: null })),
+            // 綁定前要先拿許可：需要帶 token 的 session
+            getSession: vi.fn(async () => ({ data: { session: { access_token: 'tok' } }, error: null })),
             signOut: vi.fn(async () => ({ error: null })),
             onAuthStateChange: vi.fn(() => ({ data: { subscription: { unsubscribe: vi.fn() } } })),
         },
@@ -32,6 +33,7 @@ const hasLinkBtn = (p: string) => screen.queryByRole('button', { name: new RegEx
 const hasUnlinkBtn = (p: string) => screen.queryByRole('button', { name: new RegExp(`^(解除綁定|Unlink) ${p}$`) });
 
 beforeEach(async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{"ok":true}', { status: 200 })));
     await i18n.changeLanguage('zh-TW');
     client.auth.linkIdentity.mockClear();
     window.sessionStorage.clear();

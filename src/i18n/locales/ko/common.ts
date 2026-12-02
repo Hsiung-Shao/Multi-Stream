@@ -117,6 +117,7 @@ const common = {
   'auth.unlink_short': '해제',
   'auth.linked': '연결됨',
   'auth.link_failed': '연결 또는 해제에 실패했습니다. 잠시 후 다시 시도해 주세요.',
+  'auth.link_needs_mfa': '이 계정은 2단계 인증을 사용합니다. 로그인 방식을 변경하기 전에 인증 코드를 입력하세요.',
   'auth.kicked': '다른 기기에서 로그인되어 이 기기는 로그아웃되었습니다.',
   'auth.my_submissions': '내 제보',
   'auth.sub_loading': '불러오는 중…',

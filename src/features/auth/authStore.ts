@@ -167,11 +167,38 @@ export async function signIn(provider: AuthProvider): Promise<void> {
     });
 }
 
+/**
+ * 綁定／解除前向本站要一次性許可：開了 2FA 的帳號，資料庫觸發器只放行有許可的變更（GoTrue 本身不看 AAL）。
+ * 這次登入還沒通過 2FA → mfa_required；其他失敗 → ticket_failed
+ */
+async function requestIdentityTicket(action: 'link' | 'unlink', provider: AuthProvider): Promise<void> {
+    const token = await getAccessToken();
+    if (!token) throw new Error('ticket_failed');
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 15_000);
+    try {
+        const res = await fetch('/api/account/identity-ticket', {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action, provider }),
+            signal: ctrl.signal,
+        });
+        if (res.ok) return;
+        const body = res.status === 403 ? await res.json().catch(() => null) as { error?: string } | null : null;
+        throw new Error(body?.error === 'mfa_required' ? 'mfa_required' : 'ticket_failed');
+    } catch (e) {
+        throw e instanceof Error && (e.message === 'mfa_required' || e.message === 'ticket_failed') ? e : new Error('ticket_failed');
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
 /** 把另一種登入方式綁到目前帳號（同一個人用不同平台登入時才不會變成兩個帳號）；Supabase 後台要開 Manual linking */
 export async function linkProvider(provider: AuthProvider): Promise<void> {
     useAuthStore.setState({ linkError: null });
     const sb = await loadClient();
     if (!sb) throw new Error('auth_unavailable');
+    await requestIdentityTicket('link', provider);
     try {
         sessionStorage.setItem('ms_oauth_provider', provider);
         sessionStorage.setItem(LINK_KEY, '1');
@@ -197,6 +224,8 @@ export async function unlinkProvider(provider: AuthProvider): Promise<void> {
     const list = data?.identities ?? [];
     const target = list.find(i => i.provider === provider);
     if (!target || list.length < 2) throw new Error('cannot_unlink');
+    // 許可要在刪聊天權杖之前拿到：拿不到就什麼都不動
+    await requestIdentityTicket('unlink', provider);
     // 解除 Twitch：先刪伺服器保管的發言權杖，刪成功才解除（反過來的話刪失敗會留下還能發言的權杖）
     if (provider === 'twitch') {
         const token = await getAccessToken();

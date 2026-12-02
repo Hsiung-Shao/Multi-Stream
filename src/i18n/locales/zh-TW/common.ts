@@ -116,6 +116,7 @@ const common = {
   'auth.unlink_short': '解除',
   'auth.linked': '已綁定',
   'auth.link_failed': '綁定或解除失敗，請稍後再試。',
+  'auth.link_needs_mfa': '這個帳號開了兩步驟驗證，請先輸入驗證碼再變更登入方式。',
   'auth.kicked': '你的帳號已在其他裝置登入，這台已登出。',
   'auth.my_submissions': '我的投稿',
   'auth.sub_loading': '載入中…',

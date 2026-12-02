@@ -198,10 +198,15 @@ describe('U11 被踢的裝置切回頁面時登出並提示', () => {
 });
 
 describe('U12 綁定不觸發踢人', () => {
+    // 綁定前會先向本站要一次性許可（/api/account/identity-ticket），這裡讓它成功
+    beforeEach(() => { vi.stubGlobal('fetch', vi.fn(async () => new Response('{"ok":true}', { status: 200 }))); });
+    afterEach(() => { vi.unstubAllGlobals(); });
+
     it('linkProvider 寫 ms_oauth_provider 與 ms_oauth_link、不寫 ms_oauth_fresh', async () => {
-        const client = makeClient(makeSession());
+        const client = makeClient({ ...makeSession(), access_token: 'tok' });
         getSupabase.mockResolvedValue(client);
-        const { linkProvider } = await loadStore();
+        const { linkProvider, useAuthStore } = await loadStore();
+        useAuthStore.setState({ status: 'authed', user: { id: 'u1', displayName: 'Jane', providers: ['twitch'] } });
 
         await linkProvider('discord');
 
@@ -211,9 +216,10 @@ describe('U12 綁定不觸發踢人', () => {
     });
 
     it('綁定回來後的 SIGNED_IN 不呼叫 signOut({scope:"others"})', async () => {
-        const client = makeClient(makeSession());
+        const client = makeClient({ ...makeSession(), access_token: 'tok' });
         getSupabase.mockResolvedValue(client);
         const { linkProvider, useAuthStore } = await loadStore();
+        useAuthStore.setState({ status: 'authed', user: { id: 'u1', displayName: 'Jane', providers: ['twitch'] } });
 
         await linkProvider('google');
         const cb = client.auth.onAuthStateChange.mock.calls[0][0];

@@ -117,6 +117,7 @@ const common = {
   'auth.unlink_short': '解除',
   'auth.linked': '已绑定',
   'auth.link_failed': '绑定或解除失败，请稍后再试。',
+  'auth.link_needs_mfa': '这个账号开启了两步验证，请先输入验证码再变更登录方式。',
   'auth.kicked': '你的账号已在其他设备登录，这台已退出登录。',
   'auth.my_submissions': '我的投稿',
   'auth.sub_loading': '加载中…',

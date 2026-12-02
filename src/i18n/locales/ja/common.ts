@@ -117,6 +117,7 @@ const common = {
   'auth.unlink_short': '解除',
   'auth.linked': '連携済み',
   'auth.link_failed': '連携または解除に失敗しました。しばらくしてからお試しください。',
+  'auth.link_needs_mfa': 'このアカウントは 2 段階認証が有効です。ログイン方法を変更する前に認証コードを入力してください。',
   'auth.kicked': 'ほかの端末でログインされたため、この端末はログアウトしました。',
   'auth.my_submissions': '自分の投稿',
   'auth.sub_loading': '読み込み中…',

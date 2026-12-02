@@ -17,13 +17,13 @@ const LINKABLE: { id: AuthProvider; label: string }[] = [
 export function LinkedProviders({ providers }: { providers: string[] }) {
     const { t } = useTranslation('common');
     const [busy, setBusy] = useState(false);
-    const [failed, setFailed] = useState(false);
+    const [failed, setFailed] = useState<false | 'failed' | 'mfa'>(false);
     // 綁定要跳轉到平台，失敗是在跳回來時從網址讀到（authStore.initAuth）
     const linkError = useAuthStore(s => s.linkError);
     const run = (fn: () => Promise<void>) => {
         setBusy(true);
         setFailed(false);
-        fn().catch(() => setFailed(true)).finally(() => setBusy(false));
+        fn().catch((e: unknown) => setFailed(e instanceof Error && e.message === 'mfa_required' ? 'mfa' : 'failed')).finally(() => setBusy(false));
     };
     return (
         <div className="space-y-2">
@@ -45,7 +45,7 @@ export function LinkedProviders({ providers }: { providers: string[] }) {
                 })}
             </ul>
             {(failed || linkError) && (
-                <p role="alert" className="text-sm text-red-500">{t(linkError === 'identity_already_exists' ? 'auth.link_taken' : 'auth.link_failed')}</p>
+                <p role="alert" className="text-sm text-red-500">{t(failed === 'mfa' ? 'auth.link_needs_mfa' : linkError === 'identity_already_exists' ? 'auth.link_taken' : 'auth.link_failed')}</p>
             )}
         </div>
     );
