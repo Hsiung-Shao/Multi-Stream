@@ -44,7 +44,7 @@ END $$;
 -- P3 自升失敗後 is_admin() 仍為 false
 DO $$
 BEGIN
-  IF public.is_admin() THEN RAISE EXCEPTION 'P3 失敗：一般使用者 is_admin() 為 true'; END IF;
+  IF private.is_admin() THEN RAISE EXCEPTION 'P3 失敗：一般使用者 is_admin() 為 true'; END IF;
 END $$;
 
 -- P4 後台（無 JWT 的 postgres／service_role）仍可設定管理員

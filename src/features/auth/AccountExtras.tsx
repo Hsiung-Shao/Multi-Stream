@@ -6,6 +6,7 @@ import { Button } from '../../components/ui/button';
 import { ScrollArea } from '../../components/ui/scroll-area';
 import { getSupabase } from '../../lib/supabase';
 import { useAuthStore, linkProvider, unlinkProvider, type AuthProvider } from './authStore';
+import { useSyncStatus } from '../favorites/cloudSync/syncEngine';
 
 const LINKABLE: { id: AuthProvider; label: string }[] = [
     { id: 'twitch', label: 'Twitch' },
@@ -73,8 +74,10 @@ export function MySubmissions() {
     const userId = useAuthStore(s => s.user?.id);
     const [rows, setRows] = useState<Submission[] | null>(null);
     const [failed, setFailed] = useState(false);
+    // 開了 2FA 而這次登入還沒通過：伺服器回 0 筆，別顯示成「沒有投稿」；通過後（狀態離開 needs_mfa）自動重查
+    const needsMfa = useSyncStatus(s => s.state === 'needs_mfa');
     useEffect(() => {
-        if (!userId) return;
+        if (!userId || needsMfa) return;
         let alive = true;
         setRows(null);
         setFailed(false);
@@ -86,12 +89,13 @@ export function MySubmissions() {
             if (alive) setRows((data ?? []) as Submission[]);
         })().catch(() => { if (alive) setFailed(true); });
         return () => { alive = false; };
-    }, [userId]);
+    }, [userId, needsMfa]);
     const fmt = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium' });
     return (
         <div className="space-y-2">
             <p className="text-sm font-medium text-foreground">{t('auth.my_submissions')}</p>
-            {failed ? <p className="text-xs text-red-500">{t('auth.sub_load_failed')}</p>
+            {needsMfa ? <p className="text-xs text-muted-foreground">{t('auth.sub_needs_mfa')}</p>
+                : failed ? <p className="text-xs text-red-500">{t('auth.sub_load_failed')}</p>
                 : rows === null ? <p className="text-xs text-muted-foreground">{t('auth.sub_loading')}</p>
                     : rows.length === 0 ? <p className="text-xs text-muted-foreground">{t('auth.sub_empty')}</p>
                         : (

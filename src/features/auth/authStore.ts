@@ -11,7 +11,8 @@ export interface AuthUser { id: string; email?: string; displayName: string; ava
 export type AuthProvider = 'twitch' | 'google' | 'discord';
 
 // kicked：被其他裝置的新登入踢掉（帳號區顯示提示，下次登入時清掉）；linkError：綁定登入方式失敗的錯誤碼（OAuth 回來時從網址讀）
-export const useAuthStore = create<{ status: 'unknown' | 'anon' | 'authed'; user: AuthUser | null; kicked?: boolean; linkError?: string | null }>(() => ({ status: 'unknown', user: null }));
+// signInError：登入失敗的錯誤碼（例如開了 2FA 的帳號用同 Email 的另一家平台登入，自動綁定被資料庫擋下）
+export const useAuthStore = create<{ status: 'unknown' | 'anon' | 'authed'; user: AuthUser | null; kicked?: boolean; linkError?: string | null; signInError?: string | null }>(() => ({ status: 'unknown', user: null }));
 
 const SESSION_TIMEOUT_MS = 2000;
 // 登入與綁定 Twitch 都要的權限：聊天讀寫（合併聊天室發言）＋ user:read:emotes（貼圖選單列出自己的訂閱貼圖）
@@ -21,7 +22,9 @@ const ALIVE_CHECK_MS = 60_000;
 
 const isOAuthCallback = () => {
     try {
-        return new URLSearchParams(window.location.search).has('code');
+        // 失敗的回呼只帶 error：也要往下走，才能把錯誤讀出來顯示、並從網址拿掉
+        const q = new URLSearchParams(window.location.search);
+        return q.has('code') || q.has('error') || q.has('error_code');
     } catch {
         return false;
     }
@@ -137,6 +140,7 @@ export async function initAuth(): Promise<void> {
         const errorCode = url.searchParams.get('error_code') ?? url.searchParams.get('error');
         // 綁定失敗（最常見：這個登入方式已屬於另一個帳號）SDK 只會保留原 session、不回報，從網址讀出來給帳號區顯示
         if (errorCode && takeFlag(LINK_KEY)) useAuthStore.setState({ linkError: errorCode });
+        else if (errorCode && takeFlag(FRESH_KEY)) useAuthStore.setState({ signInError: errorCode });
         const params = ['code', 'error', 'error_code', 'error_description'].filter(k => url.searchParams.has(k));
         // GoTrue 失敗時錯誤同時放在 query 與 # 後面；# 後面含錯誤參數就整段拿掉（PKCE 流程 # 後面不會有其他要用的東西）
         const hashError = /(^#|&)error(_code|_description)?=/.test(url.hash);
@@ -156,7 +160,7 @@ export async function signIn(provider: AuthProvider): Promise<void> {
         sessionStorage.setItem(FRESH_KEY, '1');
         sessionStorage.removeItem(LINK_KEY);
     } catch { /* 無痕模式：只是不能發言、不會踢其他裝置 */ }
-    useAuthStore.setState({ kicked: false });
+    useAuthStore.setState({ kicked: false, signInError: null });
     await sb.auth.signInWithOAuth({
         provider,
         options: {

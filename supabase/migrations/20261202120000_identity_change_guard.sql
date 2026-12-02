@@ -41,7 +41,7 @@ $$;
 -- ───────── 2. 一次性許可＋觸發器 ─────────
 create table private.identity_change_tickets (
     user_id    uuid not null references auth.users(id) on delete cascade,
-    action     text not null check (action in ('link', 'unlink', 'delete_account')),
+    action     text not null check (action in ('link', 'unlink')),
     provider   text not null,
     expires_at timestamptz not null,
     primary key (user_id, action, provider)
@@ -86,12 +86,8 @@ begin
         return case when tg_op = 'INSERT' then new else old end;
     end if;
 
-    -- 刪帳號：cascade 時 users 那列已不在；或 Pages Function 已發刪帳號許可
-    if tg_op = 'DELETE' and (
-        not exists (select 1 from auth.users where id = v_uid)
-        or exists (select 1 from private.identity_change_tickets
-                    where user_id = v_uid and action = 'delete_account' and provider = '*' and expires_at > now())
-    ) then
+    -- 刪帳號：GoTrue admin 硬刪 users 後 cascade 刪 identities，此時 users 那列已不在
+    if tg_op = 'DELETE' and not exists (select 1 from auth.users where id = v_uid) then
         return old;
     end if;
 

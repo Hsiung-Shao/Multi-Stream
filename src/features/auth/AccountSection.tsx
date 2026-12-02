@@ -103,7 +103,7 @@ export function LoginButtons() {
 
 export function AccountSection() {
     const { t } = useTranslation('common');
-    const { status, user, kicked } = useAuthStore();
+    const { status, user, kicked, signInError } = useAuthStore();
     const [confirmOpen, setConfirmOpen] = useState(false);
     const [deleteFailed, setDeleteFailed] = useState<false | 'failed' | 'mfa'>(false);
 
@@ -111,6 +111,7 @@ export function AccountSection() {
         return (
             <div className="space-y-3">
                 {kicked && <p role="status" className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-foreground">{t('auth.kicked')}</p>}
+                {signInError && <p role="alert" className="rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-sm text-foreground">{t('auth.sign_in_failed')}</p>}
                 <p className="text-sm text-muted-foreground">{t('auth.sign_in_desc')}</p>
                 <LoginButtons />
             </div>
