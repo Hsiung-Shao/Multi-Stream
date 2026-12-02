@@ -85,6 +85,16 @@ describe('登入回呼失敗提示', () => {
         expect(window.location.search).not.toContain('error');
     });
 
+    it('L1b 在平台按取消（access_denied）不顯示登入失敗，但仍清掉網址', async () => {
+        window.sessionStorage.setItem('ms_oauth_fresh', '1');
+        window.history.replaceState(null, '', '/?error=access_denied&error_description=user+denied');
+        const { initAuth, useAuthStore: store } = await loadStore();
+        await initAuth();
+
+        expect((store.getState() as { signInError?: string | null }).signInError ?? null).toBeNull();
+        expect(window.location.search).not.toContain('error');
+    });
+
     it('L2 綁定流程失敗只記 linkError，不記成登入失敗', async () => {
         window.localStorage.setItem('sb-abcdef-auth-token', '{}');
         window.sessionStorage.setItem('ms_oauth_link', '1');

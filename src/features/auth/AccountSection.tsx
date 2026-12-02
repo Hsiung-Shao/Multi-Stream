@@ -111,7 +111,7 @@ export function AccountSection() {
         return (
             <div className="space-y-3">
                 {kicked && <p role="status" className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-foreground">{t('auth.kicked')}</p>}
-                {signInError && <p role="alert" className="rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-sm text-foreground">{t('auth.sign_in_failed')}</p>}
+                {signInError && <p role="alert" className="rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-sm text-foreground">{t('auth.sign_in_failed_autolink')}</p>}
                 <p className="text-sm text-muted-foreground">{t('auth.sign_in_desc')}</p>
                 <LoginButtons />
             </div>
