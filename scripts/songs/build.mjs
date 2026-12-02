@@ -15,6 +15,7 @@ const MIN_SECONDS = 60;
 const MAX_SECONDS = 480;
 /** 離下一首太近，多半是重唱或聊天補充 */
 const MIN_GAP = 45;
+const MIN_MIXED = 5;
 const JUNK_RE = /^(雜|雜談|重來|again|再唱一段|講歌詞|片頭|片尾|即興|大吉)$|開始|開門|降落|廣告|公告|感謝|留言|笑死|可愛$|募資|介紹$/i;
 
 const roster = new Map(loadRoster().map((v) => [v.yt, v]));
@@ -55,18 +56,20 @@ for (const { j, picked, rows } of videos) {
     const known = rows.filter((r) => knownTitles.has(norm(r.title))).length;
     // 沒有歌手的歌單：過半歌名在別處出現過才當歌單
     const usable = picked.confident || (rows.length >= 3 && known >= rows.length * 0.5);
-    if (!usable) {
+    // 歌和聊天寫在同一則：全部列拿不準，給人看
+    const mixed = !usable && rows.filter((r) => r.artist).length >= MIN_MIXED;
+    if (!usable && !mixed) {
         result.push({ id: j.id, title: j.title, channel: j.channel, vtuber: roster.get(j.channel_id)?.id ?? null, rows: rows.length, status: 'skipped' });
         continue;
     }
     const songs = rows
         .filter((r) => !/^雜談?$/.test(r.artist ?? ''))
-        .filter((r) => r.artist || (knownTitles.has(norm(r.title)) && !JUNK_RE.test(r.title)))
+        .filter((r) => r.artist || (!mixed && knownTitles.has(norm(r.title)) && !JUNK_RE.test(r.title)))
         // 同一秒重複
         .filter((r, i, a) => i === 0 || r.start !== a[i - 1].start);
     const segs = songs.map((r, i) => {
         const key = songKey(r.title, r.artist);
-        if (r.end === null && !r.partial && !lookup(r)) queries.set(key, { title: r.title, artist: r.artist });
+        if (r.end === null && !r.partial && !mixed && !lookup(r)) queries.set(key, { title: r.title, artist: r.artist });
         const hit = lookup(r);
         const len = hit ? pickLengths(r.title, r.artist, hit) : {};
         const next = songs[i + 1]?.start ?? null;
@@ -78,6 +81,8 @@ for (const { j, picked, rows } of videos) {
         if (next !== null && next - r.start < MIN_GAP) why.push('離下一首太近');
         if (JUNK_RE.test(r.title)) why.push('可能不是歌');
         if (r.title.length > 60 || (r.artist ?? '').length > 60) why.push('歌名太長');
+        if (mixed) why.push('歌單混了聊天內容');
+        if (artistKey(r.title) === artistKey(r.artist)) why.push('歌名和歌手一樣');
         if (!r.artist && !picked.confident) why.push('歌單沒寫歌手');
         return { start: r.start, end: end.end, title: r.title, artist: r.artist, note: r.versionNote, basis: end.basis, why };
     });

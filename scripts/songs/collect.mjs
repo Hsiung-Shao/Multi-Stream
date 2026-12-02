@@ -20,8 +20,11 @@ const dir = (name) => {
 };
 
 /** 私人、會員、下架：影片本身不能看，是結果不是故障 */
-const UNAVAILABLE_RE = /私人|private|unavailable|會員|members|removed|terminated|無法|not available|live event|premieres|年齡|confirm your age/i;
-const BLOCKED_RE = /429|not a bot|不是機器人|captcha|too many requests/i;
+const UNAVAILABLE_RE = /私人影片|private video|video (?:is )?(?:unavailable|not available)|會員|members-only|members on|has been (?:removed|terminated)|live event|premieres|年齡|confirm your age/i;
+const BLOCKED_RE = /429|not a bot|不是機器人|captcha|too many requests|rate-limited|try again later/i;
+
+/** blocked＝被限流要停；gone＝影片本身不能看；retry＝暫時錯誤 */
+export const classifyError = (err) => (BLOCKED_RE.test(err) ? 'blocked' : UNAVAILABLE_RE.test(err) ? 'gone' : 'retry');
 
 function ytdlp(args) {
     const r = spawnSync(
@@ -61,7 +64,7 @@ async function run(jobs, work) {
     const failed = [];
     for (const job of jobs) {
         const r = work(job);
-        if (r.err && BLOCKED_RE.test(r.err)) throw new Error(`YouTube 限流，停止：${r.err.slice(0, 200)}`);
+        if (classifyError(r.err ?? '') === 'blocked') throw new Error(`YouTube 限流，停止：${r.err.slice(0, 200)}`);
         if (r.ok) streak = 0;
         else {
             failed.push(`${job.key} ${r.err.trim().slice(0, 160)}`);
@@ -108,7 +111,7 @@ async function comments() {
         const r = ytdlp(['--skip-download', '--write-comments', '-J', '--', id]);
         const file = path.join(d, `${id}.json`);
         if (!r.ok) {
-            if (BLOCKED_RE.test(r.err) || !UNAVAILABLE_RE.test(r.err)) return r;
+            if (classifyError(r.err) !== 'gone') return r;
             fs.writeFileSync(file, JSON.stringify({ id, unavailable: r.err.trim().slice(0, 200) }));
             return { ok: true };
         }

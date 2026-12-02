@@ -2,6 +2,7 @@
 // T 編號對應規格表 T1~T14
 import { describe, expect, it } from 'vitest';
 import { cleanRow, fixOrder, fixOrderByEvidence, orderVerdict, parseSetlist, pickSetlist, resolveEnd } from '../../scripts/songs/setlist.mjs';
+import { classifyError } from '../../scripts/songs/collect.mjs';
 import { buildInsertSql, excludeExisting, toItems } from '../../scripts/songs/review.mjs';
 
 const rowsOf = (text: string) => parseSetlist(text).rows;
@@ -399,6 +400,40 @@ describe('resolveEnd（抽查發現的情況）', () => {
 
   it('T19 歌手前的（安可2）拿掉', () => {
     expect(cleanRow(mk({ title: '小時候', artist: '(安可2)蘇打綠' })).artist).toBe('蘇打綠');
+  });
+});
+
+describe('審查發現的問題', () => {
+  const clean = (text: string) => cleanRow(rowsOf(text)[0]);
+
+  it.each(['夜來香 / 鄧麗君 (清唱一小段', 'tuki./晚餐歌🎶(部分)', 'A / 某 (唱到一半'])('T21 只唱一段：%s', (t) => {
+    expect(rowsOf(`1:00 ${t}`)[0].partial).toBe(true);
+  });
+
+  it('T21 團名開頭的＝、≠ 保留', () => {
+    expect(clean('34:24 恋、はじめました。 / ＝LOVE（イコールラブ）').artist).toBe('＝LOVE');
+    expect(clean('34:24 某歌 / ≠ME').artist).toBe('≠ME');
+  });
+
+  it('T21 括號寫明原唱時採用原唱，原曲不算', () => {
+    expect(clean('1:00 小さな恋のうた / 新垣結衣 (原唱：MONGOL800)').artist).toBe('MONGOL800');
+    expect(clean('1:00 太陽與地球｜盧廣仲（原：黃俊榮）').artist).toBe('黃俊榮');
+    expect(clean('1:00 A / 某（原曲：テルーの唄 / 手嶌葵）').artist).toBe('某');
+  });
+
+  it('T21 限流訊息要停，不能當成影片看不到', () => {
+    const limited = "ERROR: [youtube] x: Video unavailable. This content isn't available, try again later. The current session has been rate-limited by YouTube";
+    expect(classifyError(limited)).toBe('blocked');
+    expect(classifyError('HTTP Error 503: Service Unavailable')).toBe('retry');
+    expect(classifyError('無法連線，因為目標電腦拒絕連線')).toBe('retry');
+    expect(classifyError('ERROR: [youtube] x: Private video. Sign in')).toBe('gone');
+    expect(classifyError('ERROR: [youtube] x: Join this channel to get access to members-only content')).toBe('gone');
+    expect(classifyError('ERROR: [youtube] x: Video unavailable. This video has been removed by the uploader')).toBe('gone');
+  });
+
+  it('T21 內容含 SQL 標記時換一個標記', () => {
+    const sql = buildInsertSql([{ video: { t: '$song_import$' }, segments: [] }]);
+    expect(sql.startsWith('do $song_import_1$')).toBe(true);
   });
 });
 

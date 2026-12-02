@@ -16,7 +16,8 @@ const NUMBERING_RE = /^\s*(?:[#＃]\s*\d{1,3}[.)、]?|\d{1,3}\s*[.)、．](?!\d)
 /** 沒有標點的編號，只在後面緊接時間時才算（01 08:31 歌名） */
 const BARE_NUMBERING_RE = new RegExp(String.raw`^\s*\d{1,3}\s+(?=[\[(【]?${TIME})`);
 const SUBLINE_RE = /^\s*[└├│┗┣╰╚]/u;
-const EDGE = String.raw`[\s\p{So}\p{Sk}\p{Sm}\p{Cf}\p{Mn} -⁯•·・*|｜:：,，、~～〜♪-]+`;
+/** ＝LOVE、≠ME、≒JOY 的符號是團名，不是裝飾 */
+const EDGE = String.raw`(?:[\s\p{So}\p{Sk}\p{Cf}\p{Mn} -⁯•·・*|｜:：,，、~～〜♪-]|(?![=＝≠≒])\p{Sm})+`;
 const LEADING_EDGE_RE = new RegExp(`^${EDGE}`, 'u');
 const TRAILING_EDGE_RE = new RegExp(`${EDGE}$`, 'u');
 /** 依序嘗試：斜線最明確，歌名自己可能含連字號 */
@@ -28,8 +29,8 @@ const SEPARATORS = [
 const HEADING_RE = /歌單|歌单|曲目|set\s*-?\s*list|song\s*-?\s*list|セトリ/i;
 const MARKER_RE =
     /^(?:(?:正式|直播)?開始|開[場台播門]+|聲入|入場|start(?:ing)?|end(?:ing)?|op|ed|opening|prologue|intro|outro|talk|mc|結束|收尾|結尾|下播|關台|待機.*|廣告.*|休息.*|中場.*|雜談.*|閒聊.*|聊天.*|聊歌詞.*|感謝.*|念?sc.*|讀sc.*|公告.*|工商.*|喝水.*|raid.*|降落.*|調音.*)[!！~～.。]*$/i;
-const PARTIAL_WORD = String.raw`(?:只?唱?(?:一|1|兩)?小?段|片段|半首?|副歌|(?:tv|short)\s*(?:size|ver\.?)|未唱完|沒唱完|唱一半)`;
-const PARTIAL_PAREN_RE = new RegExp(String.raw`\s*[（(［\[【][^）)\]］】]*${PARTIAL_WORD}[^）)\]］】]*[）)\]］】]`, 'iu');
+const PARTIAL_WORD = String.raw`(?:只?唱?(?:一|1|兩)?小?段|片段|半首?|副歌|(?:tv|short)\s*(?:size|ver\.?)|未唱完|沒唱完|唱一半|唱到一半|部分)`;
+const PARTIAL_PAREN_RE = new RegExp(String.raw`\s*[（(［\[【][^）)\]］】]*${PARTIAL_WORD}[^）)\]］】]*(?:[）)\]］】]|$)`, 'iu');
 const PARTIAL_TAIL_RE = new RegExp(String.raw`\s*[｜|/／,，\s-]\s*${PARTIAL_WORD}\s*$`, 'iu');
 
 /** 數字與冒號轉半形、數學粗體數字轉一般數字，拿掉自訂表情（:_xxx:）；歌名其他字原樣保留 */
@@ -195,6 +196,7 @@ export function cleanRow(row) {
         const open = /^(.+?)\s*[（(]([^（()）]+)$/u.exec(title);
         if (open && /[）)]\s*$/u.test(artist)) [, title, artist] = open;
         artist = artist.replace(/^[（(]\s*安可[^）)]*[）)]\s*/u, '');
+        artist = /[（(]\s*原唱?\s*[:：]\s*([^（()）]+)/u.exec(artist)?.[1] ?? artist;
         artist = trimEdges(artist.split(/\s*[/／｜|]\s*/u).filter(Boolean)[0] ?? '');
         artist = trimEdges(dropTailParens(artist).replace(/^[（(]([^（()）]+)[）)]\s*(?=feat)/iu, '$1 ')) || null;
     }

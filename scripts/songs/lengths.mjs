@@ -5,6 +5,7 @@ import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
+import { classifyError } from './collect.mjs';
 
 const run = promisify(execFile);
 const CACHE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'work', 'lengths.jsonl');
@@ -89,7 +90,7 @@ async function main(file) {
         } catch (e) {
             // 失敗不寫快取，重跑會再查
             console.log('失敗', q, String(e.message).slice(0, 120));
-            if (/不是機器人|not a bot|429/i.test(String(e.stderr ?? e.message))) throw new Error('被限流，停止');
+            if (classifyError(String(e.stderr ?? e.message)) === 'blocked') throw new Error('被限流，停止');
             if (++streak >= MAX_STREAK) throw new Error('連續失敗，停止');
             await new Promise((r) => setTimeout(r, 20000));
         }
