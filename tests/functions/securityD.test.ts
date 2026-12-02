@@ -39,7 +39,8 @@ describe('公告回應端點限量', () => {
                 const method = (init?.method || 'GET').toUpperCase();
                 if (url.includes('/rest/v1/announcements?')) {
                     const id = decodeURIComponent(url.match(/id=eq\.([^&]+)/)?.[1] ?? '');
-                    return new Response(JSON.stringify([announcement(id)]), { status: 200 });
+                    // 資料庫回的 id 一律小寫（uuid 比對不分大小寫）
+                    return new Response(JSON.stringify([announcement(id.toLowerCase())]), { status: 200 });
                 }
                 if (url.includes('/rest/v1/announcement_responses') && method === 'POST') {
                     return new Response(JSON.stringify([{ id: 'r1' }]), { status: 201 });
@@ -61,6 +62,22 @@ describe('公告回應端點限量', () => {
         };
         return respond;
     }
+
+    it('公告 id 換大小寫仍算同一則，第 6 筆被擋', async () => {
+        const respond = setup();
+        const base = 'abcdefab-cdef-4abc-8def-abcdefabcdef';
+        const statuses: number[] = [];
+        for (let i = 0; i < 6; i++) {
+            const alias = base.slice(0, i) + base.slice(i).toUpperCase();
+            statuses.push((await respond(alias)).status);
+        }
+        expect(statuses).toEqual([200, 200, 200, 200, 200, 429]);
+    });
+
+    it('連字號位置不對的公告 id 當作不存在', async () => {
+        const respond = setup();
+        expect((await respond('abcd-efabcdef-4abc-8def-abcdefabcdef')).status).toBe(404);
+    });
 
     it('D1a 同 IP 對同一則公告用 5 個不同 device_id 後，第 6 筆被擋 429', async () => {
         const respond = setup();

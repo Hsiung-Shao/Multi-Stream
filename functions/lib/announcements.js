@@ -30,7 +30,7 @@ const RESPOND_RATE_PER_MIN = 10;
  * @returns {boolean}
  */
 export function isUuid(id) {
-    return typeof id === 'string' && /^[0-9a-fA-F-]{36}$/.test(id);
+    return typeof id === 'string' && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id);
 }
 
 // ---------- 取得公告 ----------

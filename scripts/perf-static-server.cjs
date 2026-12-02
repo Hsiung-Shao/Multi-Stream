@@ -24,10 +24,20 @@ const TYPES = {
 };
 const COMPRESSIBLE = new Set(['.html', '.js', '.css', '.json', '.svg', '.txt', '.xml']);
 
+const reject = (res, status) => res.writeHead(status).end();
+const inRoot = (file) => file === ROOT || file.startsWith(ROOT + path.sep);
+
 http.createServer((req, res) => {
-  const url = new URL(req.url, 'http://x');
-  let rel = decodeURIComponent(url.pathname);
+  // 只認本機 Host，擋 DNS rebinding
+  if (!/^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(req.headers.host || '')) return reject(res, 403);
+  let rel;
+  try {
+    rel = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  } catch {
+    return reject(res, 400);
+  }
   let file = path.join(ROOT, rel);
+  if (!inRoot(file)) return reject(res, 403);
 
   // 預渲染頁（build/_prerender/<lang>/<route>.html，scripts/prerender.mjs 產出）：
   // 對齊 functions/[[path]].js 的取檔規則（首頁 → root.html），語言用 en（Lighthouse / 無 Accept-Language 的爬蟲都是 en）。
@@ -35,7 +45,7 @@ http.createServer((req, res) => {
   const LANG = process.env.PRERENDER_LANG || 'en';
   if (!path.extname(rel)) {
     const pre = path.join(ROOT, '_prerender', LANG, rel === '/' ? 'root.html' : rel.replace(/^\//, '') + '.html');
-    if (fs.existsSync(pre) && fs.statSync(pre).isFile()) file = pre;
+    if (inRoot(pre) && fs.existsSync(pre) && fs.statSync(pre).isFile()) file = pre;
   }
   // SPA fallback：非靜態資產一律回 index.html（對齊 Cloudflare Pages 的 /* -> /index.html 200）
   if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) {
@@ -57,4 +67,4 @@ http.createServer((req, res) => {
     res.writeHead(200, { ...headers, 'content-length': body.length });
     res.end(body);
   }
-}).listen(PORT, () => console.log(`static server on http://localhost:${PORT} serving ${ROOT}`));
+}).listen(PORT, '127.0.0.1', () => console.log(`static server on http://localhost:${PORT} serving ${ROOT}`));

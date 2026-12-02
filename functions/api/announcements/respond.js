@@ -134,8 +134,9 @@ export async function onRequestPost(context) {
     // 匿名去重只靠自填的 device_id，換一個就是新的一票：同一 IP（IPv6 取 /64）對同一則公告每天最多 5 筆
     // shortcut: 同一網路出口後的第 6 位匿名者當天會被擋；要放寬就改成 Turnstile
     if (!isAuthed && ip) {
+        // 用資料庫回的 id 當鍵：請求自帶的字串換大小寫也指向同一則
         const annQuota = await checkQuotas(env.RATE_LIMIT_KV, [
-            { key: `ann:${announcement_id}:ip:${ipKey(ip)}:${quotaWindow().day}`, limit: ANON_RESPONSES_PER_IP_PER_DAY, ttl: 90000 },
+            { key: `ann:${announcement.id}:ip:${ipKey(ip)}:${quotaWindow().day}`, limit: ANON_RESPONSES_PER_IP_PER_DAY, ttl: 90000 },
         ]);
         if (!annQuota.ok) {
             return jsonResponse({ ok: false, error: 'rate_limited' }, 429, request);
