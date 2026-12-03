@@ -225,7 +225,7 @@ export default {
     'video.duration': '整場 {{time}}',
     'video.spanHint': '歌曲總長 {{songs}}；影片從第一首到最後一首共 {{span}}（含聊天）',
     'video.chatNote': '歌曲取自直播存檔與歌回剪輯：歌與歌之間的直播聊天會自動跳過，但歌曲片段開頭、結尾或中途仍可能聽到主播說話。',
-    'aiNotice.text': '歌回、翻唱等歌曲資料由 AI 蒐集整理，歌名、原唱、起訖時間可能有誤。發現錯誤可按「修正時間軸」提出修改，或',
+    'aiNotice.text': '歌回、翻唱等歌曲資料由 AI 蒐集整理，歌名、原唱、起訖時間可能有誤。發現錯誤可按「修正時間軸」（鉛筆圖示）直接修改，或',
     'aiNotice.report': '回報問題',
     'video.notFound': '找不到這場歌回，可能已下架或網址有誤。',
     'video.tracklist': '曲目表',
