@@ -12,8 +12,10 @@ try {
   logDir = config.destinations[0];
   // 密碼檔用 Windows DPAPI 加密，只有同一個 Windows 帳號解得開
   password = execFileSync('powershell.exe', ['-NoProfile', '-Command',
+    "$ErrorActionPreference='Stop'; " +
     '[Console]::Out.Write([Net.NetworkCredential]::new("", ((Get-Content -Raw -LiteralPath $env:BK_PW).Trim() | ConvertTo-SecureString)).Password)'],
   { env: { ...process.env, BK_PW: config.passwordFile }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  if (!password) throw new Error('密碼檔解不開（要用同一個 Windows 帳號）');
   result = await runBackup({ ...config, dump: dumpCommand(config.db, password), now: new Date(), secret: password });
 } catch (e) {
   result = { ok: false, errors: [password ? e.message.split(password).join('***') : e.message], file: null };

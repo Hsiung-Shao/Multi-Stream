@@ -24,12 +24,13 @@ select pg_export_snapshot() as snap \\gset
 \\setenv SNAP :snap
 \\o /dev/stderr
 ${COUNT_SQL}
-\\! pg_dump --snapshot="$SNAP" -Fc --exclude-table-data='net.*' --exclude-table-data=cron.job_run_details && echo DUMP_OK >&2
+\\! pg_dump --snapshot="$SNAP" -Fc --lock-wait-timeout=60s --exclude-table-data='net.*' --exclude-table-data=cron.job_run_details && echo DUMP_OK >&2
 rollback;
 SQL`;
 
 const LOCAL_HOSTS = ['host.docker.internal', 'localhost', '127.0.0.1'];
 
+// 日誌設 none：預設會把未加密的 stdout 存進 Docker 磁碟。timeout 在容器內，docker 指令被關掉也會停。
 export function dumpCommand({ host, port, user, caFile }, password) {
   if (!caFile && !LOCAL_HOSTS.includes(host)) throw new Error('遠端資料庫必須設定 caFile（驗證伺服器憑證）');
   const tls = caFile
@@ -37,8 +38,8 @@ export function dumpCommand({ host, port, user, caFile }, password) {
     : ['--add-host', 'host.docker.internal:host-gateway'];
   return {
     cmd: 'docker',
-    args: ['run', '--rm', '-i', '--entrypoint', 'bash', '-e', 'PGPASSWORD', '-e', `PGHOST=${host}`, '-e', `PGPORT=${port}`,
-      '-e', `PGUSER=${user}`, '-e', 'PGDATABASE=postgres', '-e', 'PGCONNECT_TIMEOUT=30', ...tls, IMAGE, '-c', DUMP_SCRIPT],
+    args: ['run', '--rm', '-i', '--init', '--log-driver', 'none', '--entrypoint', 'timeout', '-e', 'PGPASSWORD', '-e', `PGHOST=${host}`, '-e', `PGPORT=${port}`,
+      '-e', `PGUSER=${user}`, '-e', 'PGDATABASE=postgres', '-e', 'PGCONNECT_TIMEOUT=30', ...tls, IMAGE, '-k', '10', '1200', 'bash', '-c', DUMP_SCRIPT],
     env: { ...process.env, PGPASSWORD: password },
   };
 }
@@ -79,7 +80,7 @@ export async function runBackup({ dump, gpgCmd, publicKey, destinations: [main, 
   const countsFile = path.join(main, countsName(name));
 
   try {
-    const src = spawn(dump.cmd, dump.args, { env: dump.env, stdio: ['ignore', 'pipe', 'pipe'], timeout: 3_600_000 });
+    const src = spawn(dump.cmd, dump.args, { env: dump.env, stdio: ['ignore', 'pipe', 'pipe'], timeout: 1_260_000 });
     const gpg = spawn(gpgCmd, ['--batch', '--yes', '--no-options', '--trust-model', 'always', '--compress-algo', 'none',
       '--recipient-file', slash(publicKey), '--output', slash(part), '--encrypt'], { stdio: ['pipe', 'ignore', 'pipe'] });
     const [srcDone, gpgDone] = [done(src), done(gpg)];
@@ -193,7 +194,11 @@ export async function restoreCheck({ file, keyFile, gpgCmd, homedir, image = IMA
     await pipeline(gpg.stdout, restore.stdin).catch(() => {});
     const r = await rDone;
     gpg.stdout.destroy();
-    must(await gDone, '解密失敗');
+    const g = await gDone;
+    // 還原提早失敗時 gpg 也會報錯，先看是不是還原的問題
+    if (r.code !== 0 && g.code !== 0) throw new Error(`解密或還原失敗：${g.stderr.trim().slice(-600)}
+還原訊息：${r.stderr.trim().slice(-600)}`);
+    must(g, '解密失敗');
     must(r, '還原失敗');
 
     const counted = await sql('restore_check', COUNT_SQL);
