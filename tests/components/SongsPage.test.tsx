@@ -9,6 +9,7 @@ vi.mock('../../src/utils/analytics', () => ({ logEvent: vi.fn(), track }));
 vi.mock('../../src/utils/apiLoader', () => ({ apiLoader: { loadYouTubePlayerApi: vi.fn(async () => undefined) } }));
 
 import { SongsPage } from '../../src/components/Pages/SongsPage';
+import { useUIStore } from '../../src/store/useUIStore';
 import { usePlaylistStore } from '../../src/features/songs/store/usePlaylistStore';
 
 // 用真的 i18n 但鎖定 zh-TW：jsdom 的 navigator.language 是 en-US，斷言對著 zh-TW 實際文案
@@ -97,6 +98,14 @@ describe('SongsPage', () => {
         expect(screen.getByText('夜に駆ける')).toBeInTheDocument();
         expect(screen.getByText('小幸運')).toBeInTheDocument();
         expect(fetchMock).toHaveBeenCalledWith('/api/songs/catalog', expect.anything());
+    });
+
+    it('目錄顯示 AI 整理提醒，按「回報問題」打開意見回饋', async () => {
+        renderPage();
+        await screen.findByText(/由 AI 蒐集整理/);
+        fireEvent.click(screen.getByRole('button', { name: '回報問題' }));
+        expect(useUIStore.getState().modals.feedback).toBe(true);
+        useUIStore.getState().closeModal('feedback');
     });
 
     it('依原唱搜尋只留下命中的歌', async () => {

@@ -18,6 +18,7 @@ import { AddToPlaylistMenu } from './AddToPlaylistMenu';
 import { ClipSourceLink } from './Credits';
 import { TrackTable } from './TrackTable';
 import { shareSongCodes } from './shareLink';
+import { AiSourceNotice } from './AiSourceNotice';
 import { CatalogPending } from './CatalogPending';
 
 const pillClass = 'inline-flex h-[34px] items-center gap-1.5 rounded-full border border-input px-3.5 text-[13px] text-foreground/80 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
@@ -133,7 +134,10 @@ export const VideoDetailView = memo(function VideoDetailView({
 
             <div role="note" className="flex items-center gap-2.5 rounded-[10px] bg-popover px-3.5 py-2.5 text-xs leading-relaxed text-foreground/80">
                 <Info className="size-4 shrink-0 text-primary" aria-hidden="true" />
-                <span>{t('video.chatNote')}</span>
+                <div className="flex min-w-0 flex-col gap-1">
+                    <span>{t('video.chatNote')}</span>
+                    <AiSourceNotice />
+                </div>
             </div>
 
             <TrackTable
