@@ -2,7 +2,7 @@
 export default {
     'title': 'サポート',
     'hero.title': 'MultiStream Hub をサポートする',
-    'hero.subtitle': 'MultiStream Hub は完全無料・登録不要のマルチ配信ビューアです。気に入っていただけたら、以下の方法で運営をサポートしていただけます。',
+    'hero.subtitle': 'MultiStream Hub は無料・登録不要のマルチ配信ビューアです。気に入っていただけたら、以下の方法で運営をサポートしていただけます。',
     'patreon.title': 'Patreon で毎月のサポーターになる',
     'patreon.desc': '少額の月額支援で、サーバー・ドメイン・API 利用枠などの継続コストを安定して支え、サイトを無料で運営し続けられます。いつでも解約できます。',
     'patreon.cta': 'Patreon へ',

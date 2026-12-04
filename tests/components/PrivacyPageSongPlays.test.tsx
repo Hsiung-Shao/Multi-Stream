@@ -44,10 +44,10 @@ describe('PrivacyPage 歌回播放計次告知（zh-TW）', () => {
         expect(text).toMatch(/2 小時|兩小時/);
     });
 
-    it('B2 最新更新日期是 2026 年 12 月 2 日', () => {
-        expect((zhTW as Record<string, string>)['lastUpdatedValue']).toBe('2026 年 12 月 2 日');
+    it('B2 最新更新日期是 2026 年 12 月 4 日', () => {
+        expect((zhTW as Record<string, string>)['lastUpdatedValue']).toBe('2026 年 12 月 4 日');
         render(<PrivacyPage theme="light" onThemeToggle={() => {}} />);
-        expect(screen.getAllByText(/2026 年 12 月 2 日/).length).toBeGreaterThan(0);
+        expect(screen.getAllByText(/2026 年 12 月 4 日/).length).toBeGreaterThan(0);
     });
 });
 

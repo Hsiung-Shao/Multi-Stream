@@ -145,7 +145,7 @@ export default {
   // Settings
   'settings.theme_desc': 'Toggle between light and dark mode',
   'settings.language_desc': 'Select your preferred interface language',
-  'settings.about_desc': 'Multi-Stream is an open-source multi-stream viewing platform dedicated to providing the best viewing experience.',
+  'settings.about_desc': 'Multi-Stream is a source-available multi-stream viewing platform dedicated to providing the best viewing experience.',
   'settings.sponsor': 'Sponsor',
   'settings.feedback': 'Feedback',
   'group.ungrouped': 'Ungrouped',

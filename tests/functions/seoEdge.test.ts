@@ -30,6 +30,7 @@ const SEO_NS_ROUTES: Record<string, string> = {
     '/about': 'about',
     '/instructions': 'instructions',
     '/privacy': 'privacy',
+    '/terms': 'terms',
     '/support': 'support',
     '/about/creator': 'creator',
     '/compare': 'compare',

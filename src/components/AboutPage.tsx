@@ -64,7 +64,7 @@ export function AboutPage() {
 
   // hero pills(design 新增,defaultValue 帶 design 中文)
   const pills: { icon: LucideIcon; label: string }[] = [
-    { icon: Gift, label: tx('about:pillFree', { defaultValue: '完全免費' }) },
+    { icon: Gift, label: tx('about:pillFree', { defaultValue: '免費' }) },
     { icon: Github, label: tx('about:pillOpenSource', { defaultValue: '開源專案' }) },
     { icon: CodeXml, label: tx('about:pillFrontend', { defaultValue: '本地優先' }) },
     { icon: UserX, label: tx('about:pillNoSignup', { defaultValue: '無需註冊' }) },

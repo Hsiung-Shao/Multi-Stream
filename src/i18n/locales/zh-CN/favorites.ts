@@ -133,7 +133,7 @@ export default {
   // Settings
   'settings.theme_desc': '切换应用程序的亮色或暗色外观',
   'settings.language_desc': '选择您偏好的界面语言',
-  'settings.about_desc': 'Multi-Stream 是一个开源的多流观看平台，致力于提供最佳的观看体验。',
+  'settings.about_desc': 'Multi-Stream 是一个源代码公开的多流观看平台，致力于提供最佳的观看体验。',
   'settings.sponsor': '赞助',
   'settings.feedback': '意见反馈',
   'settings.close_window_mode': '视窗关闭模式',

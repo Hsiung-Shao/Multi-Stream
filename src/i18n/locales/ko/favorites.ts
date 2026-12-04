@@ -133,7 +133,7 @@ export default {
   // Settings
   'settings.theme_desc': '라이트 모드와 다크 모드 전환',
   'settings.language_desc': '선호하는 인터페이스 언어 선택',
-  'settings.about_desc': 'Multi-Stream은 최고의 시청 경험을 제공하기 위해 노력하는 오픈 소스 멀티 스트림 시청 플랫폼입니다.',
+  'settings.about_desc': 'Multi-Stream은 최고의 시청 경험을 제공하기 위해 노력하는 소스 코드를 공개한 멀티 스트림 시청 플랫폼입니다.',
   'settings.sponsor': '후원',
   'settings.feedback': '피드백',
   'settings.close_window_mode': '창 닫기 모드',

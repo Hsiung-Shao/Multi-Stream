@@ -146,7 +146,7 @@ export default {
   // Settings
   'settings.theme_desc': '切換應用程式的亮色或暗色外觀',
   'settings.language_desc': '選擇您偏好的介面語言',
-  'settings.about_desc': 'Multi-Stream 是一個開源的多串流觀看平台，致力於提供最佳的觀看體驗。',
+  'settings.about_desc': 'Multi-Stream 是一個原始碼公開的多串流觀看平台，致力於提供最佳的觀看體驗。',
   'settings.sponsor': '贊助作者',
   'settings.feedback': '意見回饋',
   'group.ungrouped': '未分類',

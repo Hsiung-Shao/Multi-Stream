@@ -12,7 +12,7 @@ export const ROUTE_META = {
         'zh-TW': {
             title: 'MultiStream Hub｜免費 Twitch、YouTube 多視窗直播同時觀看工具',
             description:
-                'MultiStream Hub 是完全免費的多視窗直播觀看工具：Twitch 多開、YouTube 多開都可以，最多 16 個直播同時看。提供多種布局、聊天室整合、獨立音量與收藏功能，無需註冊即可使用。',
+                'MultiStream Hub 是免費的多視窗直播觀看工具：Twitch 多開、YouTube 多開都可以，最多 16 個直播同時看。提供多種布局、聊天室整合、獨立音量與收藏功能，無需註冊即可使用。',
         },
         en: {
             title: 'Free Multistream Viewer: Watch Multiple Twitch & YouTube Streams | MultiStream Hub',
@@ -35,12 +35,12 @@ export const ROUTE_META = {
         'zh-TW': {
             title: '關於我們 - MultiStream Hub',
             description:
-                '了解 MultiStream Hub 的功能特色、技術架構和開發者資訊。一個完全免費的多平台直播串流觀看工具，支援 Twitch 和 YouTube。',
+                '了解 MultiStream Hub 的功能特色、技術架構和開發者資訊。一個免費的多平台直播串流觀看工具，支援 Twitch 和 YouTube。',
         },
         en: {
             title: 'About Us - MultiStream Hub',
             description:
-                "Learn about MultiStream Hub's features, architecture and the developer behind it. A completely free multi-platform stream viewer supporting Twitch and YouTube.",
+                "Learn about MultiStream Hub's features, architecture and the developer behind it. A free multi-platform stream viewer supporting Twitch and YouTube.",
         },
     },
     '/instructions': {
@@ -76,16 +76,26 @@ export const ROUTE_META = {
                 'MultiStream Hub privacy policy. Learn how we protect your privacy — you can use every viewing feature without signing in and most data stays in your browser; signing in is optional.',
         },
     },
+    '/terms': {
+        'zh-TW': {
+            title: '服務條款 - MultiStream Hub',
+            description: '使用 MultiStream Hub 的約定：帳號、投稿內容、YouTube API 服務、使用規範、原始碼授權與責任範圍。',
+        },
+        en: {
+            title: 'Terms of Service - MultiStream Hub',
+            description: 'The terms for using MultiStream Hub: accounts, submissions, YouTube API Services, acceptable use, source code license and liability.',
+        },
+    },
     '/support': {
         'zh-TW': {
             title: '支持我們 - MultiStream Hub',
             description:
-                'MultiStream Hub 是完全免費的多直播觀看工具。透過 Buy Me a Coffee 贊助或聯盟連結支持網站維運，讓服務持續免費。',
+                'MultiStream Hub 是免費的多直播觀看工具。透過 Buy Me a Coffee 贊助或聯盟連結支持網站維運，讓服務持續免費。',
         },
         en: {
             title: 'Support Us - MultiStream Hub',
             description:
-                'MultiStream Hub is a completely free multi-stream viewer. Support the site through Buy Me a Coffee or our affiliate links to keep it free for everyone.',
+                'MultiStream Hub is a free multi-stream viewer. Support the site through Buy Me a Coffee or our affiliate links to keep it free for everyone.',
         },
     },
     // 教學文章頁（type: article → edge 改寫 og:type；slug 清單見 src/config/guides.ts）

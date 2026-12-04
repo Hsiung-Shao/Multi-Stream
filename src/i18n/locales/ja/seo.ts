@@ -2,13 +2,13 @@
 export default {
     'home.title': 'MultiStream Hub｜無料 Twitch & YouTube マルチ配信同時視聴ツール',
     'home.description':
-        'MultiStream Hub は完全無料のマルチ配信ビューアです。複数の Twitch・YouTube ライブ配信を同時に視聴でき、多彩なレイアウト、チャット統合、音量調整、お気に入り機能を登録不要で利用できます。',
+        'MultiStream Hub は無料のマルチ配信ビューアです。複数の Twitch・YouTube ライブ配信を同時に視聴でき、多彩なレイアウト、チャット統合、音量調整、お気に入り機能を登録不要で利用できます。',
     'canvas.title': '視聴を開始 - MultiStream Hub | Multistream Viewer',
     'canvas.description':
         '今すぐ MultiStream Hub を使ってみましょう。マルチウィンドウレイアウトを自由に組んで、Twitch と YouTube のライブ配信を並べて視聴できます。',
     'about.title': '私たちについて - MultiStream Hub',
     'about.description':
-        'MultiStream Hub の機能・技術構成・開発者情報を紹介します。Twitch と YouTube に対応した完全無料のマルチ配信視聴ツールです。',
+        'MultiStream Hub の機能・技術構成・開発者情報を紹介します。Twitch と YouTube に対応した無料のマルチ配信視聴ツールです。',
     'privacy.title': 'プライバシーポリシー - MultiStream Hub',
     'privacy.description':
         'MultiStream Hub のプライバシーポリシー。プライバシーの保護方法と、データの収集・利用方法について説明します。ログインしなくてもすべての視聴機能を使え、ほとんどのデータはお使いのブラウザ内にのみ保存されます。ログインは任意です。',
@@ -16,7 +16,7 @@ export default {
     'instructions.description': 'MultiStream Hub の使い方をステップごとに解説：Twitch と YouTube の配信追加、マルチ配信のレイアウト、チャットと音量、お気に入り、共有リンクまで。',
     'support.title': 'サポートする - MultiStream Hub',
     'support.description':
-        'MultiStream Hub は完全無料のマルチ配信ビューアです。Buy Me a Coffee やアフィリエイトリンクを通じてサイト運営を支援できます。',
+        'MultiStream Hub は無料のマルチ配信ビューアです。Buy Me a Coffee やアフィリエイトリンクを通じてサイト運営を支援できます。',
     // 教學文章頁（/instructions/<slug>，見 src/config/guides.ts）
     'instructions.quick-start.title': 'クイックスタート：配信の追加から自動レイアウトまで - MultiStream Hub',
     'instructions.quick-start.description': 'MultiStream Hub が初めての方へ。Twitch / YouTube の URL を貼り付けて最初の配信を追加し、チャンネル検索・レイアウト切替・チャット統合を学びましょう。',

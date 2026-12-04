@@ -9,7 +9,9 @@ export default {
         'Start using MultiStream Hub now. Build a custom multi-window layout and watch Twitch and YouTube live streams side by side.',
     'about.title': 'About Us - MultiStream Hub',
     'about.description':
-        "Learn about MultiStream Hub's features, architecture and the developer behind it. A completely free multi-platform stream viewer supporting Twitch and YouTube.",
+        "Learn about MultiStream Hub's features, architecture and the developer behind it. A free multi-platform stream viewer supporting Twitch and YouTube.",
+    'terms.title': 'Terms of Service - MultiStream Hub',
+    'terms.description': 'The terms for using MultiStream Hub: accounts, submissions, YouTube API Services, acceptable use, source code license and liability.',
     'privacy.title': 'Privacy Policy - MultiStream Hub',
     'privacy.description':
         'MultiStream Hub privacy policy. Learn how we protect your privacy — you can use every viewing feature without signing in and most data stays in your browser; signing in is optional.',
@@ -17,7 +19,7 @@ export default {
     'instructions.description': 'Step-by-step MultiStream Hub guides: add Twitch and YouTube streams, arrange multi-stream layouts, manage chat and volume, save favorites and share your line-up.',
     'support.title': 'Support Us - MultiStream Hub',
     'support.description':
-        'MultiStream Hub is a completely free multi-stream viewer. Support the site through Buy Me a Coffee or our affiliate links to keep it free for everyone.',
+        'MultiStream Hub is a free multi-stream viewer. Support the site through Buy Me a Coffee or our affiliate links to keep it free for everyone.',
     // 教學文章頁（/instructions/<slug>，見 src/config/guides.ts）
     'instructions.quick-start.title': 'Quick Start: From Adding Streams to Auto Layout - MultiStream Hub',
     'instructions.quick-start.description': 'New to MultiStream Hub? Add your first Twitch or YouTube stream from a URL, then learn channel search, layouts and integrated chat.',

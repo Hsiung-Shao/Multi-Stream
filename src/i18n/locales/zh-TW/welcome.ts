@@ -1,7 +1,7 @@
 const welcome = {
   'title': '歡迎使用 MultiStream Hub',
   'description': '免費的多平台串流直播整合工具，支援 Twitch 和 YouTube 直播',
-  'intro': 'MultiStream Hub 是一個完全免費的多平台直播串流觀看工具，專為喜愛同時觀看多個直播的用戶設計。我們支援 Twitch 和 YouTube 兩大主流直播平台，讓您可以在同一個頁面上同時觀看多個直播串流，無需在多個分頁間切換。本工具由個人開發者獨立開發維護，完全免費開放給所有人使用，無需註冊、無需付費。',
+  'intro': 'MultiStream Hub 是一個免費的多平台直播串流觀看工具，專為喜愛同時觀看多個直播的用戶設計。我們支援 Twitch 和 YouTube 兩大主流直播平台，讓您可以在同一個頁面上同時觀看多個直播串流，無需在多個分頁間切換。本工具由個人開發者獨立開發維護，免費開放給所有人使用，無需註冊、無需付費。',
   'features': '主要功能',
   'feature1': '支援 Twitch 和 YouTube 多串流同時觀看',
   'feature2': '多種顯示模式（單一畫面、分割、網格、聊天室布局）',
@@ -9,7 +9,7 @@ const welcome = {
   'feature4': '收藏功能及分類管理',
   'feature5': 'Twitch 頻道搜尋和開台狀態檢測',
   'feature6': 'YouTube 頻道開台監測功能',
-  'feature7': '完全免費、無廣告',
+  'feature7': '免費、無廣告',
   'feature8': '響應式設計，適配各種螢幕尺寸',
   'feature9': '多語言支援（繁中、簡中、英文、日文、韓文）',
   'feature10': '安全可靠，採用 XSS 防護和 CSP 安全策略',

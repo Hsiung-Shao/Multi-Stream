@@ -28,6 +28,7 @@ export const PAGE_PATHS: Record<RoutePage, string> = {
     faq: '/faq',
     support: '/support',
     privacy: '/privacy',
+    terms: '/terms',
     admin: '/admin',
     // 全域設定（個人資料，不預渲染、noindex）
     settings: '/settings',

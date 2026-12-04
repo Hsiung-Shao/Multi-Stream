@@ -277,7 +277,7 @@ const tutorial = {
   'twitchGuide.multitwitch.moreLink': '查看比较表',
   'twitchGuide.faq': '常见问题',
   'twitchGuide.faq.q1': '要付费吗？',
-  'twitchGuide.faq.a1': '不用。同时观看多个 Twitch 直播完全免费，免注册，也不用安装任何东西。',
+  'twitchGuide.faq.a1': '不用。同时观看多个 Twitch 直播免费，免注册，也不用安装任何东西。',
   'twitchGuide.faq.q2': '最多可以同时看几个 Twitch 直播？',
   'twitchGuide.faq.a2': '最多 16 个。实际流畅程度取决于电脑与网络；没在专心看的直播可以静音或调低画质。',
   'twitchGuide.faq.q3': '聊天室也看得到吗？',
@@ -390,7 +390,7 @@ const tutorial = {
   'accountGuide.faq.q2': '登录后我的数据存在哪？',
   'accountGuide.faq.a2': '收藏、分类与标签存在本站的云端数据库，只有你本人能读写；登录服务提供的账号 ID、名称、头像与 Email 也由它保存。完整清单见隐私权政策第 2.5 节。',
   'accountGuide.faq.q3': '云端同步和「备份与还原」有什么不同？',
-  'accountGuide.faq.a3': '云端同步要登录、自动进行，只含收藏、分类与标签。备份与还原是手动下载与导入文件，范围比较大（也含设置与自定义布局），导入时会覆盖那台设备上的现有数据。两者可以并用，但要小心：登录状态下导入旧的备份文件时，备份里没有的收藏可能被当成「已删除」，连云端与其他设备一起删掉，导入前请先确认备份是最新的。',
+  'accountGuide.faq.a3': '云端同步要登录、自动进行，只含收藏、分类与标签。备份与还原是手动下载与导入文件，范围比较大（也含设置与自定义布局），导入时会覆盖那台设备上的现有数据。两者可以并用：登录中导入备份不会删除云端收藏，云端有、备份里没有的收藏，会在下次同步后回到这台设备。',
   'img.settingsGlobal.alt': '收藏管理的设置页，外观设置有主题模式、动态岛样式、显示语言，播放区有四项开关',
   'img.settingsGlobal.cap': '所有全局设置都在这一页，左边那排是收藏管理的其他分页',
   'img.islandEdgeDock.alt': '切换成边缘停靠后，控制列缩成画面左缘的一条细边，中间有一个展开箭头',
@@ -402,7 +402,7 @@ const tutorial = {
   'img.emptyWindowPicker.alt': '刚新增的空窗口，上方可切换串流与聊天室，下方是「正在直播的收藏」下拉菜单，展开后列出可选的频道',
   'img.emptyWindowPicker.cap': '空窗口不会自己播东西，从下拉挑一个频道才会开始',
 
-  'footer.copyright': '© 2026 MultiStream Hub. 开源项目。',
+  'footer.copyright': '© 2026 MultiStream Hub. 源代码公开。',
   'footer.github': 'GitHub',
   'footer.license': '授权条款',
   // —— i18n 修補：design 改版新增 key，各語言在地化 ——

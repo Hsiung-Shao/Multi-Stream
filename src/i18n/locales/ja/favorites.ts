@@ -133,7 +133,7 @@ export default {
   // Settings
   'settings.theme_desc': 'ライトモードとダークモードを切り替えます',
   'settings.language_desc': 'インターフェースの言語を選択してください',
-  'settings.about_desc': 'Multi-Streamは、最高の視聴体験を提供することを目的としたオープンソースのマルチストリーム視聴プラットフォームです。',
+  'settings.about_desc': 'Multi-Streamは、最高の視聴体験を提供することを目的としたソースコードを公開しているマルチストリーム視聴プラットフォームです。',
   'settings.sponsor': 'スポンサー',
   'settings.feedback': 'フィードバック',
   'settings.close_window_mode': 'ウィンドウ終了モード',

@@ -1,7 +1,7 @@
 const welcome = {
   'title': 'Welcome to MultiStream Hub',
   'description': 'Free multi-platform streaming tool supporting Twitch and YouTube',
-  'intro': 'MultiStream Hub is a completely free multi-platform live streaming viewing tool designed for users who love watching multiple streams simultaneously. We support Twitch and YouTube, the two major streaming platforms, allowing you to watch multiple live streams on the same page without switching between multiple tabs. This tool is independently developed and maintained by an individual developer, completely free and open to everyone, no registration or payment required.',
+  'intro': 'MultiStream Hub is a free multi-platform live streaming viewing tool designed for users who love watching multiple streams simultaneously. We support Twitch and YouTube, the two major streaming platforms, allowing you to watch multiple live streams on the same page without switching between multiple tabs. This tool is independently developed and maintained by an individual developer, free and open to everyone, no registration or payment required.',
   'features': 'Key Features',
   'feature1': 'Support for Twitch and YouTube multi-stream viewing',
   'feature2': 'Multiple display modes (single view, split, grid, chat layout)',

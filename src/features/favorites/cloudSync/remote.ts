@@ -34,7 +34,7 @@ export async function fetchAll(userId: string): Promise<SyncData | null> {
 }
 
 /** auth-js 的 MFA 呼叫不能帶 abortSignal：逾時就當失敗，畫面不會卡在處理中 */
-const withTimeout = <T,>(p: Promise<T>): Promise<T | null> =>
+export const withTimeout = <T,>(p: Promise<T>): Promise<T | null> =>
     Promise.race([p, new Promise<null>(r => setTimeout(() => r(null), TIMEOUT_MS))]);
 
 /**

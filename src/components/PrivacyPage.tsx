@@ -19,13 +19,21 @@ import { IconChip, BlurOrb, SectionHead } from './ui/ds-primitives';
 interface PrivacyPageProps {
   theme: 'light' | 'dark';
   onThemeToggle: () => void;
-  // 站內導覽由全站共用 <SiteFooter> 負責，不再由父層注入 callback（terms 頁不存在，舊的 onNavigateToTerms 已移除）
+  // 站內導覽由全站共用 <SiteFooter> 負責，不再由父層注入 callback
 }
 
 type TFn = (key: string, options?: Record<string, unknown>) => string;
 
 const GA_PRIVACY_URL = 'https://policies.google.com/privacy';
 const TWITCH_PRIVACY_URL = 'https://www.twitch.tv/p/legal/privacy-policy';
+const OTHER_POLICIES = [
+  { name: 'Discord', url: 'https://discord.com/privacy' },
+  { name: 'Supabase', url: 'https://supabase.com/privacy' },
+  { name: 'Cloudflare', url: 'https://www.cloudflare.com/privacypolicy/' },
+  { name: '7TV', url: 'https://7tv.app/legal/privacy' },
+  { name: 'BetterTTV', url: 'https://betterttv.com/privacy' },
+  { name: 'FrankerFaceZ', url: 'https://www.frankerfacez.com/privacy' },
+];
 const FEEDBACK_MAIL = 'feedback@multistreaming.org';
 const MONO = "ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace";
 
@@ -135,6 +143,7 @@ export function PrivacyPage({ theme, onThemeToggle }: PrivacyPageProps) {
               tx('privacy:section2_5.item7'), tx('privacy:section2_5.item8'),
               tx('privacy:section2_5.item9'),
               tx('privacy:section2_5.item10'), tx('privacy:section2_5.item11'), tx('privacy:section2_5.item12'), tx('privacy:section2_5.item13'),
+              tx('privacy:section2_5.item14'), tx('privacy:section2_5.item15'), tx('privacy:section2_5.item16'), tx('privacy:section2_5.item17'),
             ]}
           />
         </>
@@ -153,6 +162,12 @@ export function PrivacyPage({ theme, onThemeToggle }: PrivacyPageProps) {
             <p className="pv-p">
               {tx('privacy:section3.item5')}{' '}
               <a className="pv-inline-link" href={GA_PRIVACY_URL} target="_blank" rel="noopener noreferrer">{GA_PRIVACY_URL}</a>
+            </p>
+            <p className="pv-p">
+              {tx('privacy:section3.item7')}{' '}
+              {OTHER_POLICIES.map((p, i) => (
+                <span key={p.name}>{i > 0 && ' · '}<a className="pv-inline-link" href={p.url} target="_blank" rel="noopener noreferrer">{p.name}</a></span>
+              ))}
             </p>
           </div>
         </>

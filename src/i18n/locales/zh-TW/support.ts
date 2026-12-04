@@ -2,7 +2,7 @@
 export default {
     'title': '支持我們',
     'hero.title': '支持 MultiStream Hub',
-    'hero.subtitle': 'MultiStream Hub 是完全免費、無廣告牆、無需註冊的多直播觀看工具。如果它讓你的觀看體驗更好，歡迎透過以下方式支持網站持續維運。',
+    'hero.subtitle': 'MultiStream Hub 是免費、無廣告牆、無需註冊的多直播觀看工具。如果它讓你的觀看體驗更好，歡迎透過以下方式支持網站持續維運。',
     'patreon.title': '成為 Patreon 每月贊助者',
     'patreon.desc': '以每月小額贊助穩定支持伺服器、網域與 API 配額等持續性成本，讓網站能長期免費維運。隨時可取消。',
     'patreon.cta': '前往 Patreon',

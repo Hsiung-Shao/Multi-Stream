@@ -15,7 +15,7 @@ export const SEO_SITE_URL = 'https://multistreaming.org';
 export const SEO_DEFAULT_TITLE = 'MultiStream Hub｜免費 Twitch、YouTube 多視窗直播同時觀看工具';
 
 export const SEO_DEFAULT_DESCRIPTION =
-  'MultiStream Hub 是完全免費的多視窗直播觀看工具：Twitch 多開、YouTube 多開都可以，最多 16 個直播同時看。提供多種布局、聊天室整合、獨立音量與收藏功能，無需註冊即可使用。';
+  'MultiStream Hub 是免費的多視窗直播觀看工具：Twitch 多開、YouTube 多開都可以，最多 16 個直播同時看。提供多種布局、聊天室整合、獨立音量與收藏功能，無需註冊即可使用。';
 
 export const SEO_DEFAULT_IMAGE = `${SEO_SITE_URL}/og-image.png`;
 

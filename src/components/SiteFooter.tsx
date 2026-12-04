@@ -52,6 +52,7 @@ export function SiteFooter({ children, className, analyticsCategory = 'SiteFoote
                 { to: 'faq', label: tx('common:landing.footer.faq') },
                 { to: 'status', label: tx('status:title') },
                 { to: 'privacy', label: tx('common:landing.footer.privacy') },
+                { to: 'terms', label: tx('common:landing.footer.terms') },
             ],
         },
         {

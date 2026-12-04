@@ -21,8 +21,9 @@ import schedule from './schedule';
 import status from './status';
 import songs from './songs';
 import reports from './reports';
+import terms from './terms';
 
 export default {
   common, navbar, controlPanel, welcome, about, tutorial, versionHistory,
-  favorites, feedback, privacy, tags, youtubeRisk, stream, faq, announcements, seo, support, compare, schedule, status, songs, reports,
+  favorites, feedback, privacy, tags, youtubeRisk, stream, faq, announcements, seo, support, compare, schedule, status, songs, reports, terms,
 };

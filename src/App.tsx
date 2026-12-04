@@ -65,6 +65,7 @@ const ReportStreamHoursPage = lazyWithPreload(() => import('./components/Pages/R
 const CanvasPage = lazyWithPreload(() => import('./components/Pages/NewCanvasPage').then(module => ({ 'default': module.NewCanvasPage })));
 const InstructionsPage = lazyWithPreload(() => import('./components/Pages/InstructionsPage').then(module => ({ 'default': module.InstructionsPage })));
 const FAQPage = lazyWithPreload(() => import('./components/FAQPage').then(module => ({ 'default': module.FAQPage })));
+const TermsPage = lazyWithPreload(() => import('./components/Pages/TermsPage').then(module => ({ 'default': module.TermsPage })));
 const SupportPage = lazyWithPreload(() => import('./components/SupportPage').then(module => ({ 'default': module.SupportPage })));
 const NotFoundPage = lazyWithPreload(() => import('./components/NotFoundPage').then(module => ({ 'default': module.NotFoundPage })));
 const SettingsPage = lazyWithPreload(() => import('./components/Pages/SettingsPage').then(module => ({ 'default': module.SettingsPage })));
@@ -75,6 +76,7 @@ const DeferredGlobals = lazyWithPreload(() => import('./components/DeferredGloba
 const PAGE_CHUNKS: Partial<Record<PageType, { preload: () => Promise<void> }>> = {
   about: AboutPage,
   privacy: PrivacyPage,
+  terms: TermsPage,
   creator: CreatorPage,
   compare: ComparisonPage,
   reportStreamHours: ReportStreamHoursPage,
@@ -276,7 +278,7 @@ export default function App() {
   const inLanguage = toHtmlLang(i18n.language);
   // 靜態頁共用：頁面節點（WebPage 子型別）+ 首頁 › 本頁 麵包屑
   const staticPageJsonLd = (
-    page: 'about' | 'privacy' | 'support' | 'status' | 'songs',
+    page: 'about' | 'privacy' | 'terms' | 'support' | 'status' | 'songs',
     type: WebPageType,
     crumbName: string,
     extra?: Record<string, unknown>,
@@ -588,6 +590,20 @@ export default function App() {
                 theme={theme}
                 onThemeToggle={toggleTheme}
               />
+            </ChunkSuspense>
+          </>
+        );
+      case 'terms':
+        return (
+          <>
+            <SEO
+              title={tx('seo:terms.title')}
+              description={tx('seo:terms.description')}
+              path={PAGE_PATHS.terms}
+              jsonLd={staticPageJsonLd('terms', 'WebPage', tx('terms:title'))}
+            />
+            <ChunkSuspense chunk={TermsPage} fallback={<div className="min-h-screen flex items-center justify-center">{t('common.loading')}</div>}>
+              <TermsPage />
             </ChunkSuspense>
           </>
         );

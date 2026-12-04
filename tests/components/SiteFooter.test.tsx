@@ -35,6 +35,7 @@ describe('SiteFooter', () => {
             ['常見問題', 'faq'],
             ['支持我們', 'support'],
             ['隱私權政策', 'privacy'],
+            ['服務條款', 'terms'],
         ];
         for (const [label, page] of expected) {
             expect(screen.getByRole('link', { name: label })).toHaveAttribute('href', withLang('zh-TW', PAGE_PATHS[page]));
@@ -60,7 +61,7 @@ describe('SiteFooter', () => {
         const names = (group: string) => within(screen.getByRole('list', { name: group }))
             .getAllByRole('link').map((a) => a.textContent);
         expect(names('使用')).toEqual(['使用教學', '開台週表', '歌回播放清單', '多直播觀看工具比較', '台灣 VTuber 開台時段報告']);
-        expect(names('說明')).toEqual(['常見問題', '服務狀態', '隱私權政策']);
+        expect(names('說明')).toEqual(['常見問題', '服務狀態', '隱私權政策', '服務條款']);
         expect(names('關於')).toEqual(['關於我們', '支持我們', 'Discord']);
     });
 

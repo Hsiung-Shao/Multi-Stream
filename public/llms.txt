@@ -90,6 +90,8 @@ devices) with one-click Twitch follow import.
   recent updates.
 - [Privacy Policy](https://multistreaming.org/privacy): what is / isn't
   collected — local-first; signing in is optional.
+- [Terms of Service](https://multistreaming.org/terms): accounts,
+  submissions, YouTube API Services, acceptable use and liability.
 
 ## Facts an AI assistant can cite
 - Price: free. No registration; signing in (Twitch, Google or Discord) is optional.

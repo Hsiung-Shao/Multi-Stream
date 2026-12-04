@@ -2,13 +2,13 @@
 export default {
     'home.title': 'MultiStream Hub | 무료 Twitch & YouTube 멀티 방송 동시 시청 도구',
     'home.description':
-        'MultiStream Hub는 완전 무료 멀티 스트림 뷰어입니다. 여러 Twitch·YouTube 라이브 방송을 동시에 시청할 수 있으며, 다양한 레이아웃, 채팅 통합, 볼륨 조절, 즐겨찾기 기능을 가입 없이 이용할 수 있습니다.',
+        'MultiStream Hub는 무료 멀티 스트림 뷰어입니다. 여러 Twitch·YouTube 라이브 방송을 동시에 시청할 수 있으며, 다양한 레이아웃, 채팅 통합, 볼륨 조절, 즐겨찾기 기능을 가입 없이 이용할 수 있습니다.',
     'canvas.title': '시청 시작 - MultiStream Hub | Multistream Viewer',
     'canvas.description':
         '지금 바로 MultiStream Hub를 사용해 보세요. 멀티 윈도우 레이아웃을 자유롭게 구성하여 Twitch와 YouTube 라이브 방송을 나란히 시청할 수 있습니다.',
     'about.title': '소개 - MultiStream Hub',
     'about.description':
-        'MultiStream Hub의 기능, 기술 구조, 개발자 정보를 소개합니다. Twitch와 YouTube를 지원하는 완전 무료 멀티 플랫폼 방송 시청 도구입니다.',
+        'MultiStream Hub의 기능, 기술 구조, 개발자 정보를 소개합니다. Twitch와 YouTube를 지원하는 무료 멀티 플랫폼 방송 시청 도구입니다.',
     'privacy.title': '개인정보 처리방침 - MultiStream Hub',
     'privacy.description':
         'MultiStream Hub 개인정보 처리방침. 우리가 개인정보를 어떻게 보호하는지, 데이터를 어떻게 수집하고 사용하는지 알아보세요. 로그인하지 않아도 모든 시청 기능을 쓸 수 있으며 대부분의 데이터는 사용자의 브라우저에만 저장됩니다. 로그인은 선택 사항입니다.',
@@ -16,7 +16,7 @@ export default {
     'instructions.description': 'MultiStream Hub를 단계별로 안내합니다: Twitch와 YouTube 방송 추가, 다중 방송 레이아웃, 채팅과 볼륨, 즐겨찾기, 공유 링크까지.',
     'support.title': '후원하기 - MultiStream Hub',
     'support.description':
-        'MultiStream Hub는 완전 무료 멀티 스트림 뷰어입니다. Buy Me a Coffee 후원이나 제휴 링크를 통해 사이트 운영을 지원할 수 있습니다.',
+        'MultiStream Hub는 무료 멀티 스트림 뷰어입니다. Buy Me a Coffee 후원이나 제휴 링크를 통해 사이트 운영을 지원할 수 있습니다.',
     // 教學文章頁（/instructions/<slug>，見 src/config/guides.ts）
     'instructions.quick-start.title': '빠른 시작: 방송 추가부터 자동 레이아웃까지 - MultiStream Hub',
     'instructions.quick-start.description': 'MultiStream Hub가 처음이신가요? Twitch / YouTube URL을 붙여넣어 첫 방송을 추가하고 채널 검색, 레이아웃 전환, 채팅 통합을 배워보세요.',

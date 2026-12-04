@@ -2,7 +2,7 @@
 export default {
     'title': 'Support Us',
     'hero.title': 'Support MultiStream Hub',
-    'hero.subtitle': 'MultiStream Hub is completely free — no paywall, no registration. If it makes your viewing experience better, here are a few ways to help keep it running.',
+    'hero.subtitle': 'MultiStream Hub is free — no paywall, no registration. If it makes your viewing experience better, here are a few ways to help keep it running.',
     'patreon.title': 'Become a monthly supporter on Patreon',
     'patreon.desc': 'A small monthly pledge covers recurring costs like servers, the domain and API quotas, keeping the site free for everyone. Cancel anytime.',
     'patreon.cta': 'Go to Patreon',

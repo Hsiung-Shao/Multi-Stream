@@ -27,7 +27,7 @@ const STEP_IMAGES = [
 ];
 const MONO = "ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace";
 
-// FAQ 分組:播放與相容性 / 效能與資料,共 10 題(item key 對應 faq namespace)。
+// FAQ 分組:播放與相容性 / 效能與資料,共 12 題(item key 對應 faq namespace)。
 const FAQ_GROUPS = [
     {
         id: 'compat',
@@ -39,7 +39,7 @@ const FAQ_GROUPS = [
         id: 'usage',
         icon: Database,
         hue: '#4ade80',
-        items: ['performance', 'data_saved', 'login_optional', 'cloud_vs_backup', 'signed_out', 'empty_window', 'youtube_search'],
+        items: ['performance', 'data_saved', 'login_optional', 'cloud_vs_backup', 'signed_out', 'two_factor', 'empty_window', 'youtube_search'],
     },
 ];
 

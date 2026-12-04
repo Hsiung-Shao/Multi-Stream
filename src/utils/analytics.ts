@@ -58,6 +58,7 @@ export const setTrackingConsent = (accepted: boolean): void => {
             // 從「先前拒絕」切回接受時,mount 階段 initGA 已把 mode 設為 disabled,
             // 需重置回 uninitialized 才能重新初始化進入 live;並補送當前頁 page_view,
             // 否則使用者得 reload 才會開始有資料。
+            setGtagOptOut(false);
             if (mode === 'disabled') mode = 'uninitialized';
             initGA().then(() => logPageView());
         } else {
@@ -70,19 +71,28 @@ export const setTrackingConsent = (accepted: boolean): void => {
     window.dispatchEvent(new Event(CONSENT_CHANGE_EVENT));
 };
 
+/** gtag.js 已載入後會自己送停留時間並寫回 cookie；官方的停用開關 */
+const setGtagOptOut = (off: boolean) => {
+    (window as unknown as Record<string, boolean>)[`ga-disable-${GA_MEASUREMENT_ID}`] = off;
+};
+
 export const disableTracking = (): void => {
     try {
         localStorage.setItem(CONSENT_KEY, 'rejected');
         document.cookie.split(';').forEach((cookie) => {
             const name = cookie.split('=')[0].trim();
             if (name.startsWith('_ga')) {
-                document.cookie = `${name}=;expires=Thu, 01 Jan 1970 00:00:00 UTC;path=/;`;
+                // GA 的 cookie 設在主網域（.multistreaming.org），只寫 path 刪不掉
+                const expired = `${name}=;expires=Thu, 01 Jan 1970 00:00:00 UTC;path=/;`;
+                document.cookie = expired;
+                document.cookie = `${expired}domain=.${window.location.hostname.replace(/^www\./, '')};`;
             }
         });
         if (mode === 'live') {
             sendEvent('tracking_disabled', { source: 'user_action' });
         }
         mode = 'disabled';
+        setGtagOptOut(true);
         pendingEvents.length = 0;
     } catch (e) {
         console.warn('Failed to disable tracking:', e);

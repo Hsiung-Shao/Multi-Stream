@@ -1,4 +1,4 @@
-import { useState, type ComponentType, type ReactNode } from 'react';
+import { useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { switchLanguage, languageItemHandlers } from '../../i18n/switchLanguage';
@@ -26,7 +26,8 @@ import {
 import { ScrollArea } from '../../components/ui/scroll-area';
 import { cn } from '../../components/ui/utils';
 import { Sun, Moon, Monitor, Github, Coffee, HeartHandshake, MessageSquare, ArrowUpRight } from 'lucide-react';
-import { logEvent, track } from '../../utils/analytics';
+import { CONSENT_CHANGE_EVENT, isTrackingEnabled, logEvent, setTrackingConsent, track } from '../../utils/analytics';
+import { loadAdSense } from '../../utils/adsense';
 import { AccountSection } from '../auth/AccountSection';
 import { useBackupActions } from '../favorites/components/BackupSection';
 import { applyRoomLayout, leaveRoomLayout } from '../../components/Navigation/roomActions';
@@ -162,6 +163,26 @@ function ClearAllDataRow() {
 }
 
 // 資料與備份：下載/匯入一列、換帳號前的備份各一列（只加不刪地併回）
+/** 分析與廣告 Cookie 的同意：跟 Cookie 橫幅同一份設定，隨時可改 */
+function CookieRow() {
+    const { t } = useTranslation('common');
+    const [on, setOn] = useState(isTrackingEnabled);
+    useEffect(() => {
+        const sync = () => setOn(isTrackingEnabled());
+        window.addEventListener(CONSENT_CHANGE_EVENT, sync);
+        return () => window.removeEventListener(CONSENT_CHANGE_EVENT, sync);
+    }, []);
+    return (
+        <Row label={t('cookie.settings_label')} desc={t('cookie.settings_desc')}>
+            <Switch
+                aria-label={t('cookie.settings_label')}
+                checked={on}
+                onCheckedChange={(v: boolean) => { setTrackingConsent(v); if (v) loadAdSense(); }}
+            />
+        </Row>
+    );
+}
+
 function BackupRows() {
     const { t } = useTranslation(['favorites', 'common']);
     const { isProcessing, switchBackups, handleMergeSwitchBackup, handleExportJSON, handleImportJSON } = useBackupActions({
@@ -326,6 +347,7 @@ export function SettingsSections({ variant }: { variant: 'modal' | 'page' }) {
             </Block>
 
             <Block id="data" title={t('favorites:settingsPage.nav_data')}>
+                <CookieRow />
                 <BackupRows />
                 <ClearAllDataRow />
             </Block>

@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { Button } from '../../components/ui/button';
 import { ScrollArea } from '../../components/ui/scroll-area';
 import { getSupabase } from '../../lib/supabase';
+import { useUIStore } from '../../store/useUIStore';
 import { useAuthStore, linkProvider, unlinkProvider, type AuthProvider } from './authStore';
 import { useSyncStatus } from '../favorites/cloudSync/syncEngine';
 
@@ -45,6 +46,7 @@ export function LinkedProviders({ providers }: { providers: string[] }) {
                     );
                 })}
             </ul>
+            {providers.length === 1 && <p className="text-xs text-muted-foreground">{t('auth.unlink_last')}</p>}
             {(failed || linkError) && (
                 <p role="alert" className="text-sm text-red-500">{t(failed === 'mfa' ? 'auth.link_needs_mfa' : linkError === 'identity_already_exists' ? 'auth.link_taken' : 'auth.link_failed')}</p>
             )}
@@ -116,10 +118,17 @@ export function MySubmissions() {
     );
 }
 
-/** 被其他裝置的新登入踢掉時跳提示（掛在 Toaster 旁；電腦版與手機版各掛一次） */
-export function KickedToast() {
+/** 帳號狀態的跳出提示：被其他裝置的新登入踢掉、登入後還沒輸入驗證碼（掛在 Toaster 旁；電腦版與手機版各掛一次） */
+export function AccountToasts() {
     const { t } = useTranslation('common');
     const kicked = useAuthStore(s => s.kicked);
+    const needsMfa = useSyncStatus(s => s.state === 'needs_mfa');
     useEffect(() => { if (kicked) toast(t('auth.kicked')); }, [kicked, t]);
+    useEffect(() => {
+        const { page, setPage } = useUIStore.getState();
+        if (!needsMfa || page === 'settings') return;
+        toast(t('auth.mfa_needs_toast'), { id: 'mfa-needed', action: { label: t('auth.mfa_needs_toast_action'), onClick: () => setPage('settings') } });
+    }, [needsMfa, t]);
+    useEffect(() => { if (!needsMfa) toast.dismiss('mfa-needed'); }, [needsMfa]);
     return null;
 }
