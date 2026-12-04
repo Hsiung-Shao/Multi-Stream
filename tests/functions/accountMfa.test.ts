@@ -16,6 +16,7 @@ let secrets: { backup_codes_hashed: string[]; enrolled_at: string | null; recove
 let failDelete: boolean;
 let gotrueDeletes: { id: string; auth: string | null }[];
 let kv: Map<string, string>;
+let logoutFails = false;
 let logouts: { url: string; auth: string | null }[];
 
 const env = (over: Record<string, unknown> = {}) => ({
@@ -32,6 +33,7 @@ beforeEach(() => {
     failDelete = false;
     gotrueDeletes = [];
     logouts = [];
+    logoutFails = false;
     kv = new Map();
     vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
         const url = String(input instanceof Request ? input.url : input);
@@ -41,7 +43,7 @@ beforeEach(() => {
         const scoped = url.includes('/rpc/') ? body.p_user_id === UID
             : url.includes('/rest/v1/user_mfa_secrets') ? (method === 'POST' ? [body].flat().every(r => r.user_id === UID) : url.includes(`user_id=eq.${UID}`)) : true;
         if (!scoped) return json({ message: 'not scoped to user' }, 500);
-        if (url.includes('/auth/v1/logout')) { logouts.push({ url, auth: new Headers(init?.headers).get('Authorization') }); return new Response(null, { status: 204 }); }
+        if (url.includes('/auth/v1/logout')) { if (logoutFails) return json({}, 503); logouts.push({ url, auth: new Headers(init?.headers).get('Authorization') }); return new Response(null, { status: 204 }); }
         if (url.includes('/auth/v1/factors/')) {
             const id = url.split('/').pop()!;
             gotrueDeletes.push({ id, auth: new Headers(init?.headers).get('Authorization') });
@@ -159,6 +161,12 @@ describe('停用', () => {
 describe('用備援碼救回', () => {
     it('T6 正確的碼：解除驗證器、全部備援碼失效、記錄次數', async () => {
         const codes = await makeCodes();
+        // 其他裝置登出失敗：不解除、備援碼還能用
+        logoutFails = true;
+        expect((await post(AAL1, { action: 'recover', code: codes[3] })).status).toBe(502);
+        expect(secrets?.backup_codes_hashed).toHaveLength(8);
+        expect(factors).toHaveLength(1);
+        logoutFails = false;
         const res = await post(AAL1, { action: 'recover', code: ` ${codes[3].toLowerCase()} ` });
         expect(res.status).toBe(200);
         expect(factors).toHaveLength(0);

@@ -88,6 +88,15 @@ export async function onRequestPost({ request, env }) {
             await logInfo(env, 'account-mfa', 'recover invalid code', { userId });
             return reply({ ok: false, error: 'invalid_code' }, 400);
         }
+        // 直接刪驗證器不會把其他登入降回 aal1：遺失的裝置可能還登入著。先登出它們（這一個保留），失敗就不解除，可重試
+        const others = await fetch(`${env.SUPABASE_URL}/auth/v1/logout?scope=others`, {
+            method: 'POST',
+            headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: request.headers.get('Authorization') },
+        }).catch(() => null);
+        if (!others?.ok) {
+            await logError(env, 'account-mfa', `recover logout others ${others?.status ?? 'network'}`, { userId });
+            return reply({ ok: false, error: 'upstream' }, 502);
+        }
         // 先解除驗證器再作廢備援碼：反過來的話，解除失敗會讓使用者手上的碼全部報廢、再也進不來
         for (const f of state.factors) {
             const res = await rpc(env, 'delete_user_totp_factor', { p_user_id: userId, p_factor_id: f.id });
@@ -98,12 +107,6 @@ export async function onRequestPost({ request, env }) {
         }
         const cleared = await clearCodes(env, userId, { recovered_at: new Date().toISOString(), recovered_count: state.recoveredCount + 1 });
         if (!cleared.ok) await logError(env, 'account-mfa', `recover clear codes ${cleared.status}`, { userId });
-        // 直接刪驗證器不會把其他登入降回 aal1：遺失的裝置可能還登入著，一併登出（這一個保留）
-        const others = await fetch(`${env.SUPABASE_URL}/auth/v1/logout?scope=others`, {
-            method: 'POST',
-            headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: request.headers.get('Authorization') },
-        }).catch(() => null);
-        if (!others?.ok) await logError(env, 'account-mfa', `recover logout others ${others?.status ?? 'network'}`, { userId });
         await logInfo(env, 'account-mfa', 'recovered with backup code', { userId });
         return reply({ ok: true });
     }
