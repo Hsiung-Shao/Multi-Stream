@@ -14,6 +14,7 @@ import type { SongSegment, SongVideo, SongVideoKind } from '../../songsSource';
 import type { Playlist } from '../../store/usePlaylistStore';
 import type { CatalogSort } from '../../lib/catalogView';
 import { VideoCard } from './VideoCard';
+import { AiSourceNotice } from './AiSourceNotice';
 import { CatalogPending } from './CatalogPending';
 
 const CATALOG_SORTS: CatalogSort[] = ['latest', 'popular'];
@@ -160,6 +161,7 @@ export function CatalogView({
                 </div>
             </div>
             <p className="text-xs leading-relaxed text-muted-foreground">{t('video.chatNote')}</p>
+            <p className="text-xs leading-relaxed text-muted-foreground"><AiSourceNotice /></p>
             {content}
         </section>
     );

@@ -52,6 +52,9 @@ devices) with one-click Twitch follow import.
   - [Watch multiple Twitch streams](https://multistreaming.org/instructions/watch-multiple-twitch-streams):
     put several Twitch channels side by side in three steps, an example
     ?streams= link, and how it compares with MultiTwitch.
+  - [Watch multiple YouTube streams](https://multistreaming.org/instructions/watch-multiple-youtube-streams):
+    add several YouTube live streams by link or channel search, YouTube-specific
+    limits (performance, embedding, expiring links) and mixing with Twitch.
   - [Embed your stream schedule](https://multistreaming.org/instructions/embed-schedule):
     put an auto-updating VTuber schedule on Notion, blogs or your own site,
     or post the downloadable schedule image on Linktree, Threads and X.
@@ -67,6 +70,11 @@ devices) with one-click Twitch follow import.
   built from YouTube waiting rooms and live Twitch channels (live now,
   next 7 days, just ended); tick several streamers to open them together on
   the canvas.
+
+- [Report: when do Taiwanese VTubers stream?](https://multistreaming.org/reports/taiwan-vtuber-streaming-hours):
+  original data report on 33,000+ Taiwanese VTuber live streams (Oct–Nov 2026):
+  start hours, weekday vs weekend, stream length, corporate vs independent,
+  top Twitch categories, with method and limitations.
 
 - [Compare](https://multistreaming.org/compare): honest feature comparison of
   MultiStream Hub vs MultiTwitch vs TwitchTheater vs Multistre.am (platforms,

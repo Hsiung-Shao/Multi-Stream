@@ -1,4 +1,4 @@
-// 個人週表頁 /schedule/<slug> 的 edge 端解析（catch-all functions/[[path]].js 與 sitemap-schedule.xml.js 共用）。
+// 個人週表頁 /schedule/<slug> 的 edge 端解析（catch-all functions/[[path]].js 與嵌入小工具共用）。
 //
 // 與 src/config/schedulePerson.ts 同一套規則（slug 字元集＝資料庫 CHECK vtubers_slug_format），
 // 文案與 src/i18n/locales/{zh-TW,en}/schedule.ts 的 person.seo.* 同步；tests/functions/schedulePersonEdge.test.ts 鎖住兩邊。
@@ -316,7 +316,7 @@ export function renderPersonBodyHtml(lang, person, slug) {
  *   - { kind: 'redirect', location }：大小寫或百分比編碼和正規網址不同 → 301（canonical 只有一個）
  *   - { kind: 'notfound' }：slug 不合規則或查無此人 → 真 404
  *   - { kind: 'found', name, image, indexable, youtube, twitch, streams }（streams 見 personStreamsFromRow；嵌入資料異常為 null；不可索引者也有，但個人頁內文不列）
- *   - { kind: 'error' }：查詢失敗或逾時 → 呼叫端照常回 SPA 殼（不能因暫時性錯誤回 404 或 noindex）
+ *   - { kind: 'error' }：查詢失敗或逾時 → 呼叫端照常回 SPA 殼（不能因暫時性錯誤回 404；個人頁本來就一律 noindex）
  * found／notfound 會放進 edge 快取（cache 為 caches.default；測試或沒有 Cache API 時傳 null）。
  */
 export async function resolveSchedulePerson(env, rawPath, queryFn = anonSelect, cache = globalThis.caches?.default ?? null, relatedFn = anonRpc) {

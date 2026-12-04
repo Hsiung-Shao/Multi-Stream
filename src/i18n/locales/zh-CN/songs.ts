@@ -225,6 +225,8 @@ export default {
     'video.duration': '整场 {{time}}',
     'video.spanHint': '歌曲总长 {{songs}}；视频从第一首到最后一首共 {{span}}（含聊天）',
     'video.chatNote': '歌曲取自直播存档与歌回剪辑：歌与歌之间的直播聊天会自动跳过，但歌曲片段开头、结尾或中途仍可能听到主播说话。',
+    'aiNotice.text': '歌回、翻唱等歌曲数据由 AI 搜集整理，歌名、原唱、起止时间可能有误。发现错误可点「修正时间轴」（铅笔图标）直接修改，或',
+    'aiNotice.report': '反馈问题',
     'video.notFound': '找不到这场歌回，可能已下架或网址有误。',
     'video.tracklist': '曲目表',
     'track.length': '长度',

@@ -225,6 +225,8 @@ export default {
     'video.duration': '{{time}} of songs',
     'video.spanHint': 'Songs total {{songs}}; in the video they span {{span}} from the first song to the last (chat included)',
     'video.chatNote': "Songs are taken from stream archives and karaoke clips. The streamer's chatting between songs is skipped automatically, but you may still hear them talk at the start, end, or middle of a song.",
+    'aiNotice.text': 'Karaoke and cover song data was collected and organized by AI, so titles, original artists, or start and end times may be wrong. If you spot a mistake, use “Fix timestamps” (the pencil icon) to correct it directly, or',
+    'aiNotice.report': 'report a problem',
     'video.notFound': 'This stream could not be found. It may have been removed, or the link may be wrong.',
     'video.tracklist': 'Track list',
     'track.length': 'Length',

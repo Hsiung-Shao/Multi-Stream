@@ -18,6 +18,7 @@ export const GUIDE_SLUGS = [
     'shortcuts',
     'schedule',
     'watch-multiple-twitch-streams',
+    'watch-multiple-youtube-streams',
     'embed-schedule',
     'room-mode',
     'account',
@@ -64,6 +65,8 @@ export const GUIDE_META: Record<GuideSlug, { category: 'basics' | 'advanced'; da
     'watch-multiple-twitch-streams': { category: 'basics', datePublished: '2026-10-02', image: '/docs/tutorial/island-search-bar.webp' },
     // 2026-11-05 新增（嵌入小工具教學）。image 先借用既有截圖，待補拍後換掉
     'embed-schedule': { category: 'advanced', datePublished: '2026-11-04', image: '/docs/tutorial/island-search-bar.webp' },
+    // 2026-11-25 新增（GSC：youtube multistream 系列字沒有專屬頁）
+    'watch-multiple-youtube-streams': { category: 'basics', datePublished: '2026-11-25', image: '/docs/tutorial/island-search-bar.webp' },
     // 2026-12-02 新增（房間模式、帳號）。image 先借用既有截圖，待補拍後換掉（見 TODO-tutorial-screenshots.md）
     'room-mode': { category: 'advanced', datePublished: '2026-12-02', image: '/docs/tutorial/island-fullscreen.webp' },
     'account': { category: 'advanced', datePublished: '2026-12-02', image: '/docs/tutorial/island-settings.webp' },
