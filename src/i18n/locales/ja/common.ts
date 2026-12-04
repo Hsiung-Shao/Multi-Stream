@@ -331,6 +331,8 @@ const common = {
   'landing.hero_definition': 'MultiStream Hub は、無料・登録不要・ダウンロード不要のブラウザ型マルチ配信（multistream）視聴ツールです。Twitch と YouTube のライブ配信を 1 つの画面で最大 16 件まで同時に視聴できます。URL の貼り付けやチャンネル検索で配信をすばやく追加し、自動グリッドレイアウトまたは自由にドラッグ・リサイズできるキャンバスモードで整理できます。複数チャットの同時表示や配信ごとの音量調整に加え、お気に入り管理と配信開始検知にも対応。繁体字中国語・英語・日本語・韓国語・簡体字中国語の 5 言語で利用でき、e スポーツの多視点観戦や VTuber コラボ企画の視聴に最適な配信ダッシュボードです。',
   'landing.hero_brief': '無料・登録不要・最大 16 配信を同時に・配信ごとの音量と複数チャット',
   'landing.what_title': 'MultiStream Hub とは？',
+  'landing.guides.twitch': 'Twitch 複窓ガイド：複数の Twitch 配信を同時視聴',
+  'landing.guides.youtube': 'YouTube 複窓ガイド：複数の YouTube ライブを同時視聴',
   'landing.start_button': '今すぐ始める',
   'landing.feature.multiview': 'マルチビュー',
   'landing.feature.multiview_desc': '複数の Twitch と YouTube の配信を同時再生。自由にドラッグ・リサイズでき、1 つのウィンドウを拡大したり ★ でメイン画面にしたりできるので、配信者の瞬間を見逃しません。',

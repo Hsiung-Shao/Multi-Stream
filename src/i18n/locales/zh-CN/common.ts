@@ -331,6 +331,8 @@ const common = {
   'landing.hero_definition': 'MultiStream Hub 是一个免费、免注册、免下载的网页版多直播（multistream）观看工具，让您在单一画面同时观看最多 16 个 Twitch 与 YouTube 直播。支持粘贴网址或搜索频道快速添加直播，提供自动网格排版与自由拖拽缩放的画布模式，并整合多个聊天室与独立音量控制；内置收藏列表与开播检测，支持繁中、英、日、韩、简中五种语言，是电竞赛事多视角观赛与 VTuber 联动企划的理想直播仪表板。',
   'landing.hero_brief': '免费・免注册・最多同时 16 个直播・独立音量与多聊天室',
   'landing.what_title': '什么是 MultiStream Hub？',
+  'landing.guides.twitch': 'Twitch 多开教程：同时观看多个 Twitch 直播',
+  'landing.guides.youtube': 'YouTube 多开教程：同时观看多个 YouTube 直播',
   'landing.start_button': '开始使用',
   'landing.feature.multiview': '多重画面',
   'landing.feature.multiview_desc': '支持同时播放多个 Twitch 与 YouTube 直播源，可以自由拖拽缩放、把单一窗口放大或用 ★ 设为主画面，让您不错过任何一位主播的精彩瞬间。',

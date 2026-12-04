@@ -18,6 +18,12 @@ import {
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '../ui/accordion';
 import { SEO } from '../SEO';
 import { DISCORD_URL, GITHUB_REPO_URL } from '../../config/links';
+import { guidePage } from '../../config/guides';
+
+const MULTIVIEW_GUIDES = [
+    { slug: 'watch-multiple-twitch-streams', labelKey: 'landing.guides.twitch' },
+    { slug: 'watch-multiple-youtube-streams', labelKey: 'landing.guides.youtube' },
+] as const;
 
 export function LandingPage() {
     const { t, i18n } = useTranslation();
@@ -211,6 +217,16 @@ export function LandingPage() {
                         <p className="text-base md:text-lg text-muted-foreground leading-relaxed">
                             {t('landing.hero_definition')}
                         </p>
+                        {/* 首頁直連兩篇多視窗教學：只靠 /instructions 轉一層時 Google 遲遲沒收錄（2026-12） */}
+                        <ul className="mt-5 flex flex-col items-center gap-1">
+                            {MULTIVIEW_GUIDES.map(({ slug, labelKey }) => (
+                                <li key={slug}>
+                                    <Button asChild variant="link" className="h-auto whitespace-normal text-center text-balance underline text-primary">
+                                        <RouteLink to={guidePage(slug)}>{t(labelKey)}</RouteLink>
+                                    </Button>
+                                </li>
+                            ))}
+                        </ul>
                     </div>
                 </section>
 
