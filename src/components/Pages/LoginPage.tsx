@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ArrowLeft } from 'lucide-react';
 import { Button } from '../ui/button';
+import { RouteLink } from '../Navigation/RouteLink';
 import { useAuthStore, signIn, signOut, PROVIDERS, type AuthProvider } from '../../features/auth/authStore';
 import { MfaPrompt } from '../../features/auth/TwoFactor';
 import { leaveLogin } from '../../features/auth/loginReturn';
@@ -61,6 +62,12 @@ export function LoginPage() {
                         {signInError && <p role="alert" className="rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-sm">{t(AUTOLINK_BLOCKED.includes(signInError) ? 'auth.sign_in_failed_autolink' : 'auth.sign_in_failed')}</p>}
                         <p className="text-sm text-muted-foreground">{t('auth.sign_in_desc')}</p>
                         <LoginButtons />
+                        <p className="text-xs text-muted-foreground">
+                            {t('auth.legal_note')}{' '}
+                            <RouteLink to="terms" target="_blank" rel="noopener" className="underline hover:text-foreground">{t('landing.footer.terms')}</RouteLink>
+                            {' · '}
+                            <RouteLink to="privacy" target="_blank" rel="noopener" className="underline hover:text-foreground">{t('landing.footer.privacy')}</RouteLink>
+                        </p>
                     </>
                 )}
                 {status === 'mfa' && (

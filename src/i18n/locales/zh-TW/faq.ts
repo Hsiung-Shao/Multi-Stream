@@ -26,7 +26,7 @@ const faq = {
     'items.platform_support.content': '目前主要支援 Twitch 和 YouTube 直播。未來可能會增加更多平台的支援。',
 
     'items.live_detection.title': '開台檢測方式',
-    'items.live_detection.content': '系統會在進站、進入畫布以及之後每 25 分鐘，自動檢查你收藏的 Twitch 與 YouTube 頻道是否正在直播；在設定裡打開「背景自動偵測直播狀態」則改成每 5 分鐘一次。偵測到開台時，收藏清單會顯示綠點（不顯示觀看人數）。YouTube 頻道有節流，開台後最慢可能 15 分鐘以上才會亮起。',
+    'items.live_detection.content': '系統會在進站、進入畫布以及之後每 25 分鐘，自動檢查你收藏的 Twitch 與 YouTube 頻道是否正在直播；在設定裡打開「背景自動偵測直播狀態」則改成每 5 分鐘一次。偵測到開台時，收藏管理的清單會顯示綠點；動態島的收藏面板則標紅點，有取得到時一併顯示觀看人數。YouTube 頻道有節流，開台後最慢可能 15 分鐘以上才會亮起。',
 
     'items.performance.title': '如何改善效能問題？',
     'items.performance.content': '同時播放多個高畫質直播會消耗大量 CPU 與網路頻寬。本站沒有統一的畫質設定，請用各播放器自己的齒輪選單降低畫質，或減少同時播放的數量；同時播放 2 路以上 YouTube 時，可以按提醒上的「暫停其他 YouTube 串流」。分頁在背景超過 30 秒時，Twitch 會自動降到最低畫質。按 F3 可以開啟效能面板觀察幀數與記憶體。',

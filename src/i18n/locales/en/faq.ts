@@ -26,7 +26,7 @@ const faq = {
     'items.platform_support.content': 'Currently supports Twitch and YouTube Live. More platforms may be added in the future.',
 
     'items.live_detection.title': 'Live Detection',
-    'items.live_detection.content': 'Your favorite Twitch and YouTube channels are checked automatically when you open the site, when you enter the canvas and every 25 minutes after that; turning on “Auto-detect live status in background” in settings checks every 5 minutes instead. Live channels show a green dot in your favorites (viewer counts are not shown). YouTube channels are throttled, so one can take 15 minutes or more to turn green after going live.',
+    'items.live_detection.content': 'Your favorite Twitch and YouTube channels are checked automatically when you open the site, when you enter the canvas and every 25 minutes after that; turning on “Auto-detect live status in background” in settings checks every 5 minutes instead. Live channels show a green dot in Favorites Manager and a red dot in the favorites panel on the dynamic island, with the viewer count when it is available. YouTube channels are throttled, so one can take 15 minutes or more to show as live after going live.',
 
     'items.performance.title': 'How to improve performance?',
     'items.performance.content': 'Playing several high-quality streams at once uses a lot of CPU and bandwidth. There is no site-wide quality setting — lower the quality from each player’s own gear menu, or play fewer streams at once; when 2 or more YouTube streams are playing, use “Pause Others” on the warning. Twitch drops to the lowest quality automatically after the tab has been in the background for 30 seconds. Press F3 for a performance panel showing frame rate and memory.',

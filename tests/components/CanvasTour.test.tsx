@@ -390,6 +390,18 @@ describe('CanvasTour', () => {
         expect(summary).not.toContain('⠿');
     });
 
+    it('房間模式第二段：指令列第一段教過，只接快捷鍵總覽，不寫沒有作用的「?」鍵', () => {
+        localStorage.setItem(CANVAS_TOUR_INTRO_DONE_KEY, '1');
+        useUIStore.setState({ islandStyle: 'room' });
+        setStreams(1);
+        render(<CanvasTour />);
+        start();
+        expect(screen.getByText('1 / 2')).toBeInTheDocument();
+        clickNext();
+        expect(title()).toBe('操作一覽');
+        expect(document.querySelector('[data-tour-summary]')!.textContent).not.toContain('?');
+    });
+
     it('已看過就不再自動開啟', () => {
         localStorage.setItem(CANVAS_TOUR_DONE_KEY, '1');
         setStreams(2);

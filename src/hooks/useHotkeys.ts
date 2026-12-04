@@ -79,7 +79,8 @@ export const useHotkeys = () => {
 
         // Layout Switching: Alt + 1-6, 9
         // 套用動態島布局清單裡同路數的版型（有聊天室時保留聊天室，選法見 useStreamStore.setLayout）；7、8 沒有對應快捷鍵
-        if (e.altKey && !e.ctrlKey && !e.shiftKey) {
+        // 房間模式沒有版型（版面由舞台／平分決定），不套用
+        if (e.altKey && !e.ctrlKey && !e.shiftKey && useUIStore.getState().islandStyle !== 'room') {
             // 先看實體鍵位：Mac 的 Option+數字 e.key 是特殊符號（Option+2 = ™），只靠 e.key 收不到數字
             const digit = /^(?:Digit|Numpad)(\d)$/.exec(e.code)?.[1];
             const num = parseInt(digit ?? e.key);

@@ -26,7 +26,7 @@ const faq = {
     'items.platform_support.content': '目前主要支持 Twitch 和 YouTube 直播。未来可能会增加更多平台的支持。',
 
     'items.live_detection.title': '开播检测方式',
-    'items.live_detection.content': '系统会在进入网站时、进入画布时以及之后每 25 分钟，自动检查您收藏的 Twitch 与 YouTube 频道是否正在直播；在设置里打开「后台自动检测直播状态」则改为每 5 分钟一次。检测到开播时，收藏列表会显示绿点（不显示观看人数）。YouTube 频道有节流，开播后最慢可能要 15 分钟以上才会亮起。',
+    'items.live_detection.content': '系统会在进入网站时、进入画布时以及之后每 25 分钟，自动检查您收藏的 Twitch 与 YouTube 频道是否正在直播；在设置里打开「后台自动检测直播状态」则改为每 5 分钟一次。检测到开播时，收藏管理的列表会显示绿点；动态岛的收藏面板则标红点，有取得到时一并显示观看人数。YouTube 频道有节流，开播后最慢可能要 15 分钟以上才会亮起。',
 
     'items.performance.title': '如何改善性能问题？',
     'items.performance.content': '同时播放多个高画质直播会消耗大量 CPU 与网络带宽。本站没有统一的画质设置，请用各播放器自己的齿轮菜单降低画质，或减少同时播放的数量；同时播放 2 路以上 YouTube 时，可以按提醒上的「暂停其他 YouTube 串流」。标签页在后台超过 30 秒时，Twitch 会自动降到最低画质。按 F3 可以打开性能面板，查看帧率与内存。',

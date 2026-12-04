@@ -34,6 +34,12 @@ const OTHER_POLICIES = [
   { name: 'BetterTTV', url: 'https://betterttv.com/privacy' },
   { name: 'FrankerFaceZ', url: 'https://www.frankerfacez.com/privacy' },
 ];
+// 網址與 TermsPage 第 3 節相同
+const YOUTUBE_API_LINKS = [
+  { key: 'section3.youtubeTerms', url: 'https://www.youtube.com/t/terms' },
+  { key: 'section3.googlePrivacy', url: GA_PRIVACY_URL },
+  { key: 'section3.googlePermissions', url: 'https://myaccount.google.com/permissions' },
+];
 const FEEDBACK_MAIL = 'feedback@multistreaming.org';
 const MONO = "ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace";
 
@@ -123,7 +129,7 @@ export function PrivacyPage({ theme, onThemeToggle }: PrivacyPageProps) {
       body: (
         <>
           <p className="pv-p">{tx('privacy:section2.intro')}</p>
-          <PvList items={[tx('privacy:section2.item1'), tx('privacy:section2.item2'), tx('privacy:section2.item3'), tx('privacy:section2.item6'), tx('privacy:section2.item7')]} />
+          <PvList items={[tx('privacy:section2.item1'), tx('privacy:section2.item2'), tx('privacy:section2.item3'), tx('privacy:section2.item6'), tx('privacy:section2.item7'), tx('privacy:section2.item8'), tx('privacy:section2.item9')]} />
           <p className="pv-p" style={{ marginTop: 12, fontWeight: 600, color: 'var(--foreground)' }}>{tx('privacy:section2.youCan')}</p>
           <PvList items={[tx('privacy:section2.item4'), tx('privacy:section2.item5')]} />
         </>
@@ -170,6 +176,13 @@ export function PrivacyPage({ theme, onThemeToggle }: PrivacyPageProps) {
               ))}
             </p>
           </div>
+          {/* YouTube API 服務條款要求隱私權政策明寫使用 YouTube API 服務，並附 Google 隱私權政策與撤銷授權頁（比照 /terms 第 3 節） */}
+          <p className="pv-p" style={{ marginTop: 12 }}>{tx('privacy:section3.youtubeApi')}</p>
+          <p className="pv-p" style={{ marginTop: 6 }}>
+            {YOUTUBE_API_LINKS.map((l, i) => (
+              <span key={l.key}>{i > 0 && ' · '}<a className="pv-inline-link" href={l.url} target="_blank" rel="noopener noreferrer">{tx(`privacy:${l.key}`)}</a></span>
+            ))}
+          </p>
         </>
       ),
     },

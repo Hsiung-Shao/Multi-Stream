@@ -379,6 +379,12 @@ export function LandingPage() {
                                         </div>
                                         <span className="text-foreground/80">{t('landing.favorites.feature2')}</span>
                                     </li>
+                                    <li className="flex items-center gap-3">
+                                        <div className="flex items-center justify-center w-6 h-6 rounded-full bg-primary/20 text-primary">
+                                            <Check className="w-4 h-4" />
+                                        </div>
+                                        <span className="text-foreground/80">{t('landing.favorites.feature3')}</span>
+                                    </li>
 
                                 </ul>
                             </div>

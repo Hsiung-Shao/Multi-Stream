@@ -138,7 +138,7 @@ export const RoomShell = () => {
         { id: 'audio', label: t('room.audio_follow'), run: toggleAudio },
         { id: 'share', label: t('common.share_canvas'), run: handleShareCanvas },
         { id: 'fullscreen', label: isFullscreen ? t('common.exit_fullscreen') : t('common.fullscreen'), run: toggleFullscreen },
-        { id: 'help', label: t('canvas.help_button'), hint: '?', run: () => useUIStore.getState().setHotkeyHelpOpen(true) },
+        { id: 'help', label: t('canvas.help_button'), hint: 'Ctrl /', run: () => useUIStore.getState().setHotkeyHelpOpen(true) },
         { id: 'settings', label: t('common.settings'), run: () => useUIStore.getState().openModal('favorites', 'global_settings') },
     ];
 

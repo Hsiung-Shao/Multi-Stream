@@ -7,7 +7,7 @@
 import {
   Globe,
   Tv, Radio, Zap, LayoutGrid, MessagesSquare, Volume2, Star, Smartphone,
-  Languages, ShieldCheck, Search, Youtube, RefreshCw,
+  Languages, ShieldCheck, MonitorPlay, MessageSquareText, Cloud, CalendarDays,
   CodeXml, RadioTower, Database, Gauge,
   Gift, Github, UserX, MessageCircle, Coffee, HeartHandshake, AtSign, Mail,
   ArrowUpRight, ArrowRight, Copyright, Megaphone,
@@ -39,18 +39,19 @@ export function AboutPage() {
     { icon: Zap, hue: '#ec4899', title: tx('about:feature12.title'), desc: tx('about:feature12.description') },
   ];
 
-  // feature grid — 沿用既有 feature2-9 / feature11 / feature13 多語系 key,對齊 design 十項。
+  // feature grid(十項)— 2026-12 換掉舊的安全、Twitch 搜尋、YouTube 開台、重新整理四張,
+  // 改成房間模式、合併聊天室、帳號同步、週表與歌回(feature14-17)。
   const features: { icon: LucideIcon; hue: string; title: string; desc: string }[] = [
     { icon: LayoutGrid, hue: '#60a5fa', title: tx('about:feature2.title'), desc: tx('about:feature2.description') },
     { icon: MessagesSquare, hue: '#c084fc', title: tx('about:feature3.title'), desc: tx('about:feature3.description') },
     { icon: Volume2, hue: '#facc15', title: tx('about:feature4.title'), desc: tx('about:feature4.description') },
     { icon: Star, hue: '#a855f7', title: tx('about:feature5.title'), desc: tx('about:feature5.description') },
+    { icon: MonitorPlay, hue: '#ef4444', title: tx('about:feature14.title'), desc: tx('about:feature14.description') },
+    { icon: MessageSquareText, hue: '#9146FF', title: tx('about:feature15.title'), desc: tx('about:feature15.description') },
+    { icon: Cloud, hue: '#22d3ee', title: tx('about:feature16.title'), desc: tx('about:feature16.description') },
+    { icon: CalendarDays, hue: '#FF3D3D', title: tx('about:feature17.title'), desc: tx('about:feature17.description') },
     { icon: Smartphone, hue: '#60a5fa', title: tx('about:feature6.title'), desc: tx('about:feature6.description') },
     { icon: Languages, hue: '#4ade80', title: tx('about:feature7.title'), desc: tx('about:feature7.description') },
-    { icon: ShieldCheck, hue: '#ef4444', title: tx('about:feature8.title'), desc: tx('about:feature8.description') },
-    { icon: Search, hue: '#9146FF', title: tx('about:feature9.title'), desc: tx('about:feature9.description') },
-    { icon: Youtube, hue: '#FF3D3D', title: tx('about:feature11.title'), desc: tx('about:feature11.description') },
-    { icon: RefreshCw, hue: '#22d3ee', title: tx('about:feature13.title'), desc: tx('about:feature13.description') },
   ];
 
   // 技術特色 — 沿用既有 tech1-5 多語系 key。

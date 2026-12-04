@@ -134,7 +134,7 @@ function summaryRows(t: TFunction<'common'>, room: boolean): [string, string][] 
         [t('hotkeys.search'), 'Ctrl + K'],
         [t('hotkeys.window_mute'), 'M'],
         [t('hotkeys.window_reload'), 'R'],
-        [t('hotkeys.help'), 'Ctrl + /  ·  ?'],
+        [t('hotkeys.help'), 'Ctrl + /'],
     ];
     return [
         [t('canvas.tour_sum_move'), '⠿'],
@@ -256,7 +256,8 @@ export function CanvasTour() {
         }
         const list: StepId[] = mode === 'windows' ? ['windows_ready'] : ['welcome'];
         // 房間模式：視窗操作那幾步在畫面上沒有可框的東西，只介紹指令列與按鍵
-        if (islandStyle === 'room') return [...list, 'room', 'summary'];
+        // 指令列在第一段（intro）已介紹過，第二段不再重複
+        if (islandStyle === 'room') return mode === 'windows' ? [...list, 'summary'] : [...list, 'room', 'summary'];
         if (mainId) list.push(...(otherId ? ['drag', 'swap', 'resize', 'theater', 'controls'] as StepId[] : ['drag', 'resize', 'theater', 'controls'] as StepId[]));
         else list.push('windows_intro');
         if (hasChat) list.push('chat');

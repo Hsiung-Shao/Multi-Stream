@@ -24,7 +24,7 @@ export const HotkeyHelpDialog = () => {
     const globalHotkeys = [
         { keys: ["Ctrl", "/"], description: t('hotkeys.help', "Show this help"), icon: Keyboard },
         { keys: ["Ctrl", "K"], description: t('hotkeys.search', "Search / Add Stream"), icon: Search },
-        { keys: ["Alt", "1-6, 9"], description: t('hotkeys.layouts', "Switch Layouts"), icon: Grid },
+        ...(isRoom ? [] : [{ keys: ["Alt", "1-6, 9"], description: t('hotkeys.layouts', "Switch Layouts"), icon: Grid }]),
         { keys: ["Ctrl", "S"], description: t('hotkeys.quick_save', "Quick Save Layout"), icon: Save },
         { keys: ["Ctrl", "M"], description: t('hotkeys.master_mute', "Master Mute Toggle"), icon: VolumeX },
         // 房間模式才有的按鍵（useRoomHotkeys）

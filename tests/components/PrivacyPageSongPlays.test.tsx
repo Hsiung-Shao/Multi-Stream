@@ -51,6 +51,38 @@ describe('PrivacyPage 歌回播放計次告知（zh-TW）', () => {
     });
 });
 
+describe('PrivacyPage 2026-12 上線前補揭露（zh-TW）', () => {
+    const zh = zhTW as Record<string, string>;
+
+    it('第 3 節明寫使用 YouTube API 服務，並附 YouTube 條款、Google 隱私權政策與撤銷授權頁連結', () => {
+        render(<PrivacyPage theme="light" onThemeToggle={() => {}} />);
+        expect(screen.getByText(zh['section3.youtubeApi'])).toBeInTheDocument();
+        expect(zh['section3.youtubeApi']).toContain('YouTube API 服務');
+        const hrefs = [
+            [zh['section3.youtubeTerms'], 'https://www.youtube.com/t/terms'],
+            [zh['section3.googlePrivacy'], 'https://policies.google.com/privacy'],
+            [zh['section3.googlePermissions'], 'https://myaccount.google.com/permissions'],
+        ];
+        for (const [name, href] of hrefs) {
+            expect(screen.getByRole('link', { name })).toHaveAttribute('href', href);
+        }
+    });
+
+    it('第 2 節列出歌單與分群紀錄', () => {
+        render(<PrivacyPage theme="light" onThemeToggle={() => {}} />);
+        expect(screen.getByText(zh['section2.item8'])).toBeInTheDocument();
+        expect(screen.getByText(zh['section2.item9'])).toBeInTheDocument();
+    });
+
+    it('限流計數：YouTube 查詢約一小時、匿名作答當日計數約 25 小時；週表投稿與解除 Twitch 綁定都有寫', () => {
+        expect(zh['section2_5.item1']).toMatch(/IP 位址暫存約一小時/);
+        expect(zh['section2_5.item5']).toMatch(/25 小時/);
+        expect(zh['section2_5.item4']).toContain('提供週表');
+        expect(zh['section2_5.item13']).toContain('解除 Twitch 綁定');
+        expect(zh['section3.item2']).toContain('合併聊天室例外');
+    });
+});
+
 describe('privacy 五語系 key 一致', () => {
     const base = new Set(Object.keys(zhTW));
     const locales = { 'zh-CN': zhCN, en, ja, ko } as const;

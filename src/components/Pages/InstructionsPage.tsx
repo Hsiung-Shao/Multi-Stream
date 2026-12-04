@@ -648,7 +648,7 @@ export function InstructionsPage() {
                         { type: 'p', text: tx('features.favorites.quickList.desc') },
                         img('island-favorites-list.webp', 1403, 994, tx('img.islandFavoritesList.alt'), tx('img.islandFavoritesList.cap')),
                         img('favorites-panel.webp', 1440, 900, tx('img.favoritesPanel.alt'), tx('img.favoritesPanel.cap')),
-                        img('favorites-live-list.webp', 324, 387, tx('img.favoritesLiveList.alt'), tx('img.favoritesLiveList.cap')),
+                        img('favorites-live-list.webp', 400, 388, tx('img.favoritesLiveList.alt'), tx('img.favoritesLiveList.cap')),
                         img('favorites-filter-category.webp', 313, 247, tx('img.favoritesFilterCategory.alt'), tx('img.favoritesFilterCategory.cap')),
                         img('favorites-filter-tags.webp', 332, 251, tx('img.favoritesFilterTags.alt'), tx('img.favoritesFilterTags.cap')),
                     ],
@@ -1092,6 +1092,12 @@ export function InstructionsPage() {
                 },
                 { id: 'single', heading: tx('accountGuide.single'), blocks: [{ type: 'p', text: tx('accountGuide.single.p1') }] },
                 { id: 'link', heading: tx('accountGuide.link'), blocks: [{ type: 'p', text: tx('accountGuide.link.p1') }] },
+                {
+                    id: 'twofa', heading: tx('accountGuide.twofa'), blocks: [
+                        { type: 'steps', items: [tx('accountGuide.twofa.1'), tx('accountGuide.twofa.2'), tx('accountGuide.twofa.3')] },
+                        { type: 'p', text: tx('accountGuide.twofa.p') },
+                    ],
+                },
                 { id: 'subs', heading: tx('accountGuide.subs'), blocks: [{ type: 'p', text: tx('accountGuide.subs.p1') }] },
                 {
                     id: 'leave', heading: tx('accountGuide.leave'), blocks: [

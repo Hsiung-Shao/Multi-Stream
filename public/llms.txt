@@ -7,15 +7,21 @@
 MultiStream Hub is a browser-based web app (signing in is optional) built
 for esports viewers, VTuber collab fans, and anyone who wants to monitor
 several live streams at once. It supports Twitch and YouTube, offers
-grid / split / picture-in-picture layouts, per-stream and master volume
-control, a unified chat panel for multiple channels at once, and a favorites
-system stored in the browser by default (optional sign-in syncs favorites across
-devices) with one-click Twitch follow import.
+automatic grid layouts, a free-drag canvas and a desktop room mode (stage /
+split view), per-stream and master volume control, a unified chat panel for
+multiple channels at once, and a favorites system stored in the browser by
+default (optional sign-in syncs favorites across devices) with one-click
+Twitch follow import.
 
 ## Product
 - [Canvas — start watching](https://multistreaming.org/canvas): the live
   multi-stream workspace. Add channels, arrange layouts, control chat and
   volume.
+- [Songs](https://multistreaming.org/songs): Taiwanese VTuber singing streams split
+  into individual songs, with playlists and community timestamp submissions.
+- [VTuber list](https://multistreaming.org/vtubers): Taiwanese VTubers who
+  streamed in the last three months, grouped by agency, group and independents,
+  each linking to a personal schedule page.
 - [About](https://multistreaming.org/about): what MultiStream Hub is, the
   full feature list, and who builds it.
 - [Creator](https://multistreaming.org/about/creator): Hsiung-Shao, the
@@ -34,12 +40,13 @@ devices) with one-click Twitch follow import.
   - [Dynamic island](https://multistreaming.org/instructions/dynamic-island):
     the control center for layouts, media, favorites and fullscreen.
   - [Favorites](https://multistreaming.org/instructions/favorites): track
-    streamers, save layouts, import Twitch follows, live alerts.
+    streamers, save layouts, import Twitch follows, live-status detection.
   - [Media controls](https://multistreaming.org/instructions/media):
     per-stream and master volume (type a value or drag), mute, and in-player
     mute that stays in sync with the panel.
   - [Settings](https://multistreaming.org/instructions/settings): themes,
-    island style, auto-mute new streams, background live detection, backup.
+    island style (including room mode),
+    auto-mute new streams, background live detection, backup.
   - [Share your canvas](https://multistreaming.org/instructions/share): copy
     the current line-up as /canvas?streams=tw:<channel>,yt:<videoId> (up to 16
     streams, chat=1 when a chat window is present).
@@ -64,7 +71,7 @@ devices) with one-click Twitch follow import.
     channel with emotes and posting through a Twitch sign-in (desktop only).
   - [Account & cloud favorites sync](https://multistreaming.org/instructions/account):
     optional sign-in with Twitch, Google or Discord, what syncs, one device
-    at a time, My submissions, and deleting the account.
+    at a time, two-step verification, My submissions, and deleting the account.
 
 - [Stream schedule](https://multistreaming.org/schedule): streamer schedule
   built from YouTube waiting rooms and live Twitch channels (live now,
