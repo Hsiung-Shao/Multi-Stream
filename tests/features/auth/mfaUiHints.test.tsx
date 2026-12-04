@@ -85,6 +85,14 @@ describe('登入回呼失敗提示', () => {
         expect(window.location.search).not.toContain('error');
     });
 
+    it('L1a 平台端換權杖失敗（密鑰失效）不當成帳號被擋', async () => {
+        window.sessionStorage.setItem('ms_oauth_fresh', '1');
+        window.history.replaceState(null, '', '/?error=server_error&error_code=unexpected_failure&error_description=Unable+to+exchange+external+code%3A+987n');
+        const { initAuth, useAuthStore: store } = await loadStore();
+        await initAuth();
+        expect((store.getState() as { signInError?: string | null }).signInError).toBe('external_failure');
+    });
+
     it('L1b 在平台按取消（access_denied）不顯示登入失敗，但仍清掉網址', async () => {
         window.sessionStorage.setItem('ms_oauth_fresh', '1');
         window.history.replaceState(null, '', '/?error=access_denied&error_description=user+denied');
