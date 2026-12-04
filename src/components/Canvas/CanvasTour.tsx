@@ -126,7 +126,16 @@ function cornerStyle(c: typeof CORNERS[number], r: Rect): React.CSSProperties {
 }
 
 /** 總整頁：全部操作與快捷鍵（標籤走 i18n，按鍵字串各語言相同） */
-function summaryRows(t: TFunction<'common'>): [string, string][] {
+function summaryRows(t: TFunction<'common'>, room: boolean): [string, string][] {
+    // 房間模式沒有視窗工具列、拖曳角框與 Alt 版型快捷鍵，改列房間自己的按鍵
+    if (room) return [
+        [t('hotkeys.room_view'), 'G'],
+        [t('hotkeys.room_focus'), '1 - 9'],
+        [t('hotkeys.search'), 'Ctrl + K'],
+        [t('hotkeys.window_mute'), 'M'],
+        [t('hotkeys.window_reload'), 'R'],
+        [t('hotkeys.help'), 'Ctrl + /  ·  ?'],
+    ];
     return [
         [t('canvas.tour_sum_move'), '⠿'],
         [t('canvas.tour_sum_swap'), '⠿ → ▣'],
@@ -142,7 +151,12 @@ function summaryRows(t: TFunction<'common'>): [string, string][] {
 }
 
 /** 內文 key：空畫布第一段的歡迎頁講「先加直播」；start 只有邊緣停靠型會用到（要先展開停靠標籤） */
-function bodyKey(step: StepId, mode: TourMode): string {
+function bodyKey(step: StepId, mode: TourMode, room: boolean): string {
+    if (room) {
+        if (step === 'welcome') return mode === 'intro' ? 'canvas.tour_welcome_empty_room_body' : 'canvas.tour_welcome_room_body';
+        if (step === 'windows_ready') return 'canvas.tour_windows_ready_room_body';
+        if (step === 'summary') return 'canvas.tour_summary_room_body';
+    }
     if (step === 'welcome' && mode === 'intro') return 'canvas.tour_welcome_empty_body';
     if (step === 'start') return 'canvas.tour_start_body_dock';
     return `canvas.tour_${step}_body`;
@@ -241,13 +255,15 @@ export function CanvasTour() {
             return list;
         }
         const list: StepId[] = mode === 'windows' ? ['windows_ready'] : ['welcome'];
+        // 房間模式：視窗操作那幾步在畫面上沒有可框的東西，只介紹指令列與按鍵
+        if (islandStyle === 'room') return [...list, 'room', 'summary'];
         if (mainId) list.push(...(otherId ? ['drag', 'swap', 'resize', 'theater', 'controls'] as StepId[] : ['drag', 'resize', 'theater', 'controls'] as StepId[]));
         else list.push('windows_intro');
         if (hasChat) list.push('chat');
         if (hasEmpty) list.push('empty');
         // 第二段不再重複第一段教過的搜尋框與平台切換
-        // 房間模式與邊緣停靠型都只有一步（指令列／停靠標籤）
-        const island = islandStyle === 'room' ? ['room'] as StepId[] : islandStyle === 'edgeDock' ? ['dock'] as StepId[] : ISLAND_STEPS;
+        // 邊緣停靠型只有一步（停靠標籤）
+        const island = islandStyle === 'edgeDock' ? ['dock'] as StepId[] : ISLAND_STEPS;
         list.push(...(mode === 'windows' ? island.filter(s => !TAUGHT_IN_INTRO.includes(s)) : island));
         list.push('summary');
         return list;
@@ -407,10 +423,10 @@ export function CanvasTour() {
                 style={{ top: 0, left: 0, transform: `translate(${Math.max(12, cardLeft)}px, ${Math.max(12, cardTop)}px)`, width: CARD_W, maxWidth: 'calc(100vw - 24px)' }}
             >
                 <h2 id="canvas-tour-title" className={cn('mb-1.5 font-semibold', isPage ? 'text-base' : 'text-sm')}>{t(`canvas.tour_${step}_title` as any)}</h2>
-                <p id="canvas-tour-body" className="mb-4 whitespace-pre-line text-xs leading-relaxed text-indigo-100/90">{t(bodyKey(step, mode) as any)}</p>
+                <p id="canvas-tour-body" className="mb-4 whitespace-pre-line text-xs leading-relaxed text-indigo-100/90">{t(bodyKey(step, mode, islandStyle === 'room') as any)}</p>
                 {step === 'summary' && (
                     <dl className="mb-4 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5 text-xs" data-tour-summary>
-                        {summaryRows(t).map(([label, keys]) => (
+                        {summaryRows(t, islandStyle === 'room').map(([label, keys]) => (
                             <Fragment key={label}>
                                 <dt className="text-indigo-100/90">{label}</dt>
                                 <dd className="text-right">

@@ -15,6 +15,7 @@ export const HotkeyHelpDialog = () => {
     const setOpen = useUIStore((state) => state.setHotkeyHelpOpen);
     // 只在畫布頁（CanvasTour 有掛）顯示「重看導覽」
     const canReplayTour = useUIStore((state) => state.canvasTourAvailable);
+    const isRoom = useUIStore((state) => state.islandStyle === 'room');
     const replayTour = () => {
         setOpen(false);
         useUIStore.getState().setCanvasTourOpen(true);
@@ -26,6 +27,11 @@ export const HotkeyHelpDialog = () => {
         { keys: ["Alt", "1-6, 9"], description: t('hotkeys.layouts', "Switch Layouts"), icon: Grid },
         { keys: ["Ctrl", "S"], description: t('hotkeys.quick_save', "Quick Save Layout"), icon: Save },
         { keys: ["Ctrl", "M"], description: t('hotkeys.master_mute', "Master Mute Toggle"), icon: VolumeX },
+        // 房間模式才有的按鍵（useRoomHotkeys）
+        ...(isRoom ? [
+            { keys: ["G"], description: t('hotkeys.room_view'), icon: Grid },
+            { keys: ["1-9"], description: t('hotkeys.room_focus'), icon: AppWindow },
+        ] : []),
     ];
 
     const windowHotkeys = [

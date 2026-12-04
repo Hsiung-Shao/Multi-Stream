@@ -30,6 +30,7 @@ export default {
   bg_live_detect_desc: '每 5 分鐘檢查一次收藏頻道。',
   // Navigation
   favoritesManager: '收藏管理',
+  favoritesManagerDesc: '管理收藏的直播、標籤與設定',
   myFavorites: '我的收藏',
   batchImport: '批量匯入',
   settings: '設定',

@@ -44,7 +44,8 @@ export const RoomPrompt = () => {
         <div
             role="dialog"
             aria-labelledby="room-prompt-title"
-            className="fixed top-4 right-4 z-[55] w-[340px] max-w-[calc(100%-32px)] rounded-xl border border-violet-500/60 bg-[#0f1119]/97 p-4 text-white shadow-[0_18px_50px_rgba(0,0,0,0.6)]"
+            // z-[45]：要低於 Dialog（z-50），否則會蓋住設定視窗右上角的按鈕
+            className="fixed top-4 right-4 z-[45] w-[340px] max-w-[calc(100%-32px)] rounded-xl border border-violet-500/60 bg-[#0f1119]/97 p-4 text-white shadow-[0_18px_50px_rgba(0,0,0,0.6)]"
         >
             <h2 id="room-prompt-title" className="text-sm font-semibold">{t('room.prompt_title')}</h2>
             <p className="mt-1.5 text-xs leading-relaxed text-white/70">{t('room.prompt_desc')}</p>

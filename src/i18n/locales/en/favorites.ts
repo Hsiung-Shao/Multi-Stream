@@ -30,6 +30,7 @@ export default {
   bg_live_detect_desc: 'Checks your favorite channels every 5 minutes.',
   // Navigation
   favoritesManager: 'Favorites Manager',
+  favoritesManagerDesc: 'Manage your favorite streams, tags, and settings',
   myFavorites: 'My Favorites',
   batchImport: 'Batch Import',
   settings: 'Settings',

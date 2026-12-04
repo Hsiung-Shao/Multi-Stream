@@ -30,6 +30,7 @@ export default {
   bg_live_detect_desc: '5분마다 즐겨찾기 채널을 확인합니다.',
   // Navigation
   favoritesManager: '즐겨찾기 관리',
+  favoritesManagerDesc: '즐겨찾기한 방송, 태그, 설정을 관리합니다',
   myFavorites: '즐겨찾기',
   batchImport: '일괄 가져오기',
   settings: '설정',

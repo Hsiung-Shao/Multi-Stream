@@ -345,8 +345,8 @@ export function FavoritesManagerMain({ theme, onClose }: FavoritesManagerMainPro
     return (
         <Dialog open={true} onOpenChange={(open) => !open && onClose()}>
             <DialogContent className="sm:max-w-5xl w-full h-[80vh] max-h-[800px] flex flex-col p-0 gap-0 overflow-hidden rounded-[14px] border-border bg-card shadow-2xl">
-                <DialogTitle className="sr-only">Favorites Manager</DialogTitle>
-                <DialogDescription className="sr-only">Manage your favorite streams, tags, and settings</DialogDescription>
+                <DialogTitle className="sr-only">{t('favoritesManager')}</DialogTitle>
+                <DialogDescription className="sr-only">{t('favoritesManagerDesc')}</DialogDescription>
                 <div className="flex flex-1 min-h-0">
                     {/* Sidebar */}
                     <FavoritesSidebar

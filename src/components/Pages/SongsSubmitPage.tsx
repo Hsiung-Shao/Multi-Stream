@@ -342,7 +342,8 @@ export function SongsSubmitPage() {
                     <div className="space-y-6">
                         <section aria-labelledby="songs-submit-video-h" className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
                             <h2 id="songs-submit-video-h" className="sr-only left-0 top-0">{t('submit.videoSection')}</h2>
-                            <div className="space-y-2">
+                            {/* min-w-0：播放器框的 aspect-video＋min-h 會換算出 359px 的最小寬度，窄手機會撐出橫向捲軸 */}
+                            <div className="min-w-0 space-y-2">
                                 <Label htmlFor="songs-submit-url">{t('submit.url')}</Label>
                                 <Input
                                     id="songs-submit-url"

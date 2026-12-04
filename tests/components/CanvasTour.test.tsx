@@ -371,6 +371,25 @@ describe('CanvasTour', () => {
         expect(document.getElementById('canvas-tour-body')!.textContent).toContain('停靠');
     });
 
+    // 房間模式沒有視窗工具列與拖曳角框：不能介紹畫面上不存在的操作
+    it('房間模式有直播時：歡迎 → 指令列 → 操作一覽，不介紹視窗工具列', () => {
+        useUIStore.setState({ islandStyle: 'room' });
+        fakeIsland();
+        setStreams(2);
+        render(<CanvasTour />);
+        start();
+        expect(screen.getByText('1 / 3')).toBeInTheDocument();
+        expect(document.getElementById('canvas-tour-body')!.textContent).toContain('房間模式');
+        clickNext();
+        expect(title()).toBe('需要時才出現的指令列');
+        clickNext();
+        expect(title()).toBe('操作一覽');
+        const summary = document.querySelector('[data-tour-summary]')!.textContent!;
+        expect(summary).toContain('1 - 9');
+        expect(summary).not.toContain('Alt');
+        expect(summary).not.toContain('⠿');
+    });
+
     it('已看過就不再自動開啟', () => {
         localStorage.setItem(CANVAS_TOUR_DONE_KEY, '1');
         setStreams(2);

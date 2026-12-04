@@ -30,6 +30,7 @@ export default {
   bg_live_detect_desc: '5 分ごとにお気に入りチャンネルを確認します。',
   // Navigation
   favoritesManager: 'お気に入り管理',
+  favoritesManagerDesc: 'お気に入りの配信、タグ、設定を管理します',
   myFavorites: 'お気に入り',
   batchImport: '一括インポート',
   settings: '設定',
