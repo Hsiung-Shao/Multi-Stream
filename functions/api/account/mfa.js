@@ -98,6 +98,12 @@ export async function onRequestPost({ request, env }) {
         }
         const cleared = await clearCodes(env, userId, { recovered_at: new Date().toISOString(), recovered_count: state.recoveredCount + 1 });
         if (!cleared.ok) await logError(env, 'account-mfa', `recover clear codes ${cleared.status}`, { userId });
+        // 直接刪驗證器不會把其他登入降回 aal1：遺失的裝置可能還登入著，一併登出（這一個保留）
+        const others = await fetch(`${env.SUPABASE_URL}/auth/v1/logout?scope=others`, {
+            method: 'POST',
+            headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: request.headers.get('Authorization') },
+        }).catch(() => null);
+        if (!others?.ok) await logError(env, 'account-mfa', `recover logout others ${others?.status ?? 'network'}`, { userId });
         await logInfo(env, 'account-mfa', 'recovered with backup code', { userId });
         return reply({ ok: true });
     }

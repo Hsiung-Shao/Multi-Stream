@@ -102,7 +102,8 @@ export function AccountSection() {
             </div>
             <SyncStatus />
             <LinkedProviders providers={providers} />
-            <TwoFactorSection />
+            {/* 換帳號時整塊重來：不能留著上一個帳號的備援碼或 QR code */}
+            <TwoFactorSection key={user.id} />
             <MySubmissions />
             <div className="flex flex-wrap gap-2">
                 <Button type="button" variant="outline" onClick={() => { void signOut(); }}>{t('auth.sign_out')}</Button>

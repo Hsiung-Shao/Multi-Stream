@@ -1,6 +1,6 @@
 // 帳號區的兩步驟驗證（T1～T4、T6～T8）與帳號卡片文字；只 mock 外部 I/O：getSupabase 的假 client 與 fetch
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import i18n from '../../../src/i18n/i18n';
 
 const { mfa, client, getSupabase } = vi.hoisted(() => {
@@ -95,6 +95,36 @@ describe('啟用', () => {
         expect(posts).toEqual([]);
         enterCode('123456');
         expect(await screen.findByText(CODES[0])).toBeTruthy();
+    });
+    it('確認中與產生備援碼時都不能取消（否則會刪掉剛啟用的驗證器）', async () => {
+        await startEnroll();
+        let finish: (v: unknown) => void = () => {};
+        mfa.challengeAndVerify.mockReturnValueOnce(new Promise(r => { finish = r; }));
+        enterCode('123456');
+        await waitFor(() => expect((screen.getByRole('button', { name: t('auth.cancel') }) as HTMLButtonElement).disabled).toBe(true));
+        let sendCodes: (r: Response) => void = () => {};
+        const normal = fetch;
+        vi.stubGlobal('fetch', vi.fn((u: string, i?: RequestInit) => i?.method === 'POST' ? new Promise<Response>(r => { sendCodes = r; }) : normal(u, i)));
+        finish({ data: {}, error: null });
+        await waitFor(() => expect(screen.queryByRole('button', { name: t('auth.cancel') })).toBeNull());
+        server.enabled = true;
+        await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(c => c[1]?.method === 'POST')).toBe(true));
+        sendCodes(json({ ok: true, codes: CODES }));
+        expect(await screen.findByText(CODES[0])).toBeTruthy();
+        expect(mfa.unenroll).not.toHaveBeenCalled();
+    });
+    it('取消後重新查狀態：上次確認其實成功時顯示要先驗證', async () => {
+        await startEnroll();
+        server.mfaRequired = true;
+        fireEvent.click(screen.getByRole('button', { name: t('auth.cancel') }));
+        expect(await screen.findByText(t('auth.tfa_locked'))).toBeTruthy();
+    });
+    it('換成另一個帳號：不留上一個帳號的備援碼', async () => {
+        await startEnroll();
+        enterCode('123456');
+        await screen.findByText(CODES[0]);
+        act(() => useAuthStore.setState({ user: { id: 'u2', displayName: 'Bob', providers: ['twitch'] } }));
+        await waitFor(() => expect(screen.queryByText(CODES[0])).toBeNull());
     });
     it('T2 中途取消：丟掉未完成的驗證器、回到未啟用', async () => {
         await startEnroll();

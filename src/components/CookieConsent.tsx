@@ -8,7 +8,7 @@
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Cookie, X, Check, Shield } from 'lucide-react';
-import { hasConsentRecord, isTrackingEnabled, setTrackingConsent } from '../utils/analytics';
+import { CONSENT_CHANGE_EVENT, hasConsentRecord, isTrackingEnabled, setTrackingConsent } from '../utils/analytics';
 import { RouteLink } from './Navigation/RouteLink';
 import { loadAdSense } from '../utils/adsense';
 
@@ -31,11 +31,14 @@ export function CookieConsent({ onConsentChange }: CookieConsentProps) {
             return;
         }
         // 尚未決定：延遲顯示橫幅，避免干擾首次載入
+        // 橫幅還在時到設定頁選了：橫幅跟著收掉，不然之後再按會蓋掉剛選的
+        const hide = () => { clearTimeout(timer); setShowBanner(false); };
+        window.addEventListener(CONSENT_CHANGE_EVENT, hide);
         const timer = setTimeout(() => {
             setShowBanner(true);
             setIsAnimating(true);
         }, 1500);
-        return () => clearTimeout(timer);
+        return () => { clearTimeout(timer); window.removeEventListener(CONSENT_CHANGE_EVENT, hide); };
     }, []);
 
     const handleAccept = () => {

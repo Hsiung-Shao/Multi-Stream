@@ -161,12 +161,22 @@ export function TwoFactorSection() {
                 <p className="text-xs text-muted-foreground">{t('auth.tfa_secret')} <code className="break-all text-foreground">{enrollment.secret}</code></p>
                 <p className="text-sm text-foreground">{t('auth.tfa_enter')}</p>
                 <CodeForm id="mfa-enroll-code" submit={async code => {
-                    if (!(await confirmEnroll(enrollment.factorId, code))) return 'auth.mfa_failed';
-                    await makeCodes();
+                    // 確認中不能取消：驗證成功後才到的取消會把剛啟用的驗證器刪掉
+                    let verified = false;
+                    await run(async () => { verified = await confirmEnroll(enrollment.factorId, code); });
+                    if (!verified) return 'auth.mfa_failed';
                     setEnrollment(null);
+                    setStatus(null);
+                    await run(makeCodes);
                     return null;
                 }} />
-                <Button type="button" size="sm" variant="ghost" onClick={() => { void cancelEnroll(enrollment.factorId); setEnrollment(null); }}>{t('auth.cancel')}</Button>
+                <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => run(async () => {
+                    setEnrollment(null);
+                    setStatus(null);
+                    // 重新查狀態：上一次確認可能其實成功了、只是回應沒收到
+                    await cancelEnroll(enrollment.factorId);
+                    setReload(n => n + 1);
+                })}>{t('auth.cancel')}</Button>
             </div>
         );
     } else if (status.enabled) {

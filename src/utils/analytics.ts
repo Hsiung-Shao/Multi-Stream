@@ -79,6 +79,13 @@ const setGtagOptOut = (off: boolean) => {
 export const disableTracking = (): void => {
     try {
         localStorage.setItem(CONSENT_KEY, 'rejected');
+        if (mode === 'live') {
+            sendEvent('tracking_disabled', { source: 'user_action' });
+        }
+        mode = 'disabled';
+        setGtagOptOut(true);
+        pendingEvents.length = 0;
+        // 最後才刪 cookie：送事件時 gtag 會再寫回來
         document.cookie.split(';').forEach((cookie) => {
             const name = cookie.split('=')[0].trim();
             if (name.startsWith('_ga')) {
@@ -88,12 +95,6 @@ export const disableTracking = (): void => {
                 document.cookie = `${expired}domain=.${window.location.hostname.replace(/^www\./, '')};`;
             }
         });
-        if (mode === 'live') {
-            sendEvent('tracking_disabled', { source: 'user_action' });
-        }
-        mode = 'disabled';
-        setGtagOptOut(true);
-        pendingEvents.length = 0;
     } catch (e) {
         console.warn('Failed to disable tracking:', e);
     }

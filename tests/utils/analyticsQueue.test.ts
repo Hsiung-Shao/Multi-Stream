@@ -33,6 +33,20 @@ describe('analytics 事件排隊', () => {
         vi.restoreAllMocks();
     });
 
+    it('關閉追蹤：停用 gtag、連主網域的 _ga 一起刪；重新開啟後恢復', async () => {
+        const written: string[] = [];
+        vi.spyOn(document, 'cookie', 'get').mockReturnValue('_ga=1; other=2');
+        vi.spyOn(document, 'cookie', 'set').mockImplementation(v => { written.push(v); });
+        const a = await fresh();
+        a.setTrackingConsent(false);
+        const flag = () => (window as unknown as Record<string, unknown>)['ga-disable-G-Q2LXVMDD46'];
+        expect(flag()).toBe(true);
+        expect(written.some(v => v.startsWith('_ga=') && v.includes('domain=.multistreaming.org'))).toBe(true);
+        expect(written.some(v => v.startsWith('other='))).toBe(false);
+        a.setTrackingConsent(true);
+        expect(flag()).toBe(false);
+    });
+
     const events = () => gtag.mock.calls.filter(c => c[0] === 'event').map(c => c[1]);
 
     it('剛按下「接受」、gtag.js 還在載入時送的事件先排隊，載入完成後補送', async () => {

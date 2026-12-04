@@ -16,6 +16,7 @@ let secrets: { backup_codes_hashed: string[]; enrolled_at: string | null; recove
 let failDelete: boolean;
 let gotrueDeletes: { id: string; auth: string | null }[];
 let kv: Map<string, string>;
+let logouts: { url: string; auth: string | null }[];
 
 const env = (over: Record<string, unknown> = {}) => ({
     SUPABASE_URL: 'http://sb',
@@ -30,11 +31,17 @@ beforeEach(() => {
     secrets = null;
     failDelete = false;
     gotrueDeletes = [];
+    logouts = [];
     kv = new Map();
     vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
         const url = String(input instanceof Request ? input.url : input);
         const method = (init?.method || 'GET').toUpperCase();
         const body = init?.body ? JSON.parse(String(init.body)) : null;
+        // 每次讀寫都要限定是這個使用者，漏了就當成錯誤
+        const scoped = url.includes('/rpc/') ? body.p_user_id === UID
+            : url.includes('/rest/v1/user_mfa_secrets') ? (method === 'POST' ? [body].flat().every(r => r.user_id === UID) : url.includes(`user_id=eq.${UID}`)) : true;
+        if (!scoped) return json({ message: 'not scoped to user' }, 500);
+        if (url.includes('/auth/v1/logout')) { logouts.push({ url, auth: new Headers(init?.headers).get('Authorization') }); return new Response(null, { status: 204 }); }
         if (url.includes('/auth/v1/factors/')) {
             const id = url.split('/').pop()!;
             gotrueDeletes.push({ id, auth: new Headers(init?.headers).get('Authorization') });
@@ -156,6 +163,7 @@ describe('用備援碼救回', () => {
         expect(res.status).toBe(200);
         expect(factors).toHaveLength(0);
         expect(secrets).toMatchObject({ backup_codes_hashed: [], recovered_count: 1 });
+        expect(logouts).toEqual([{ url: 'http://sb/auth/v1/logout?scope=others', auth: `Bearer ${AAL1}` }]);
     });
     it('T7 錯的碼：400，驗證器還在', async () => {
         await makeCodes();
