@@ -60,6 +60,24 @@ describe('輸入驗證碼前不算登入完成', () => {
         expect(await store.getAccessToken(true)).toBe(token('aal1'));
     });
 
+    it('公告請求：登入狀態還沒定時等它定了再帶權杖', async () => {
+        const fetchMock = vi.fn(async (_u: string, _i?: RequestInit) => new Response('[]', { status: 500 }));
+        vi.stubGlobal('fetch', fetchMock);
+        const client = makeClient(session('aal2'));
+        getSupabase.mockResolvedValue(client);
+        localStorage.setItem('sb-abcdef-auth-token', '{}');
+        vi.resetModules();
+        const { initAuth } = await import('../../../src/features/auth/authStore');
+        const { fetchActiveAnnouncements } = await import('../../../src/features/announcements/api');
+        const p = fetchActiveAnnouncements();
+        await tick();
+        expect(fetchMock).not.toHaveBeenCalled();
+        await initAuth();
+        await p;
+        vi.unstubAllGlobals();
+        expect(fetchMock.mock.calls[0][1]?.headers).toEqual({ Authorization: `Bearer ${token('aal2')}` });
+    });
+
     it('只過第一關不踢其他裝置，輸入驗證碼後才踢一次', async () => {
         const { client, emit, state } = await load(null);
         sessionStorage.setItem('ms_oauth_fresh', '1');

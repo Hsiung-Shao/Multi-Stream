@@ -339,8 +339,14 @@ export async function getAccessToken(beforeMfa = false): Promise<string | null> 
     return res?.data.session?.access_token ?? null;
 }
 
-/** 投稿類請求用：已登入就帶 Bearer，讓伺服器把投稿記到帳號；未登入回空物件（不載 Supabase） */
+/** 投稿與公告請求用：已登入就帶 Bearer，讓伺服器知道是哪個帳號；未登入回空物件（不載 Supabase） */
 export async function authHeaders(): Promise<Record<string, string>> {
+    // 開站時登入狀態還沒定：等一下再決定，網路慢時才不會把已登入的人當匿名
+    if (useAuthStore.getState().status === 'unknown') {
+        let off = () => {};
+        await withTimeout(new Promise<void>(r => { off = useAuthStore.subscribe(s => { if (s.status !== 'unknown') r(); }); }), 5000);
+        off();
+    }
     const token = await getAccessToken().catch(() => null);
     return token ? { Authorization: `Bearer ${token}` } : {};
 }
