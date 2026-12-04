@@ -18,38 +18,22 @@ BEGIN
   IF EXISTS (SELECT 1 FROM cron.job WHERE jobname IN ('sync_vtuber_livestreams','snapshot_vtuber_subscribers')) THEN
     RAISE EXCEPTION 'D4 失敗：打舊端點的排程還在';
   END IF;
-  IF has_function_privilege('anon', 'public.delete_user_cascade(uuid)', 'EXECUTE')
-     OR has_function_privilege('authenticated', 'public.delete_user_cascade(uuid)', 'EXECUTE') THEN
-    RAISE EXCEPTION 'D5 失敗：一般角色可以呼叫刪帳號函式';
+  IF to_regprocedure('public.delete_user_cascade(uuid)') IS NOT NULL THEN
+    RAISE EXCEPTION 'D5 失敗：壞掉的刪帳號函式還在';
   END IF;
   RAISE NOTICE 'PASS D1～D5';
 END $$;
 
-INSERT INTO auth.users (id, email) VALUES
-  ('00000000-0000-4000-8000-0000000000f1', 'zz-slim-a@example.invalid'),
-  ('00000000-0000-4000-8000-0000000000f2', 'zz-slim-b@example.invalid');
-INSERT INTO public.user_profiles (supabase_auth_id, display_name) VALUES
-  ('00000000-0000-4000-8000-0000000000f1', 'zz a'),
-  ('00000000-0000-4000-8000-0000000000f2', 'zz b');
-INSERT INTO public.vtuber_contributions (action, payload, status, submitted_by) VALUES
-  ('add', '{"name":"zz a"}', 'pending', '00000000-0000-4000-8000-0000000000f1'),
-  ('add', '{"name":"zz b"}', 'pending', '00000000-0000-4000-8000-0000000000f2');
-
-SET LOCAL ROLE service_role;
-SELECT public.delete_user_cascade('00000000-0000-4000-8000-0000000000f1');
-RESET ROLE;
-
+-- D6：退役表仍有指向帳號的外鍵，實際刪帳號（刪 auth 使用者）不可被擋
+INSERT INTO auth.users (id, email) VALUES ('00000000-0000-4000-8000-0000000000f1', 'zz-slim-a@example.invalid');
+INSERT INTO retired.vtuber_events (title, event_type, organizer_id, start_time) VALUES ('zz', 'community', '00000000-0000-4000-8000-0000000000f1', now());
+DELETE FROM auth.users WHERE id = '00000000-0000-4000-8000-0000000000f1';
 DO $$
 BEGIN
-  IF EXISTS (SELECT 1 FROM public.user_profiles WHERE supabase_auth_id = '00000000-0000-4000-8000-0000000000f1')
-     OR EXISTS (SELECT 1 FROM public.vtuber_contributions WHERE submitted_by = '00000000-0000-4000-8000-0000000000f1') THEN
-    RAISE EXCEPTION 'D6 失敗：刪帳號後資料還在';
+  IF EXISTS (SELECT 1 FROM retired.vtuber_events WHERE organizer_id = '00000000-0000-4000-8000-0000000000f1') THEN
+    RAISE EXCEPTION 'D6 失敗：刪帳號後外鍵沒有清掉';
   END IF;
-  IF (SELECT count(*) FROM public.user_profiles WHERE supabase_auth_id = '00000000-0000-4000-8000-0000000000f2') <> 1
-     OR (SELECT count(*) FROM public.vtuber_contributions WHERE submitted_by = '00000000-0000-4000-8000-0000000000f2') <> 1 THEN
-    RAISE EXCEPTION 'D7 失敗：動到別人的資料';
-  END IF;
-  RAISE NOTICE 'PASS D6～D7';
+  RAISE NOTICE 'PASS D6';
 END $$;
 
 ROLLBACK;

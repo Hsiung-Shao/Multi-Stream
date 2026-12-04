@@ -73,4 +73,6 @@ BEGIN
     RETURN v_deleted;
 END;
 $$;
+revoke all on function public.delete_user_cascade(uuid) from public, anon, authenticated;
+grant execute on function public.delete_user_cascade(uuid) to service_role;
 commit;
