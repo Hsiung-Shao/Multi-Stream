@@ -199,10 +199,11 @@ export default function App() {
       const { streams, canvasItems, layoutMode, lastActiveAt } = useStreamStore.getState();
       if (streams.length > 0) {
         const withinWindow = Date.now() - lastActiveAt <= 10 * 60 * 1000;
-        if (withinWindow) {
-          setPendingRestore({ streams, canvasItems, layoutMode });
+        // 登入頁是路過：畫布原樣留著，登入完成回去就在（先清空的話，等驗證碼時重新整理就救不回來）
+        if (!withinWindow || useUIStore.getState().page !== 'login') {
+          if (withinWindow) setPendingRestore({ streams, canvasItems, layoutMode });
+          useStreamStore.getState().clearCanvasItems();
         }
-        useStreamStore.getState().clearCanvasItems();
       }
     }
 

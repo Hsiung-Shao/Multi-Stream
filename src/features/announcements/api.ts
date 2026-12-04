@@ -5,25 +5,8 @@
  *           未登入則純 anon。device_id 由 caller 從 LocalStorage 拿後當 body 傳。
  */
 
-import { getSupabase } from '../../lib/supabase';
-import { hasStoredSession } from '../../lib/hasStoredSession';
+import { authHeaders } from '../auth/authStore';
 import type { Announcement, PollResults, SurveyResults } from './types';
-
-async function authHeader(): Promise<Record<string, string>> {
-    // 匿名訪客直接回空 header,避免只為了「確認沒 token」就初始化整個 Supabase client
-    // (getSupabase 首次呼叫會打 /api/supabase-config + createClient)
-    if (typeof window === 'undefined' || !hasStoredSession()) return {};
-    try {
-        const supabase = await getSupabase();
-        if (!supabase) return {};
-        const { data } = await supabase.auth.getSession();
-        const token = data?.session?.access_token;
-        if (!token) return {};
-        return { Authorization: `Bearer ${token}` };
-    } catch {
-        return {};
-    }
-}
 
 /**
  * 取目前 active 公告。
@@ -37,7 +20,7 @@ async function authHeader(): Promise<Record<string, string>> {
  */
 export async function fetchActiveAnnouncements(): Promise<Announcement[]> {
     try {
-        const headers = await authHeader();
+        const headers = await authHeaders();
         const res = await fetch('/api/announcements/active', { headers, credentials: 'same-origin' });
         if (!res.ok) {
             const errText = await res.text().catch(() => '');
@@ -81,7 +64,7 @@ export async function submitAnnouncementResponse(input: RespondInput): Promise<R
     try {
         const headers: Record<string, string> = {
             'Content-Type': 'application/json',
-            ...(await authHeader()),
+            ...(await authHeaders()),
         };
         const body: Record<string, unknown> = { announcement_id: input.announcement_id };
         if (input.choices !== undefined) body.choices = input.choices;

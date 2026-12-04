@@ -13,6 +13,12 @@ function LoginButtons() {
     const { t } = useTranslation('common');
     const [busy, setBusy] = useState<AuthProvider | null>(null);
     const [failed, setFailed] = useState(false);
+    // 從平台按上一頁回來，瀏覽器可能還原離開時的畫面：按鈕要能再按
+    useEffect(() => {
+        const onShow = (e: PageTransitionEvent) => { if (e.persisted) setBusy(null); };
+        window.addEventListener('pageshow', onShow);
+        return () => window.removeEventListener('pageshow', onShow);
+    }, []);
     return (
         <div className="flex flex-col gap-2">
             {failed && <p role="alert" className="text-sm text-red-500">{t('auth.sign_in_failed')}</p>}

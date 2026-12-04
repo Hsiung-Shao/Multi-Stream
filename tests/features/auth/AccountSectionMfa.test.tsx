@@ -3,16 +3,18 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import i18n from '../../../src/i18n/i18n';
 
-const { getSupabase } = vi.hoisted(() => {
+const { getSupabase, getUser } = vi.hoisted(() => {
+    const getUser = vi.fn(async () => ({ data: { user: { id: 'u1', factors: [{ status: 'verified' }] } }, error: null }));
     const client = {
         auth: {
             getSession: vi.fn(async () => ({ data: { session: null }, error: null })),
-            getUser: vi.fn(async () => ({ data: { user: { id: 'u1', factors: [{ status: 'verified' }] } }, error: null })),
+            getUser,
+            signOut: vi.fn(async () => ({ error: null })),
             onAuthStateChange: vi.fn(() => ({ data: { subscription: { unsubscribe: vi.fn() } } })),
         },
         rpc: vi.fn(() => ({ abortSignal: async () => ({ data: [], error: null }) })),
     };
-    return { getSupabase: vi.fn(async () => client) };
+    return { getSupabase: vi.fn(async () => client), getUser };
 });
 vi.mock('../../../src/lib/supabase', () => ({ getSupabase }));
 
@@ -69,5 +71,17 @@ describe('登入頁的驗證碼', () => {
         act(() => useAuthStore.setState({ status: 'authed', user: { id: 'u1', displayName: 'Jane', providers: ['twitch'] } }));
         await waitFor(() => expect(useUIStore.getState().page).toBe('canvas'));
         expect(screen.queryByText('Jane')).toBeNull();
+    });
+
+    it('按取消登入：登出這台', async () => {
+        render(<LoginPage />);
+        fireEvent.click(screen.getByRole('button', { name: tr('auth.sign_in_cancel') }));
+        await waitFor(() => expect(useAuthStore.getState().status).toBe('anon'));
+    });
+
+    it('一進驗證碼步驟就向伺服器確認：這次登入已失效時改成登出', async () => {
+        getUser.mockResolvedValueOnce({ data: { user: null }, error: { status: 403 } } as never);
+        render(<LoginPage />);
+        await waitFor(() => expect(useAuthStore.getState()).toMatchObject({ status: 'anon', kicked: true }));
     });
 });

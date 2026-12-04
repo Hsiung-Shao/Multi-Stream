@@ -77,6 +77,12 @@ export async function getUserIdFromRequest(request, env) {
     }
 }
 
+/** 登入完成的使用者 ID；沒登入、token 無效、或還沒輸入兩步驟驗證碼都回 null（當匿名） */
+export async function getSignedInUserId(request, env) {
+    const { userId, verified, mfaPending } = await getUserIdFromRequest(request, env);
+    return verified && !mfaPending ? userId : null;
+}
+
 /**
  * Admin API 簡易 gate:用 ADMIN_API_TOKEN 環境變數驗證(X-Admin-Token header)。
  * 不接帳號系統 / 2FA(見 ROADMAP);所有寫入仍以 service_role 進行(繞過 RLS)。

@@ -15,7 +15,7 @@
 //   service_role 直接查 PostgREST,自己組 published+時間窗+segment 過濾。
 
 import { jsonResponse, handleOptions } from '../../lib/cors.js';
-import { getUserIdFromRequest } from '../../lib/auth-helper.js';
+import { getSignedInUserId } from '../../lib/auth-helper.js';
 import { select } from '../../lib/supabase-server.js';
 import { logError } from '../../lib/logger.js';
 
@@ -29,7 +29,7 @@ export async function onRequestGet(context) {
     }
 
     // anon 也允許,只是 segment 範圍變窄
-    const { userId } = await getUserIdFromRequest(request, env);
+    const userId = await getSignedInUserId(request, env);
     const isAuthed = !!userId;
 
     // PostgREST 過濾:

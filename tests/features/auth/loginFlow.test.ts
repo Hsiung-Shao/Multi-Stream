@@ -94,6 +94,21 @@ describe('輸入驗證碼前不算登入完成', () => {
         expect(state().status).toBe('authed');
     });
 
+    it('不經驗證碼完成登入（備援碼、別台停用）也踢其他裝置一次', async () => {
+        const { client, store, state } = await load(session('aal1'));
+        sessionStorage.setItem('ms_oauth_fresh', '1');
+        await store.refreshAuth();
+        expect(state().status).toBe('authed');
+        expect(kicks(client)).toBe(1);
+    });
+
+    it('已登出時收到「要驗證碼」的遲來回應：維持登出', async () => {
+        const { store, state } = await load(session('aal1'));
+        await store.signOut();
+        await store.requireMfa();
+        expect(state().status).toBe('anon');
+    });
+
     it('等驗證碼時這次登入已失效：登出', async () => {
         const { client, store, state } = await load(session('aal1'));
         client.auth.getUser.mockResolvedValue({ data: { user: null }, error: { status: 403 } });
@@ -127,11 +142,20 @@ describe('登入頁的去與回', () => {
         expect(ui().page).toBe('settings');
     });
 
+    it('沒有回程時換掉 /login 這筆歷史、不新增（否則登入後按上一頁會卡住），語言前綴保留', async () => {
+        window.history.replaceState(null, '', '/zh-TW/login');
+        const { leaveLogin } = await loadReturn();
+        const before = history.length;
+        leaveLogin();
+        expect(here()).toBe('/zh-TW/settings');
+        expect(history.length).toBe(before);
+    });
+
     it.each(['https://evil.example/canvas', '//evil.example/canvas', '/login', '/zh-TW/login', '/no-such-page', 'javascript:alert(1)', 'http://'])('不合法的回程 %s 一律回設定頁', async saved => {
         const { leaveLogin, ui } = await loadReturn();
         sessionStorage.setItem('ms_login_return', saved);
         leaveLogin();
         expect(ui().page).toBe('settings');
-        expect(here()).toBe('/');
+        expect(here()).toBe('/settings');
     });
 });

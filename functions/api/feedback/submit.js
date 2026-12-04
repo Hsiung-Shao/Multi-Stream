@@ -4,7 +4,7 @@
 // 含基本驗證 + 簡易 IP rate limit（每 IP 每小時 5 次）
 
 import { jsonResponse, handleOptions } from '../../lib/cors.js';
-import { getUserIdFromRequest } from '../../lib/auth-helper.js';
+import { getSignedInUserId } from '../../lib/auth-helper.js';
 import { getVisitorIp, ipKey, isIpBanned } from '../../lib/rate-limit.js';
 import { insert } from '../../lib/supabase-server.js';
 import { logError } from '../../lib/logger.js';
@@ -89,7 +89,7 @@ export async function onRequestPost(context) {
     }
 
     // 取登入用戶 user_id（可選，匿名也允許）
-    const { userId } = await getUserIdFromRequest(request, env);
+    const userId = await getSignedInUserId(request, env);
 
     // 驗證
     const validationError = validate(body);

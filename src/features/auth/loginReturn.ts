@@ -1,6 +1,6 @@
 /** 登入頁的去與回：進登入頁前記下目前網址，登入完成（含驗證碼）或按返回時回去 */
 import { useUIStore } from '../../store/useUIStore';
-import { pathToPage } from '../../config/routes';
+import { langFromPath, pageToPath, pathToPage } from '../../config/routes';
 
 const RETURN_KEY = 'ms_login_return';
 
@@ -14,7 +14,7 @@ export function goToLogin(): void {
     setPage('login');
 }
 
-/** 站內切頁、不重新載入：畫布上的直播才不會被清掉 */
+/** 站內切頁、不重新載入 */
 export function leaveLogin(): void {
     let target: URL | null = null;
     try {
@@ -22,11 +22,13 @@ export function leaveLogin(): void {
         sessionStorage.removeItem(RETURN_KEY);
         if (saved) target = new URL(saved, window.location.origin);
     } catch { /* 沒有或壞掉：回設定頁 */ }
-    const page = target?.origin === window.location.origin ? pathToPage(target.pathname) : 'not-found';
-    if (!target || page === 'not-found' || page === 'login') {
-        useUIStore.getState().setPage('settings');
-        return;
+    let page = target?.origin === window.location.origin ? pathToPage(target.pathname) : 'not-found';
+    let path = target ? target.pathname + target.search + target.hash : '';
+    if (page === 'not-found' || page === 'login') {
+        page = 'settings';
+        path = pageToPath(page, langFromPath(window.location.pathname) ?? 'en')!;
     }
-    window.history.replaceState(null, '', target.pathname + target.search + target.hash);
+    // 換掉 /login 這筆歷史：留著的話，登入後按上一頁會一直被它推走
+    window.history.replaceState(null, '', path);
     useUIStore.getState().setPage(page);
 }

@@ -13,6 +13,12 @@ import { onRequestPost as feedbackPost } from '../../functions/api/feedback/subm
 // @ts-expect-error functions 目錄的 ESM JS 無型別宣告
 import { onRequestPost as songsPost } from '../../functions/api/songs/submissions.js';
 // @ts-expect-error functions 目錄的 ESM JS 無型別宣告
+import { onRequestGet as activeGet } from '../../functions/api/announcements/active.js';
+// @ts-expect-error functions 目錄的 ESM JS 無型別宣告
+import { onRequestPost as respondPost } from '../../functions/api/announcements/respond.js';
+// @ts-expect-error functions 目錄的 ESM JS 無型別宣告
+import { onRequestPost as claimPost } from '../../functions/api/announcements/claim.js';
+// @ts-expect-error functions 目錄的 ESM JS 無型別宣告
 import { hashIp } from '../../functions/lib/rate-limit.js';
 
 const UID = '33333333-3333-4333-8333-333333333333';
@@ -236,5 +242,39 @@ describe('U5 回報、意見、歌單都帶帳號', () => {
         const anon = await songsPost({ request: post('/api/songs/submissions', songBody()), env: ENV(), waitUntil: () => {} });
         expect(anon.status).toBe(201);
         expect(rpc().p_meta).toHaveProperty('user_id', null);
+    });
+});
+
+describe('還沒輸入兩步驟驗證碼的登入一律當匿名', () => {
+    const jwt = (aal: string) => `h.${Buffer.from(JSON.stringify({ aal })).toString('base64url')}.s`;
+    const DEVICE = '55555555-5555-4555-8555-555555555555';
+    const POLL = '66666666-6666-4666-8666-666666666666';
+    beforeEach(() => {
+        userLookup = () => new Response(JSON.stringify({ id: UID, factors: [{ status: 'verified' }] }));
+        const base = sb;
+        sb = (method, path, body) => (method === 'GET' && path.startsWith('announcements')
+            ? new Response(JSON.stringify([{ id: POLL, type: 'poll', status: 'published', target_segment: 'all', starts_at: '2020-01-01T00:00:00Z', ends_at: null, payload: { options: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }] } }]))
+            : base(method, path, body));
+    });
+
+    it.each([['aal1', undefined], ['aal2', UID]])('投稿 %s：user_id＝%s', async (aal, uid) => {
+        expect((await contributePost({ request: post('/api/vtuber/contribute', contribution, jwt(aal as string)), env: ENV() })).status).toBe(201);
+        expect(writeOf('vtuber_contributions').user_id).toBe(uid);
+    });
+    it.each([['aal1', null], ['aal2', UID]])('意見回饋 %s：user_id＝%s', async (aal, uid) => {
+        await feedbackPost({ request: post('/api/feedback/submit', feedbackBody(), jwt(aal as string)), env: ENV() });
+        expect(writeOf('feedbacks').user_id ?? null).toBe(uid);
+    });
+    it.each([['aal1', false], ['aal2', true]])('公告 %s：看得到登入者專屬＝%s', async (aal, sees) => {
+        await activeGet({ request: new Request('https://multistreaming.org/api/announcements/active', { headers: { Authorization: `Bearer ${jwt(aal as string)}` } }), env: ENV() });
+        expect(calls.some(c => decodeURIComponent(c.url).includes('all,authenticated'))).toBe(sees);
+    });
+    it.each([['aal1', null], ['aal2', UID]])('投票 %s：user_id＝%s', async (aal, uid) => {
+        await respondPost({ request: post('/api/announcements/respond', { announcement_id: POLL, choices: ['a'], device_id: DEVICE }, jwt(aal as string)), env: ENV() });
+        expect(writeOf('announcement_responses').user_id ?? null).toBe(uid);
+    });
+    it.each([['aal1', true], ['aal2', false]])('匿名問卷歸戶 %s：拒絕＝%s', async (aal, denied) => {
+        const res = await claimPost({ request: post('/api/announcements/claim', { device_id: DEVICE }, jwt(aal as string)), env: ENV() });
+        expect(res.status === 401).toBe(denied);
     });
 });

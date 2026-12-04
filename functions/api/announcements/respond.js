@@ -17,7 +17,7 @@
 // 不洩漏 announcement 內部錯誤細節給 caller。
 
 import { jsonResponse, handleOptions, readJsonBody } from '../../lib/cors.js';
-import { getUserIdFromRequest } from '../../lib/auth-helper.js';
+import { getSignedInUserId } from '../../lib/auth-helper.js';
 import { checkQuotas, getVisitorIp, ipKey, isIpBanned, quotaWindow } from '../../lib/rate-limit.js';
 import { insert } from '../../lib/supabase-server.js';
 import { logError } from '../../lib/logger.js';
@@ -85,8 +85,8 @@ export async function onRequestPost(context) {
     }
 
     // ---- auth 與取公告互不依賴,平行打(各省一段 HTTP roundtrip)----
-    const [{ userId }, announcement] = await Promise.all([
-        getUserIdFromRequest(request, env),
+    const [userId, announcement] = await Promise.all([
+        getSignedInUserId(request, env),
         fetchAnnouncementById(env, announcement_id),
     ]);
     const isAuthed = !!userId;

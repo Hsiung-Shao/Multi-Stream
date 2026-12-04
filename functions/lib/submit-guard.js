@@ -8,7 +8,7 @@ import { isRequestFromAllowedSite, jsonResponse, readJsonBody } from './cors.js'
 import { getVisitorIp, isIpBanned, hashIp, checkQuotas, quotaWindow } from './rate-limit.js';
 import { verifyTurnstile } from './turnstile.js';
 import { select } from './supabase-server.js';
-import { getUserIdFromRequest } from './auth-helper.js';
+import { getSignedInUserId } from './auth-helper.js';
 
 /**
  * @param {Object} context - Pages Function context
@@ -41,8 +41,7 @@ export async function guardSubmission(context, cfg) {
     const quotas = cfg.quotas(ipHash, w);
     if (!(await checkQuotas(env.RATE_LIMIT_KV, quotas.personal)).ok) return fail(429, 'rate_limited');
     // IP 配額過了才驗權杖：被擋的請求不多打一次 Supabase Auth
-    const { userId, verified } = await getUserIdFromRequest(request, env);
-    const who = verified && userId ? userId : null;
+    const who = await getSignedInUserId(request, env);
     if (who && !(await checkQuotas(env.RATE_LIMIT_KV, cfg.quotas(`u:${who}`, w).personal)).ok) return fail(429, 'rate_limited');
 
     const ts = await verifyTurnstile(env, body?.turnstileToken, ip);

@@ -5,7 +5,7 @@
 //   以每帳號每小時 10 次限流。
 
 import { jsonResponse, handleOptions, readJsonBody } from '../../lib/cors.js';
-import { getUserIdFromRequest } from '../../lib/auth-helper.js';
+import { getSignedInUserId } from '../../lib/auth-helper.js';
 import { checkQuotas, quotaWindow } from '../../lib/rate-limit.js';
 import { rpc } from '../../lib/supabase-server.js';
 import { logError } from '../../lib/logger.js';
@@ -17,8 +17,8 @@ export async function onRequestPost(context) {
     const { request, env } = context;
     const reply = (data, status) => jsonResponse(data, status, request, NO_STORE);
 
-    const { userId, verified } = await getUserIdFromRequest(request, env);
-    if (!verified || !userId) return reply({ ok: false, error: 'unauthorized' }, 401);
+    const userId = await getSignedInUserId(request, env);
+    if (!userId) return reply({ ok: false, error: 'unauthorized' }, 401);
 
     const parsed = await readJsonBody(request, 1024);
     if (!parsed.ok) return parsed.response;

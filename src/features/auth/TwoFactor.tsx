@@ -75,7 +75,11 @@ export function MfaPrompt() {
             <p role="status" className="text-sm text-foreground">{t(backup ? 'auth.tfa_recover_desc' : 'auth.sync_needs_mfa')}</p>
             {backup
                 ? <CodeForm key="backup" id="mfa-backup-code" backup submit={recover} />
-                : <CodeForm key="totp" id="mfa-sync-code" submit={async code => ((await verifyMfa(code)) ? null : 'auth.mfa_failed')} />}
+                : <CodeForm key="totp" id="mfa-sync-code" submit={async code => {
+                    if (await verifyMfa(code)) return null;
+                    void checkSessionAlive().catch(() => {});
+                    return 'auth.mfa_failed';
+                }} />}
             <Button type="button" variant="link" size="sm" className="h-auto p-0 text-foreground underline" onClick={() => setBackup(b => !b)}>
                 {t(backup ? 'auth.tfa_use_code' : 'auth.tfa_use_backup')}
             </Button>

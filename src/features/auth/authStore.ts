@@ -98,6 +98,14 @@ function afterFreshSignIn(sb: SupabaseClient, session: Session | null) {
     }).catch(() => {}).finally(() => clearTimeout(timer));
 }
 
+/** 登入完成（含驗證碼）後用掉旗標；還沒輸入驗證碼就留著 */
+function finishSignIn(sb: SupabaseClient, session: Session | null) {
+    if (useAuthStore.getState().status !== 'authed') return;
+    // 綁定登入方式回來也是 SIGNED_IN，但不是新登入，不能踢其他裝置
+    const linked = takeFlag(LINK_KEY);
+    if (takeFlag(FRESH_KEY) && !linked) afterFreshSignIn(sb, session);
+}
+
 const captureChatToken = (session: Session | null) => {
     if (session?.provider_refresh_token) void import('../chat/chatToken').then(m => m.captureTwitchChatToken(session));
 };
@@ -109,18 +117,14 @@ let initPromise: Promise<SupabaseClient | null> | null = null;
 
 function loadClient(): Promise<SupabaseClient | null> {
     initPromise ??= getSupabase().then(sb => {
-        if (!sb) return null;
+        if (!sb) { initPromise = null; return null; } // 離線時拿不到：下次再試
         // 回呼內不能同步呼叫任何 auth 方法（會與 Supabase 內部的鎖互等而卡死），推遲到下一輪
         sb.auth.onAuthStateChange((event, session) => {
             setTimeout(() => {
                 apply(session);
                 // 用 Twitch 登入或綁定回來：續期權杖只出現在這次 session，交給伺服器保管（合併聊天室發言用；同一個只交一次）
                 if (event === 'SIGNED_IN') captureChatToken(session);
-                // 還沒輸入驗證碼不算登入完成：旗標留到通過後才用
-                if ((event !== 'SIGNED_IN' && event !== 'MFA_CHALLENGE_VERIFIED') || useAuthStore.getState().status !== 'authed') return;
-                // 綁定登入方式回來也是 SIGNED_IN，但不是新登入，不能踢其他裝置
-                const linked = takeFlag(LINK_KEY);
-                if (takeFlag(FRESH_KEY) && !linked) afterFreshSignIn(sb, session);
+                if (event === 'SIGNED_IN' || event === 'MFA_CHALLENGE_VERIFIED') finishSignIn(sb, session);
             }, 0);
         });
         return sb;
@@ -277,12 +281,18 @@ export async function unlinkProvider(provider: AuthProvider): Promise<void> {
 /** 換新 session（帳號資料、驗證器清單以伺服器為準）；失敗（網路）時保留原狀態，不誤顯示成已登出 */
 export async function refreshAuth(): Promise<void> {
     const sb = await loadClient();
-    const s = sb && await sb.auth.refreshSession();
-    if (s && !s.error && s.data.session) apply(s.data.session);
+    if (!sb) return;
+    const pending = useAuthStore.getState().status === 'mfa';
+    const s = await sb.auth.refreshSession();
+    if (s.error || !s.data.session) return;
+    apply(s.data.session);
+    // 備援碼解除、別台停用：不經驗證碼就完成登入
+    if (pending) finishSignIn(sb, s.data.session);
 }
 
 /** 伺服器說要先輸入驗證碼（別台剛啟用，本機 session 還不知道）：改成登入未完成 */
 export async function requireMfa(): Promise<void> {
+    if (useAuthStore.getState().status !== 'authed') return;
     useAuthStore.setState({ status: 'mfa', user: null });
     await refreshAuth().catch(() => {});
 }
