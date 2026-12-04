@@ -1,7 +1,7 @@
 // live-og：抓頻道 /live 頁判斷「直播中／最近一場待機室」，不耗 YouTube Data API 配額。
 // 2026-09-30 使用者裁定：直播狀態以 live-og 為主、RSS 為輔、API 最後（見 rules.ts）。
 //
-// 偵測規則移植自 functions/lib/youtube-live-og.js（前端端點與 sync-livestreams 共用的那一套），差異（code review 後）：
+// 偵測規則移植自舊版 Cloudflare 端的偵測程式（已移除），差異（code review 後）：
 //   - 回傳 ok：抓取失敗與「確實沒有直播」分開，失敗時不改任何場次
 //   - 頁面必須是這個頻道自己的（網址在 youtube.com、內容含自己的頻道 ID），否則當抓取失敗（同意頁、sorry 頁、限流頁）
 //   - 確認直播的 HEAD 只有明確 404 才算沒在直播；其他狀態與例外當抓取失敗

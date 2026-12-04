@@ -4,7 +4,7 @@
 // 用既有 RATE_LIMIT_KV 快取（key='twitch_app_token'，TTL = expires_in − 1h buffer）。
 // KV 不存在 / 讀寫失敗時 graceful fallback：直接拿新 token（等同舊行為）。
 //
-// 給 sync-livestreams 與 snapshot-subscribers 共用單一 token 來源。
+// 伺服器端要 Twitch token 的地方共用這一個來源。
 
 const TOKEN_URL = 'https://id.twitch.tv/oauth2/token';
 const KV_KEY = 'twitch_app_token';

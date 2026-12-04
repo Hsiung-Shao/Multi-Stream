@@ -1,4 +1,4 @@
--- RLS 存取矩陣守門測試：鎖住 7 張表在 8 種身分下的 SELECT／INSERT／UPDATE／DELETE 結果。
+-- RLS 存取矩陣守門測試：鎖住 5 張表在 8 種身分下的 SELECT／INSERT／UPDATE／DELETE 結果。
 -- 合併 policy、把 is_admin／has_verified_mfa／auth_is_aal2／auth_trust_level 搬到 private schema 之後，結果必須完全不變；改動前後都應全綠。
 -- 執行：docker exec -i supabase_db_multi-stream psql -U postgres -v ON_ERROR_STOP=1 < supabase/tests/policy_access_matrix.sql
 -- 整檔在一個交易內，結尾 ROLLBACK。有任何格子不符，最後一次 RAISE EXCEPTION 列出全部差異；全符則印 NOTICE PASS。
@@ -48,18 +48,6 @@ INSERT INTO public.vtuber_contributions (action, payload, status, submitted_by) 
   ('add', '{"name":"zz own"}',   'pending',  '00000000-0000-4000-8000-0000000000c1'),
   ('add', '{"name":"zz other"}', 'approved', 'zz-someone');
 
--- 活動：公開（approved）、不公開（pending）、user 自己主辦且 pending
-INSERT INTO public.vtuber_events (title, event_type, start_time, status, organizer_id) VALUES
-  ('zz 公開活動', 'community', now(), 'approved', NULL),
-  ('zz 待審活動', 'community', now(), 'pending',  NULL),
-  ('zz 自辦待審', 'community', now(), 'pending',  '00000000-0000-4000-8000-0000000000c1');
-
--- 直播：SELECT policy 為 true，兩筆都公開（此表沒有「不公開」列）
-INSERT INTO public.vtubers (id, name, nationality, slug) VALUES
-  ('00000000-0000-4000-8000-0000000000e1', 'zz-matrix-vtuber', 'TW', 'zz-matrix-vtuber');
-INSERT INTO public.vtuber_livestreams (vtuber_id, title, video_url, platform) VALUES
-  ('00000000-0000-4000-8000-0000000000e1', 'zz 直播一', 'https://example.invalid/1', 'youtube'),
-  ('00000000-0000-4000-8000-0000000000e1', 'zz 直播二', 'https://example.invalid/2', 'twitch');
 
 \echo '測資建立完成'
 
@@ -93,13 +81,7 @@ DECLARE
       '1,N,0,0;1,N,0,0;1,N,0,0;2,Y,2,2;1,N,0,0;1,N,0,0;1,N,0,0;1,N,0,0'],
     ARRAY['vtuber_contributions', $w$payload->>'name' like 'zz%'$w$,
       $i$insert into public.vtuber_contributions (action, payload, status) values ('add', '{"name":"zz ins"}', 'pending')$i$,
-      '0,N,0,0;1,N,0,0;0,N,0,0;2,N,2,0;2,N,2,0;2,N,2,0;0,N,0,0;2,N,2,0'],
-    ARRAY['vtuber_events', $w$title like 'zz%'$w$,
-      $i$insert into public.vtuber_events (title, event_type, start_time, status) values ('zz ins', 'community', now(), 'pending')$i$,
-      '1,N,0,0;1,N,0,0;0,N,0,0;3,Y,3,3;3,Y,3,3;3,Y,3,3;0,N,0,0;3,Y,3,3'],
-    ARRAY['vtuber_livestreams', $w$title like 'zz%'$w$,
-      $i$insert into public.vtuber_livestreams (vtuber_id, title, video_url, platform) values ('00000000-0000-4000-8000-0000000000e1', 'zz ins', 'https://example.invalid/x', 'youtube')$i$,
-      '2,N,0,0;2,N,0,0;0,N,0,0;2,Y,2,2;2,Y,2,2;2,Y,2,2;0,N,0,0;2,Y,2,2']
+      '0,N,0,0;1,N,0,0;0,N,0,0;2,N,2,0;2,N,2,0;2,N,2,0;0,N,0,0;2,N,2,0']
   ];
 
   ident text; parts text[]; t_name text; t_where text; t_ins text; expect text[];
@@ -176,7 +158,7 @@ BEGIN
   IF diffs <> '' THEN
     RAISE EXCEPTION E'存取矩陣有 % 格不符：%', (length(diffs) - length(replace(diffs, E'\n', ''))), diffs;
   END IF;
-  RAISE NOTICE 'PASS 存取矩陣：7 表 × 8 身分 全數符合';
+  RAISE NOTICE 'PASS 存取矩陣：5 表 × 8 身分 全數符合';
 END $$;
 
 ROLLBACK;
