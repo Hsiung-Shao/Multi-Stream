@@ -1,5 +1,6 @@
 import { FeedbackFormData } from './FeedbackTypes';
 import { hasStoredSession } from '../../lib/hasStoredSession';
+import { useAuthStore } from '../auth/authStore';
 
 export interface FeedbackPayload extends FeedbackFormData {
     userAgent: string;
@@ -32,7 +33,8 @@ async function withTimeout<T>(task: Promise<T>, ms: number): Promise<T | null> {
 }
 
 async function getAccessToken(): Promise<string | null> {
-    if (typeof window === 'undefined' || !hasStoredSession()) return null;
+    // 還沒輸入驗證碼不算登入：匿名送出
+    if (typeof window === 'undefined' || !hasStoredSession() || useAuthStore.getState().status === 'mfa') return null;
     return withTimeout((async () => {
         const { getSupabase } = await import('../../lib/supabase');
         const supabase = await getSupabase();

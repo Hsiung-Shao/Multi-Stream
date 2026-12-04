@@ -1,4 +1,4 @@
-// deleteAccount：刪除帳號遇到兩步驟驗證要求時回 'mfa'（只依介面規格撰寫）
+// deleteAccount：刪除帳號遇到兩步驟驗證要求時變成登入未完成（只依介面規格撰寫）
 // 只 mock 外部 I/O：getSupabase 假 client 與 fetch；每則測試重載模組
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
@@ -29,7 +29,7 @@ const run = async (res: Response) => {
     const { deleteAccount, useAuthStore } = await import('../../../src/features/auth/authStore');
     useAuthStore.setState({ status: 'authed', user: { id: 'u1', displayName: 'Jane', providers: ['twitch'] } });
     const result = await deleteAccount();
-    return { client, result };
+    return { client, result, status: useAuthStore.getState().status };
 };
 
 beforeEach(() => {
@@ -43,11 +43,12 @@ afterEach(() => {
 });
 
 describe('deleteAccount 兩步驟驗證', () => {
-    it('D1 伺服器要求兩步驟驗證時回 mfa 且不登出', async () => {
-        const { client, result } = await run(
+    it('D1 伺服器要求兩步驟驗證時回 false、變成登入未完成、不登出', async () => {
+        const { client, result, status } = await run(
             new Response(JSON.stringify({ ok: false, error: 'mfa_required' }), { status: 403 }),
         );
-        expect(result).toBe('mfa');
+        expect(result).toBe(false);
+        expect(status).toBe('mfa');
         expect(client.auth.signOut).not.toHaveBeenCalled();
     });
 

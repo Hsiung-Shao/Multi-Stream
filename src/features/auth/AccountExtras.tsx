@@ -7,7 +7,7 @@ import { ScrollArea } from '../../components/ui/scroll-area';
 import { getSupabase } from '../../lib/supabase';
 import { useUIStore } from '../../store/useUIStore';
 import { useAuthStore, linkProvider, unlinkProvider, type AuthProvider } from './authStore';
-import { useSyncStatus } from '../favorites/cloudSync/syncEngine';
+import { goToLogin } from './loginReturn';
 
 const LINKABLE: { id: AuthProvider; label: string }[] = [
     { id: 'twitch', label: 'Twitch' },
@@ -19,13 +19,13 @@ const LINKABLE: { id: AuthProvider; label: string }[] = [
 export function LinkedProviders({ providers }: { providers: string[] }) {
     const { t } = useTranslation('common');
     const [busy, setBusy] = useState(false);
-    const [failed, setFailed] = useState<false | 'failed' | 'mfa'>(false);
+    const [failed, setFailed] = useState(false);
     // 綁定要跳轉到平台，失敗是在跳回來時從網址讀到（authStore.initAuth）
     const linkError = useAuthStore(s => s.linkError);
     const run = (fn: () => Promise<void>) => {
         setBusy(true);
         setFailed(false);
-        fn().catch((e: unknown) => setFailed(e instanceof Error && e.message === 'mfa_required' ? 'mfa' : 'failed')).finally(() => setBusy(false));
+        fn().catch(() => setFailed(true)).finally(() => setBusy(false));
     };
     return (
         <div className="space-y-2">
@@ -48,7 +48,7 @@ export function LinkedProviders({ providers }: { providers: string[] }) {
             </ul>
             {providers.length === 1 && <p className="text-xs text-muted-foreground">{t('auth.unlink_last')}</p>}
             {(failed || linkError) && (
-                <p role="alert" className="text-sm text-red-500">{t(failed === 'mfa' ? 'auth.link_needs_mfa' : linkError === 'identity_already_exists' ? 'auth.link_taken' : 'auth.link_failed')}</p>
+                <p role="alert" className="text-sm text-red-500">{t(linkError === 'identity_already_exists' ? 'auth.link_taken' : 'auth.link_failed')}</p>
             )}
         </div>
     );
@@ -76,10 +76,8 @@ export function MySubmissions() {
     const userId = useAuthStore(s => s.user?.id);
     const [rows, setRows] = useState<Submission[] | null>(null);
     const [failed, setFailed] = useState(false);
-    // 開了 2FA 而這次登入還沒通過：伺服器回 0 筆，別顯示成「沒有投稿」；通過後（狀態離開 needs_mfa）自動重查
-    const needsMfa = useSyncStatus(s => s.state === 'needs_mfa');
     useEffect(() => {
-        if (!userId || needsMfa) return;
+        if (!userId) return;
         let alive = true;
         setRows(null);
         setFailed(false);
@@ -91,13 +89,12 @@ export function MySubmissions() {
             if (alive) setRows((data ?? []) as Submission[]);
         })().catch(() => { if (alive) setFailed(true); });
         return () => { alive = false; };
-    }, [userId, needsMfa]);
+    }, [userId]);
     const fmt = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium' });
     return (
         <div className="space-y-2">
             <p className="text-sm font-medium text-foreground">{t('auth.my_submissions')}</p>
-            {needsMfa ? <p className="text-xs text-muted-foreground">{t('auth.sub_needs_mfa')}</p>
-                : failed ? <p className="text-xs text-red-500">{t('auth.sub_load_failed')}</p>
+            {failed ? <p className="text-xs text-red-500">{t('auth.sub_load_failed')}</p>
                 : rows === null ? <p className="text-xs text-muted-foreground">{t('auth.sub_loading')}</p>
                     : rows.length === 0 ? <p className="text-xs text-muted-foreground">{t('auth.sub_empty')}</p>
                         : (
@@ -122,12 +119,12 @@ export function MySubmissions() {
 export function AccountToasts() {
     const { t } = useTranslation('common');
     const kicked = useAuthStore(s => s.kicked);
-    const needsMfa = useSyncStatus(s => s.state === 'needs_mfa');
+    const needsMfa = useAuthStore(s => s.status === 'mfa');
     useEffect(() => { if (kicked) toast(t('auth.kicked')); }, [kicked, t]);
     useEffect(() => {
-        const { page, setPage } = useUIStore.getState();
-        if (!needsMfa || page === 'settings') return;
-        toast(t('auth.mfa_needs_toast'), { id: 'mfa-needed', action: { label: t('auth.mfa_needs_toast_action'), onClick: () => setPage('settings') } });
+        // 登入頁與設定頁本來就有輸入處；後台有自己的驗證流程
+        if (!needsMfa || ['login', 'settings', 'admin'].includes(useUIStore.getState().page)) return;
+        toast(t('auth.mfa_needs_toast'), { id: 'mfa-needed', action: { label: t('auth.mfa_needs_toast_action'), onClick: goToLogin } });
     }, [needsMfa, t]);
     useEffect(() => { if (!needsMfa) toast.dismiss('mfa-needed'); }, [needsMfa]);
     return null;

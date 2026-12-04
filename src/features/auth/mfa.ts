@@ -11,7 +11,7 @@ interface ApiResult { ok: boolean; error?: string; enabled?: boolean; codesLeft?
 /** 失敗一律回 ok:false，error 是伺服器的錯誤碼（網路錯誤沒有） */
 async function callApi(body?: object): Promise<ApiResult> {
     try {
-        const token = await getAccessToken();
+        const token = await getAccessToken(true);
         if (!token) return { ok: false };
         const res = await fetch('/api/account/mfa', {
             method: body ? 'POST' : 'GET',

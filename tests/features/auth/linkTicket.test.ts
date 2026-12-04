@@ -19,7 +19,7 @@ function makeClient() {
         auth: {
             getSession: vi.fn(async () => ({ data: { session }, error: null })),
             getUser: vi.fn(async () => ({ data: { user: session.user }, error: null })),
-            refreshSession: vi.fn(async () => ({ data: { session }, error: null })),
+            refreshSession: vi.fn(async (): Promise<unknown> => ({ data: { session }, error: null })),
             getUserIdentities: vi.fn(async () => ({ data: { identities }, error: null })),
             linkIdentity: vi.fn(async (_a?: unknown) => ({ data: { provider: 'google', url: 'https://x' }, error: null })),
             unlinkIdentity: vi.fn(async (_a?: unknown) => ({ data: {}, error: null })),
@@ -64,9 +64,11 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('綁定／解除前先領許可', () => {
-    it('C1 綁定時許可回 403 mfa_required：丟 mfa_required，linkIdentity 沒被呼叫', async () => {
+    it('C1 綁定時許可回 403 mfa_required：丟 ticket_failed、變成登入未完成，linkIdentity 沒被呼叫', async () => {
         const { client, store } = await setup(MFA());
-        await expect(store.linkProvider('google')).rejects.toThrow('mfa_required');
+        client.auth.refreshSession.mockResolvedValue({ data: { session: null }, error: { message: 'offline' } });
+        await expect(store.linkProvider('google')).rejects.toThrow('ticket_failed');
+        expect(store.useAuthStore.getState().status).toBe('mfa');
         expect(client.auth.linkIdentity).not.toHaveBeenCalled();
     });
 
@@ -85,9 +87,11 @@ describe('綁定／解除前先領許可', () => {
         expect(JSON.parse(ticketCalls()[0].body!)).toEqual({ action: 'link', provider: 'google' });
     });
 
-    it('C3 解除 Twitch 時許可回 403 mfa_required：丟 mfa_required，沒解除、沒對 chat-token 發 DELETE', async () => {
+    it('C3 解除 Twitch 時許可回 403 mfa_required：丟 ticket_failed、變成登入未完成，沒解除、沒對 chat-token 發 DELETE', async () => {
         const { client, store } = await setup(MFA());
-        await expect(store.unlinkProvider('twitch')).rejects.toThrow('mfa_required');
+        client.auth.refreshSession.mockResolvedValue({ data: { session: null }, error: { message: 'offline' } });
+        await expect(store.unlinkProvider('twitch')).rejects.toThrow('ticket_failed');
+        expect(store.useAuthStore.getState().status).toBe('mfa');
         expect(client.auth.unlinkIdentity).not.toHaveBeenCalled();
         expect(calls.filter(c => c.url.includes('/api/twitch/chat-token') && c.method === 'DELETE')).toHaveLength(0);
     });

@@ -32,6 +32,8 @@ export const PAGE_PATHS: Record<RoutePage, string> = {
     admin: '/admin',
     // 全域設定（個人資料，不預渲染、noindex）
     settings: '/settings',
+    // 登入頁（不預渲染、noindex）
+    login: '/login',
     creator: '/about/creator',
     compare: '/compare',
     schedule: '/schedule',

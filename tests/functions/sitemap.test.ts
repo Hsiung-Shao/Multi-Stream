@@ -11,7 +11,7 @@ import { withLang } from '../../functions/lib/locale.js';
 const rootDir = resolve(__dirname, '../..');
 const SITE = 'https://multistreaming.org';
 // /admin：後台；/canvas：CSR-only 空殼工具頁；/schedule/submit、/songs/submit：表單頁、內容少（sitemap 只主動提交有實質內容的頁）
-const EXCLUDED = new Set(['/admin', '/settings', '/canvas', '/schedule/submit', '/songs/submit']);
+const EXCLUDED = new Set(['/admin', '/settings', '/login', '/canvas', '/schedule/submit', '/songs/submit']);
 
 describe('sitemap.xml 覆蓋 PAGE_PATHS', () => {
     let xml = '';

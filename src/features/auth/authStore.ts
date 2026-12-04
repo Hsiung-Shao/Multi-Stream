@@ -9,10 +9,16 @@ import { hasStoredSession } from '../../lib/hasStoredSession';
 
 export interface AuthUser { id: string; email?: string; displayName: string; avatarUrl?: string; providers: string[] }
 export type AuthProvider = 'twitch' | 'google' | 'discord';
+export const PROVIDERS: { id: AuthProvider; label: string; color: string }[] = [
+    { id: 'twitch', label: 'Twitch', color: '#9146FF' },
+    { id: 'google', label: 'Google', color: '#4285F4' },
+    { id: 'discord', label: 'Discord', color: '#5865F2' },
+];
 
 // kicked：被其他裝置的新登入踢掉（帳號區顯示提示，下次登入時清掉）；linkError：綁定登入方式失敗的錯誤碼（OAuth 回來時從網址讀）
 // signInError：登入失敗的錯誤碼（例如開了 2FA 的帳號用同 Email 的另一家平台登入，自動綁定被資料庫擋下）
-export const useAuthStore = create<{ status: 'unknown' | 'anon' | 'authed'; user: AuthUser | null; kicked?: boolean; linkError?: string | null; signInError?: string | null }>(() => ({ status: 'unknown', user: null }));
+// status 'mfa'：平台登入完成、還沒輸入兩步驟驗證碼，不算登入——user 是 null，任何地方都不顯示或使用帳號資料
+export const useAuthStore = create<{ status: 'unknown' | 'anon' | 'mfa' | 'authed'; user: AuthUser | null; kicked?: boolean; linkError?: string | null; signInError?: string | null }>(() => ({ status: 'unknown', user: null }));
 
 const SESSION_TIMEOUT_MS = 2000;
 // 登入與綁定 Twitch 都要的權限：聊天讀寫（合併聊天室發言）＋ user:read:emotes（貼圖選單列出自己的訂閱貼圖）
@@ -45,9 +51,21 @@ function toAuthUser(session: Session | null): AuthUser | null {
     };
 }
 
+/** 帳號有驗證器、這個 session 還沒到 aal2。只讀 session 內容：onAuthStateChange 裡不能呼叫 auth 方法；真正的把關在伺服器 */
+function pendingMfa(session: Session | null): boolean {
+    if (!session?.user.factors?.some(f => f.status === 'verified')) return false;
+    try {
+        const payload = session.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+        return (JSON.parse(atob(payload)) as { aal?: string }).aal !== 'aal2';
+    } catch {
+        return true;
+    }
+}
+
 function apply(session: Session | null) {
     const user = toAuthUser(session);
-    useAuthStore.setState({ status: user ? 'authed' : 'anon', user });
+    if (user && pendingMfa(session)) useAuthStore.setState({ status: 'mfa', user: null });
+    else useAuthStore.setState({ status: user ? 'authed' : 'anon', user });
 }
 
 // 一次性旗標：signIn 跳轉前寫入、回來後消耗。SDK 在還原 session、切回分頁時也會發 SIGNED_IN，只有帶旗標的才是真正的新登入
@@ -96,9 +114,10 @@ function loadClient(): Promise<SupabaseClient | null> {
         sb.auth.onAuthStateChange((event, session) => {
             setTimeout(() => {
                 apply(session);
-                if (event !== 'SIGNED_IN') return;
                 // 用 Twitch 登入或綁定回來：續期權杖只出現在這次 session，交給伺服器保管（合併聊天室發言用；同一個只交一次）
-                captureChatToken(session);
+                if (event === 'SIGNED_IN') captureChatToken(session);
+                // 還沒輸入驗證碼不算登入完成：旗標留到通過後才用
+                if ((event !== 'SIGNED_IN' && event !== 'MFA_CHALLENGE_VERIFIED') || useAuthStore.getState().status !== 'authed') return;
                 // 綁定登入方式回來也是 SIGNED_IN，但不是新登入，不能踢其他裝置
                 const linked = takeFlag(LINK_KEY);
                 if (takeFlag(FRESH_KEY) && !linked) afterFreshSignIn(sb, session);
@@ -178,7 +197,7 @@ export async function signIn(provider: AuthProvider): Promise<void> {
 
 /**
  * 綁定／解除前向本站要一次性許可：開了 2FA 的帳號，資料庫觸發器只放行有許可的變更（GoTrue 本身不看 AAL）。
- * 這次登入還沒通過 2FA → mfa_required；其他失敗 → ticket_failed
+ * 拿不到就丟 ticket_failed
  */
 async function requestIdentityTicket(action: 'link' | 'unlink', provider: AuthProvider): Promise<void> {
     const token = await getAccessToken();
@@ -194,9 +213,10 @@ async function requestIdentityTicket(action: 'link' | 'unlink', provider: AuthPr
         });
         if (res.ok) return;
         const body = res.status === 403 ? await res.json().catch(() => null) as { error?: string } | null : null;
-        throw new Error(body?.error === 'mfa_required' ? 'mfa_required' : 'ticket_failed');
-    } catch (e) {
-        throw e instanceof Error && (e.message === 'mfa_required' || e.message === 'ticket_failed') ? e : new Error('ticket_failed');
+        if (body?.error === 'mfa_required') await requireMfa();
+        throw new Error('ticket_failed');
+    } catch {
+        throw new Error('ticket_failed');
     } finally {
         clearTimeout(timer);
     }
@@ -251,9 +271,20 @@ export async function unlinkProvider(provider: AuthProvider): Promise<void> {
     }
     const res = await sb.auth.unlinkIdentity(target);
     if (res.error) throw res.error;
-    // 拿新的 session 更新登入方式清單；失敗（網路）時保留原狀態，不誤顯示成已登出
-    const s = await sb.auth.refreshSession();
-    if (!s.error && s.data.session) apply(s.data.session);
+    await refreshAuth(); // 更新登入方式清單
+}
+
+/** 換新 session（帳號資料、驗證器清單以伺服器為準）；失敗（網路）時保留原狀態，不誤顯示成已登出 */
+export async function refreshAuth(): Promise<void> {
+    const sb = await loadClient();
+    const s = sb && await sb.auth.refreshSession();
+    if (s && !s.error && s.data.session) apply(s.data.session);
+}
+
+/** 伺服器說要先輸入驗證碼（別台剛啟用，本機 session 還不知道）：改成登入未完成 */
+export async function requireMfa(): Promise<void> {
+    useAuthStore.setState({ status: 'mfa', user: null });
+    await refreshAuth().catch(() => {});
 }
 
 /**
@@ -261,10 +292,13 @@ export async function unlinkProvider(provider: AuthProvider): Promise<void> {
  * session 已不存在（401／403／session_not_found）→ 本機登出並標記 kicked；網路錯誤不動。
  */
 export async function checkSessionAlive(): Promise<void> {
-    if (useAuthStore.getState().status !== 'authed') return;
+    const { status } = useAuthStore.getState();
+    if (status !== 'authed' && status !== 'mfa') return;
     const sb = await loadClient();
     if (!sb) return;
     const res = await withTimeout(sb.auth.getUser(), 5000);
+    // 等驗證碼的期間別台停用了兩步驟驗證：換新 session 就算登入完成
+    if (status === 'mfa' && res?.data.user && !res.data.user.factors?.some(f => f.status === 'verified')) return refreshAuth();
     const err = res?.error as { name?: string; status?: number; code?: string } | null | undefined;
     if (!err) return;
     // SDK 收到 session_not_found 會轉成 AuthSessionMissingError（status 400、沒有 code），要另外認；
@@ -281,11 +315,15 @@ export async function signOut(): Promise<void> {
     void import('../chat/chatToken').then(m => m.resetChatCredentials()).catch(() => {});
     // 只登出這台；預設 global 會連其他裝置（與同瀏覽器的管理後台）一起登出
     await sb?.auth.signOut({ scope: 'local' });
+    takeFlag(FRESH_KEY);
+    takeFlag(LINK_KEY);
     useAuthStore.setState({ status: 'anon', user: null });
 }
 
-export async function getAccessToken(): Promise<string | null> {
-    if (useAuthStore.getState().status !== 'authed') return null;
+/** beforeMfa：登入未完成也拿（只有兩步驟驗證自己的端點要用） */
+export async function getAccessToken(beforeMfa = false): Promise<string | null> {
+    const { status } = useAuthStore.getState();
+    if (status !== 'authed' && !(beforeMfa && status === 'mfa')) return null;
     const sb = await loadClient();
     const res = sb ? await withTimeout(sb.auth.getSession(), SESSION_TIMEOUT_MS) : null;
     return res?.data.session?.access_token ?? null;
@@ -297,8 +335,8 @@ export async function authHeaders(): Promise<Record<string, string>> {
     return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
-/** 刪除自己的帳號（伺服器端驗證 token 後刪除），成功後登出；'mfa'＝帳號開了兩步驟驗證、這次登入還沒通過 */
-export async function deleteAccount(): Promise<boolean | 'mfa'> {
+/** 刪除自己的帳號（伺服器端驗證 token 後刪除），成功後登出 */
+export async function deleteAccount(): Promise<boolean> {
     const token = await getAccessToken();
     if (!token) return false;
     const ctrl = new AbortController();
@@ -307,7 +345,7 @@ export async function deleteAccount(): Promise<boolean | 'mfa'> {
         const res = await fetch('/api/account/delete', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, signal: ctrl.signal });
         if (res.status === 403) {
             const body = await res.json().catch(() => null) as { error?: string } | null;
-            if (body?.error === 'mfa_required') return 'mfa';
+            if (body?.error === 'mfa_required') await requireMfa();
         }
         if (!res.ok) return false;
         await signOut();

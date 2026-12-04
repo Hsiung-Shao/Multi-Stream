@@ -3,6 +3,8 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ChatComposer } from '../../../src/features/chat/MergedChat';
 import { getInputCaret, serializeInput, setInputCaret } from '../../../src/features/chat/emoteInput';
+import { useAuthStore } from '../../../src/features/auth/authStore';
+import { useUIStore } from '../../../src/store/useUIStore';
 import type { TwitchChatClient } from '../../../src/features/chat/TwitchChatClient';
 
 const tw = [{ name: 'Kappa', id: '25', ownerId: '0', type: 'globals', url: 'https://x/kappa.png' }];
@@ -109,5 +111,22 @@ describe('ChatComposer review 回歸', () => {
         fireEvent.keyDown(box, { key: 'z', metaKey: true });
         fireEvent.keyDown(box, { key: 'Z', metaKey: true, shiftKey: true });
         expect(serializeInput(box)).toBe('a b');
+    });
+});
+
+describe('還不能發言時的入口', () => {
+    it.each([
+        ['未登入', 'anon', 'login', false],
+        ['還沒輸入驗證碼', 'mfa', 'login', false],
+        ['已登入但沒有綁 Twitch', 'authed', 'canvas', true],
+    ] as const)('%s', (_n, status, page, modal) => {
+        useUIStore.setState({ page: 'canvas' });
+        useUIStore.getState().closeModal('favorites');
+        useAuthStore.setState({ status, user: status === 'authed' ? { id: 'u1', displayName: 'Jane', providers: ['google'] } : null });
+        render(<ChatComposer c={{} as TwitchChatClient} logins={['xqc']} cred="none" emotes={emotes()} />);
+        fireEvent.click(screen.getByRole('button'));
+        expect(useUIStore.getState().page).toBe(page);
+        expect(useUIStore.getState().modals.favorites).toBe(modal);
+        useAuthStore.setState({ status: 'anon', user: null });
     });
 });

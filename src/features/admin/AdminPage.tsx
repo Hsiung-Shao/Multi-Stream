@@ -23,8 +23,7 @@ async function isFullyAuthenticated(client: SupabaseClient): Promise<boolean> {
     if (!session) return false;
 
     const { data: aal, error } = await client.auth.mfa.getAuthenticatorAssuranceLevel();
-    if (error || !aal) return true; // 無法判定時不阻擋,權限仍由資料庫把關
-    return aal.currentLevel === 'aal2';
+    return !error && aal?.currentLevel === 'aal2';
 }
 
 export function AdminPage() {

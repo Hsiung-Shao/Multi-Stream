@@ -69,6 +69,7 @@ const TermsPage = lazyWithPreload(() => import('./components/Pages/TermsPage').t
 const SupportPage = lazyWithPreload(() => import('./components/SupportPage').then(module => ({ 'default': module.SupportPage })));
 const NotFoundPage = lazyWithPreload(() => import('./components/NotFoundPage').then(module => ({ 'default': module.NotFoundPage })));
 const SettingsPage = lazyWithPreload(() => import('./components/Pages/SettingsPage').then(module => ({ 'default': module.SettingsPage })));
+const LoginPage = lazyWithPreload(() => import('./components/Pages/LoginPage').then(module => ({ 'default': module.LoginPage })));
 const AdminPage = lazyWithPreload(() => import('./features/admin/AdminPage').then(module => ({ 'default': module.AdminPage })));
 // 全站常駐但非首屏所需的全域元件，集中為單一 lazy chunk（見 DeferredGlobals.tsx）
 const DeferredGlobals = lazyWithPreload(() => import('./components/DeferredGlobals'));
@@ -93,6 +94,7 @@ const PAGE_CHUNKS: Partial<Record<PageType, { preload: () => Promise<void> }>> =
   'not-found': NotFoundPage,
   admin: AdminPage,
   settings: SettingsPage,
+  login: LoginPage,
   // home：LandingPage 是靜態 import，沒有 chunk
 };
 
@@ -634,6 +636,16 @@ export default function App() {
             <SEO noindex title={`${tx('favorites:settingsPage.title')} - MultiStream Hub`} />
             <ChunkSuspense chunk={SettingsPage} fallback={<div className="min-h-screen flex items-center justify-center">{t('common.loading')}</div>}>
               <SettingsPage />
+            </ChunkSuspense>
+          </>
+        );
+      case 'login':
+        return (
+          <>
+            {/* 登入頁不進索引；_headers 與 edge 另有 X-Robots-Tag */}
+            <SEO noindex title={`${t('auth.sign_in')} - MultiStream Hub`} />
+            <ChunkSuspense chunk={LoginPage} fallback={<div className="min-h-screen flex items-center justify-center">{t('common.loading')}</div>}>
+              <LoginPage />
             </ChunkSuspense>
           </>
         );

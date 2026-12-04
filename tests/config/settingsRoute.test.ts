@@ -29,3 +29,12 @@ describe('設定頁路由', () => {
         expect(ROUTE_META['/settings'].noindex).toBe(true);
     });
 });
+
+describe('登入頁路由', () => {
+    it('網址對照、不預渲染、noindex', () => {
+        expect(toPage('/login')).toBe('login');
+        expect(toPath('login', 'zh-TW')).toBe('/zh-TW/login');
+        expect(PRERENDER_ROUTES).not.toContain('/login');
+        expect(ROUTE_META['/login'].noindex).toBe(true);
+    });
+});

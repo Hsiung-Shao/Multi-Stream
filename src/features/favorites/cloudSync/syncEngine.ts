@@ -4,17 +4,17 @@
  */
 import { create } from 'zustand';
 import { safeJSONParse } from '../../../utils/security/index';
-import { useAuthStore } from '../../auth/authStore';
+import { requireMfa, useAuthStore } from '../../auth/authStore';
 import { mergeSync, type SyncData } from './merge';
-import { fetchAll, applyChanges, needsMfa, verifyMfa } from './remote';
+import { fetchAll, applyChanges, needsMfa } from './remote';
 import { backupService } from '../../backup/index';
 
 export const SNAPSHOT_PREFIX = 'ms_cloud_sync:';
 /** 本機收藏目前屬於哪個帳號（最後一次同步成功的帳號；登出後保留，換帳號登入時用來判斷要不要先問） */
 const OWNER_KEY = 'ms_cloud_sync_owner';
 
-/** 同步狀態：設定頁顯示用；needs_choice＝本機收藏屬於另一個帳號，等使用者選併入或改用雲端；needs_mfa＝帳號綁了 2FA、要先輸入驗證碼 */
-export const useSyncStatus = create<{ state: 'idle' | 'syncing' | 'ok' | 'error' | 'needs_choice' | 'needs_mfa' }>(() => ({ state: 'idle' }));
+/** 同步狀態：設定頁顯示用；needs_choice＝本機收藏屬於另一個帳號，等使用者選併入或改用雲端 */
+export const useSyncStatus = create<{ state: 'idle' | 'syncing' | 'ok' | 'error' | 'needs_choice' }>(() => ({ state: 'idle' }));
 const setStatus = (state: ReturnType<typeof useSyncStatus.getState>['state']) => useSyncStatus.setState({ state });
 /** 收藏、分類、標籤的 repository 寫入後發這個事件（見 *Repository.saveList） */
 export const LOCAL_SAVED_EVENT = 'ms-favorites-saved';
@@ -83,7 +83,7 @@ export function syncNow(): Promise<boolean> {
         const mfa = await needsMfa();
         // 查不出來就不讀：aal1 讀到的「空雲端」會被當成雲端刪光
         if (mfa === null || userId() !== uid) { setStatus('error'); return false; }
-        if (mfa) { setStatus('needs_mfa'); return false; }
+        if (mfa) { setStatus('idle'); void requireMfa(); return false; }
         const owner = localStorage.getItem(OWNER_KEY);
         const local = readLocal();
         if (owner && owner !== uid) {
@@ -136,17 +136,11 @@ export async function resolveAccountSwitch(mode: 'merge' | 'cloud'): Promise<boo
     return syncNow();
 }
 
-/** 輸入 2FA 驗證碼：通過就立刻完整同步；失敗維持 needs_mfa */
-export async function verifyMfaAndSync(code: string): Promise<boolean> {
-    if (!userId() || !(await verifyMfa(code))) return false;
-    return syncNow();
-}
-
 /** 只推本機改動：以快照當雲端現況合併，不拉雲端 */
 async function pushLocal(): Promise<boolean> {
     const uid = userId();
     const state = useSyncStatus.getState().state;
-    if (!uid || state === 'needs_choice' || state === 'needs_mfa') return false;
+    if (!uid || state === 'needs_choice') return false;
     const gen = snapshotGen;
     const snapshot = readSnapshot(uid);
     if (!snapshot) return syncNow(); // 還沒完整同步過：走完整流程
@@ -182,7 +176,7 @@ export function startCloudSync(): () => void {
     if (prev === 'authed') void syncNow();
     const unsub = useAuthStore.subscribe(s => {
         if (s.status === 'authed' && prev !== 'authed') void syncNow();
-        if (s.status === 'anon') setStatus('idle');
+        if (s.status === 'anon' || s.status === 'mfa') setStatus('idle');
         prev = s.status;
     });
     const onSaved = () => notifyLocalChange();

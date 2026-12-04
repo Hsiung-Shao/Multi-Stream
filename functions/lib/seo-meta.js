@@ -216,6 +216,11 @@ export const ROUTE_META = {
         'zh-TW': { title: '設定 - MultiStream Hub', description: '' },
         en: { title: 'Settings - MultiStream Hub', description: '' },
     },
+    '/login': {
+        noindex: true,
+        'zh-TW': { title: '登入 - MultiStream Hub', description: '' },
+        en: { title: 'Sign in - MultiStream Hub', description: '' },
+    },
     '/admin': {
         noindex: true,
         'zh-TW': { title: 'Admin - MultiStream Hub', description: '' },

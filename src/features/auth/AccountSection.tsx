@@ -1,4 +1,4 @@
-/** 設定頁的「帳號」卡片：未登入顯示三種登入方式；已登入顯示名稱、登出、刪除帳號 */
+/** 設定頁的「帳號」卡片：未登入顯示往登入頁的按鈕；已登入顯示名稱、登出、刪除帳號 */
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -7,16 +7,16 @@ import {
     AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
     AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '../../components/ui/alert-dialog';
-import { useAuthStore, signIn, signOut, deleteAccount, type AuthProvider } from './authStore';
+import { useAuthStore, signOut, deleteAccount, PROVIDERS } from './authStore';
 import { useSyncStatus, resolveAccountSwitch } from '../favorites/cloudSync/syncEngine';
 import { LinkedProviders, MySubmissions } from './AccountExtras';
-import { MfaPrompt, TwoFactorSection } from './TwoFactor';
+import { TwoFactorSection } from './TwoFactor';
+import { goToLogin } from './loginReturn';
 
 /** 收藏同步狀態；本機收藏屬於另一個帳號時讓使用者選併入或改用雲端 */
 function SyncStatus() {
     const { t } = useTranslation('common');
     const state = useSyncStatus(s => s.state);
-    if (state === 'needs_mfa') return <MfaPrompt />;
     if (state === 'needs_choice') {
         return (
             <div role="alert" className="space-y-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3">
@@ -32,52 +32,22 @@ function SyncStatus() {
     return <p className={state === 'error' ? 'text-sm text-red-500' : 'text-xs text-muted-foreground'}>{t(`auth.sync_${state}`)}</p>;
 }
 
-const PROVIDERS: { id: AuthProvider; label: string; color: string }[] = [
-    { id: 'twitch', label: 'Twitch', color: '#9146FF' },
-    { id: 'google', label: 'Google', color: '#4285F4' },
-    { id: 'discord', label: 'Discord', color: '#5865F2' },
-];
-
-export function LoginButtons() {
-    const { t } = useTranslation('common');
-    const [busy, setBusy] = useState<AuthProvider | null>(null);
-    const [failed, setFailed] = useState(false);
-    return (
-        <div className="flex flex-wrap gap-2">
-            {failed && <p role="alert" className="w-full text-sm text-red-500">{t('auth.sign_in_failed')}</p>}
-            {PROVIDERS.map(p => (
-                <Button
-                    key={p.id}
-                    type="button"
-                    disabled={busy !== null}
-                    onClick={() => { setBusy(p.id); signIn(p.id).catch(() => { setBusy(null); setFailed(true); }); }}
-                    className="text-white"
-                    style={{ background: p.color }}
-                >
-                    {t('auth.sign_in_with', { provider: p.label })}
-                </Button>
-            ))}
-        </div>
-    );
-}
-
-// 開了兩步驟驗證的帳號用同 Email 的另一個平台登入，自動綁定被資料庫擋下時 GoTrue 回的錯誤碼
-const AUTOLINK_BLOCKED = ['unexpected_failure', 'server_error'];
-
 export function AccountSection() {
     const { t } = useTranslation('common');
-    const { status, user, kicked, signInError } = useAuthStore();
+    const { status, user, kicked } = useAuthStore();
     const [confirmOpen, setConfirmOpen] = useState(false);
     const [deleting, setDeleting] = useState(false);
-    const [deleteFailed, setDeleteFailed] = useState<false | 'failed' | 'mfa'>(false);
+    const [deleteFailed, setDeleteFailed] = useState(false);
 
     if (status !== 'authed' || !user) {
         return (
             <div className="space-y-3">
                 {kicked && <p role="status" className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-foreground">{t('auth.kicked')}</p>}
-                {signInError && <p role="alert" className="rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-sm text-foreground">{t(AUTOLINK_BLOCKED.includes(signInError) ? 'auth.sign_in_failed_autolink' : 'auth.sign_in_failed')}</p>}
-                <p className="text-sm text-muted-foreground">{t('auth.sign_in_desc')}</p>
-                <LoginButtons />
+                <p className="text-sm text-muted-foreground">{t(status === 'mfa' ? 'auth.mfa_needs_toast' : 'auth.sign_in_desc')}</p>
+                <div className="flex flex-wrap gap-2">
+                    <Button type="button" onClick={goToLogin}>{t(status === 'mfa' ? 'auth.mfa_needs_toast_action' : 'auth.sign_in')}</Button>
+                    {status === 'mfa' && <Button type="button" variant="ghost" onClick={() => { void signOut(); }}>{t('auth.sign_in_cancel')}</Button>}
+                </div>
             </div>
         );
     }
@@ -88,8 +58,8 @@ export function AccountSection() {
         setDeleting(true);
         const r = await deleteAccount();
         setDeleting(false);
-        if (r === true) toast(t('auth.deleted'));
-        else setDeleteFailed(r === 'mfa' ? 'mfa' : 'failed');
+        if (r) toast(t('auth.deleted'));
+        else setDeleteFailed(true);
     };
     return (
         <div className="space-y-4">
@@ -111,7 +81,7 @@ export function AccountSection() {
                     {t(deleting ? 'auth.deleting' : 'auth.delete_account')}
                 </Button>
             </div>
-            {deleteFailed && <p role="alert" className="text-sm text-red-500">{t(deleteFailed === 'mfa' ? 'auth.delete_needs_mfa' : 'auth.delete_failed')}</p>}
+            {deleteFailed && <p role="alert" className="text-sm text-red-500">{t('auth.delete_failed')}</p>}
             <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
                 <AlertDialogContent>
                     <AlertDialogHeader>

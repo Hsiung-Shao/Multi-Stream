@@ -19,7 +19,8 @@ import type { ChatMessage } from './ircParse';
 import { cn } from '../../components/ui/utils';
 import { ScrollArea } from '../../components/ui/scroll-area';
 import { useUIStore } from '../../store/useUIStore';
-import { useAuthStore, getAccessToken } from '../auth/authStore';
+import { useAuthStore, getAccessToken, requireMfa } from '../auth/authStore';
+import { goToLogin } from '../auth/loginReturn';
 import { fetchChatCredentials, resetChatCredentials, onChatCredentialsChanged } from './chatToken';
 
 /** 發言權杖 50 分鐘重取一次（Twitch 要求每小時驗一次權杖；伺服器每次都換新）；暫時失敗 1 分鐘後重試 */
@@ -27,7 +28,7 @@ const CRED_REFRESH_MS = 50 * 60_000;
 const CRED_RETRY_MS = 60_000;
 
 /** 用 Twitch 帳號登入時取發言權杖並交給連線；登出或換成非 Twitch 帳號時回到匿名唯讀 */
-type CredState = 'none' | 'pending' | 'missing' | 'mfa' | 'ready';
+type CredState = 'none' | 'pending' | 'missing' | 'ready';
 type Creds = { login: string; token: string };
 function useChatCredentials(c: TwitchChatClient): [CredState, TwitchEmoteSet | null, Creds | null] {
     const twitchUser = useAuthStore(s => (s.status === 'authed' && s.user?.providers.includes('twitch') ? s.user.id : null));
@@ -52,11 +53,11 @@ function useChatCredentials(c: TwitchChatClient): [CredState, TwitchEmoteSet | n
                 // 續期時暫時查不到（空的）就保留舊的，不要讓貼圖消失到下一輪
                 void loadTwitchEmotes(r.creds).then(set => { if (on && Object.keys(set.byName).length) setTwitchEmotes(set); });
             } else if (r.kind === 'missing') { c.setCredentials(null); setState('missing'); setTwitchEmotes(null); setCreds(null); }
-            // 兩步驟驗證還沒通過：照暫時失敗的節奏重試，通過後自動恢復發言
-            else if (r.kind === 'mfa') { c.setCredentials(null); setState('mfa'); setTwitchEmotes(null); setCreds(null); }
+            // 別台剛啟用兩步驟驗證：這次登入變成未完成（twitchUser 變 null，回到未登入）
+            else if (r.kind === 'mfa') { void requireMfa(); return; }
             // 暫時失敗：保留現有權杖（若有），稍後再試
             else setState(s => (s === 'ready' ? s : 'missing'));
-            timer = setTimeout(load, r.kind === 'error' || r.kind === 'mfa' ? CRED_RETRY_MS : CRED_REFRESH_MS);
+            timer = setTimeout(load, r.kind === 'error' ? CRED_RETRY_MS : CRED_REFRESH_MS);
         };
         void load();
         // 權杖交付完成（登入回來時）或 IRC 拒絕權杖時重新整理狀態
@@ -83,6 +84,7 @@ interface EmoteData {
 
 export function ChatComposer({ c, logins, cred, emotes }: { c: TwitchChatClient; logins: string[]; cred: CredState; emotes: EmoteData }) {
     const { t } = useTranslation('common');
+    const authStatus = useAuthStore(s => s.status);
     const [target, setTarget] = useState(logins[0] ?? '');
     const [text, setText] = useState('');
     const channel = logins.includes(target) ? target : logins[0] ?? '';
@@ -179,8 +181,8 @@ export function ChatComposer({ c, logins, cred, emotes }: { c: TwitchChatClient;
         return (
             <div className="border-t border-white/10 px-3 py-2 text-xs text-white/60">
                 {cred === 'pending' ? t('chat.send_connecting') : (
-                    <button type="button" className="underline hover:text-white" onClick={() => useUIStore.getState().openModal('favorites', 'global_settings')}>
-                        {t(cred === 'mfa' ? 'chat.send_needs_mfa' : cred === 'missing' ? 'chat.send_relogin' : 'chat.send_sign_in')}
+                    <button type="button" className="underline hover:text-white" onClick={() => (authStatus === 'authed' ? useUIStore.getState().openModal('favorites', 'global_settings') : goToLogin())}>
+                        {t(authStatus === 'mfa' ? 'chat.send_needs_mfa' : cred === 'missing' ? 'chat.send_relogin' : 'chat.send_sign_in')}
                     </button>
                 )}
             </div>

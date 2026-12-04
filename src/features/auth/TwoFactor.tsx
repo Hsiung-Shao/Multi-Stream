@@ -8,8 +8,8 @@ import {
     AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
     AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '../../components/ui/alert-dialog';
-import { useAuthStore } from './authStore';
-import { syncNow, useSyncStatus, verifyMfaAndSync } from '../favorites/cloudSync/syncEngine';
+import { checkSessionAlive, refreshAuth, requireMfa, useAuthStore } from './authStore';
+import { verifyMfa } from '../favorites/cloudSync/remote';
 import {
     cancelEnroll, confirmEnroll, disableMfa, fetchMfaStatus, newBackupCodes, recoverWithBackupCode, startEnroll,
     type Enrollment, type MfaStatus,
@@ -57,15 +57,17 @@ function CodeForm({ id, backup, submit }: {
     );
 }
 
-/** 帳號開了兩步驟驗證、這次登入還沒驗證：輸入驗證碼，或拿不到驗證碼時用備援碼 */
+/** 登入的第二步：輸入驗證碼，或拿不到驗證碼時用備援碼；通過後登入狀態會自己變成已登入 */
 export function MfaPrompt() {
     const { t } = useTranslation('common');
     const [backup, setBackup] = useState(false);
+    // 別台可能已經停用兩步驟驗證、或這次登入已失效：先向伺服器確認
+    useEffect(() => { void checkSessionAlive().catch(() => {}); }, []);
     const recover = async (code: string) => {
         const r = await recoverWithBackupCode(code);
         if (r !== 'ok') return r === 'wrong' ? 'auth.tfa_backup_wrong' as const : r === 'limited' ? 'auth.tfa_backup_limited' as const : 'auth.tfa_failed' as const;
         toast(t('auth.tfa_recovered'));
-        await syncNow();
+        await refreshAuth();
         return null;
     };
     return (
@@ -73,7 +75,7 @@ export function MfaPrompt() {
             <p role="status" className="text-sm text-foreground">{t(backup ? 'auth.tfa_recover_desc' : 'auth.sync_needs_mfa')}</p>
             {backup
                 ? <CodeForm key="backup" id="mfa-backup-code" backup submit={recover} />
-                : <CodeForm key="totp" id="mfa-sync-code" submit={async code => ((await verifyMfaAndSync(code)) ? null : 'auth.mfa_failed')} />}
+                : <CodeForm key="totp" id="mfa-sync-code" submit={async code => ((await verifyMfa(code)) ? null : 'auth.mfa_failed')} />}
             <Button type="button" variant="link" size="sm" className="h-auto p-0 text-foreground underline" onClick={() => setBackup(b => !b)}>
                 {t(backup ? 'auth.tfa_use_code' : 'auth.tfa_use_backup')}
             </Button>
@@ -105,8 +107,7 @@ function BackupCodes({ codes, onDone }: { codes: string[]; onDone: () => void })
 export function TwoFactorSection() {
     const { t } = useTranslation('common');
     const userId = useAuthStore(s => s.user?.id);
-    const needsMfa = useSyncStatus(s => s.state === 'needs_mfa');
-    const [status, setStatus] = useState<MfaStatus | 'locked' | 'error' | null>(null);
+    const [status, setStatus] = useState<MfaStatus | 'error' | null>(null);
     const [enrollment, setEnrollment] = useState<Enrollment | null>(null);
     const [codes, setCodes] = useState<string[] | null>(null);
     const [busy, setBusy] = useState(false);
@@ -115,16 +116,15 @@ export function TwoFactorSection() {
     const [reload, setReload] = useState(0);
 
     useEffect(() => {
-        if (!userId || needsMfa) return;
+        if (!userId) return;
         let alive = true;
         void fetchMfaStatus().then(s => {
             if (!alive) return;
-            setStatus(s ?? 'error');
-            // 伺服器要求先驗證、同步狀態還不知道（別台剛啟用）：重新檢查，讓上方的輸入框出現
-            if (s === 'locked') void syncNow();
+            if (s === 'locked') void requireMfa();
+            else setStatus(s ?? 'error');
         });
         return () => { alive = false; };
-    }, [userId, needsMfa, reload]);
+    }, [userId, reload]);
 
     const run = async (fn: () => Promise<void>) => {
         setBusy(true);
@@ -149,8 +149,7 @@ export function TwoFactorSection() {
     });
 
     let body;
-    if (needsMfa || status === 'locked') body = <p className="text-xs text-muted-foreground">{t('auth.tfa_locked')}</p>;
-    else if (codes) body = <BackupCodes codes={codes} onDone={() => setCodes(null)} />;
+    if (codes) body = <BackupCodes codes={codes} onDone={() => setCodes(null)} />;
     else if (status === null) body = <p className="text-xs text-muted-foreground">{t('auth.sub_loading')}</p>;
     else if (status === 'error') body = <p className="text-xs text-red-500">{t('auth.tfa_load_failed')}</p>;
     else if (enrollment) {

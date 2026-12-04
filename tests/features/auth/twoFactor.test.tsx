@@ -15,6 +15,8 @@ const { mfa, client, getSupabase } = vi.hoisted(() => {
         auth: {
             mfa,
             getSession: vi.fn(async () => ({ data: { session: { access_token: 'tok', user: { id: 'u1' } } }, error: null })),
+            getUser: vi.fn(async () => ({ data: { user: { id: 'u1', factors: [{ status: 'verified' }] } }, error: null })),
+            refreshSession: vi.fn(async () => ({ data: { session: { access_token: 'tok2', user: { id: 'u1', user_metadata: {}, app_metadata: { providers: ['twitch'] } } } }, error: null })),
             onAuthStateChange: vi.fn(() => ({ data: { subscription: { unsubscribe: vi.fn() } } })),
         },
         rpc: vi.fn(() => ({ abortSignal: async () => ({ data: [], error: null }) })),
@@ -22,14 +24,12 @@ const { mfa, client, getSupabase } = vi.hoisted(() => {
     return { mfa, client, getSupabase: vi.fn(async () => client) };
 });
 vi.mock('../../../src/lib/supabase', () => ({ getSupabase }));
-vi.mock('../../../src/features/favorites/cloudSync/syncEngine', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('../../../src/features/favorites/cloudSync/syncEngine')>()),
-    syncNow: vi.fn(async () => true),
-}));
 
 import { AccountSection } from '../../../src/features/auth/AccountSection';
+import { MfaPrompt } from '../../../src/features/auth/TwoFactor';
+import { LoginPage } from '../../../src/components/Pages/LoginPage';
 import { useAuthStore } from '../../../src/features/auth/authStore';
-import { useSyncStatus, syncNow } from '../../../src/features/favorites/cloudSync/syncEngine';
+import { useSyncStatus } from '../../../src/features/favorites/cloudSync/syncEngine';
 
 const t = (key: string, o: Record<string, unknown> = {}) => String(i18n.t(key, { ns: 'common', ...o }));
 const CODES = ['AAAAA-BBBBB', 'CCCCC-DDDDD'];
@@ -53,7 +53,7 @@ beforeEach(async () => {
     mfa.enroll.mockReset().mockResolvedValue({ data: { id: 'f1', totp: { qr_code: 'data:image/svg+xml;utf-8,<svg/>', secret: 'SECRET234' } }, error: null });
     mfa.challengeAndVerify.mockReset().mockResolvedValue({ data: {}, error: null });
     mfa.unenroll.mockClear();
-    vi.mocked(syncNow).mockClear();
+    client.auth.refreshSession.mockClear();
     useAuthStore.setState({ status: 'authed', user: { id: 'u1', displayName: 'Jane', providers: ['email', 'twitch', 'google'] }, signInError: null });
     useSyncStatus.setState({ state: 'ok' });
 });
@@ -113,11 +113,12 @@ describe('啟用', () => {
         expect(await screen.findByText(CODES[0])).toBeTruthy();
         expect(mfa.unenroll).not.toHaveBeenCalled();
     });
-    it('取消後重新查狀態：上次確認其實成功時顯示要先驗證', async () => {
+    it('取消後重新查狀態：上次確認其實成功時變成登入未完成', async () => {
         await startEnroll();
         server.mfaRequired = true;
+        client.auth.refreshSession.mockRejectedValueOnce(new Error('offline'));
         fireEvent.click(screen.getByRole('button', { name: t('auth.cancel') }));
-        expect(await screen.findByText(t('auth.tfa_locked'))).toBeTruthy();
+        expect(await screen.findByText(t('auth.mfa_needs_toast'))).toBeTruthy();
     });
     it('換成另一個帳號：不留上一個帳號的備援碼', async () => {
         await startEnroll();
@@ -175,47 +176,51 @@ describe('停用', () => {
     });
 });
 
+const status = () => useAuthStore.getState().status;
+
 describe('登入後還沒輸入驗證碼', () => {
-    beforeEach(() => useSyncStatus.setState({ state: 'needs_mfa' }));
+    beforeEach(() => useAuthStore.setState({ status: 'mfa', user: null }));
     const recover = async (code: string) => {
-        render(<AccountSection />);
+        render(<MfaPrompt />);
         fireEvent.click(screen.getByRole('button', { name: t('auth.tfa_use_backup') }));
         fireEvent.change(await screen.findByLabelText(t('auth.tfa_backup_code')), { target: { value: code } });
         fireEvent.click(screen.getByRole('button', { name: t('auth.tfa_recover') }));
     };
-    it('T3 不查狀態、不顯示啟用或停用，只提示先驗證', () => {
+    it('T3 帳號區不顯示名稱、登入方式與兩步驟驗證，只有繼續登入與取消', () => {
         render(<AccountSection />);
-        expect(screen.getByText(t('auth.tfa_locked'))).toBeTruthy();
-        expect(screen.queryByRole('button', { name: t('auth.tfa_enable') })).toBeNull();
+        expect(screen.getAllByRole('button').map(b => b.textContent)).toEqual([t('auth.mfa_needs_toast_action'), t('auth.sign_in_cancel')]);
+        expect(screen.queryByText(t('auth.link_title'))).toBeNull();
+        expect(screen.queryByText('Jane')).toBeNull();
         expect(fetch).not.toHaveBeenCalled();
     });
-    it('T6 備援碼正確：送出救回並立刻重新同步', async () => {
+    it('T6 備援碼正確：送出救回，換新 session 後算登入完成', async () => {
         server.post = () => json({ ok: true });
         await recover('aaaaa-bbbbb');
-        await waitFor(() => expect(syncNow).toHaveBeenCalledTimes(1));
+        await waitFor(() => expect(status()).toBe('authed'));
         expect(posts).toEqual([{ action: 'recover', code: 'aaaaa-bbbbb' }]);
     });
     it.each([
         ['碼錯', 400, 'invalid_code', 'auth.tfa_backup_wrong'],
         ['次數用完', 429, 'rate_limited', 'auth.tfa_backup_limited'],
         ['服務不可用', 503, 'unavailable', 'auth.tfa_failed'],
-    ])('T7 %s：顯示對應訊息，不同步', async (_n, status, error, key) => {
-        server.post = () => json({ ok: false, error }, status);
+    ])('T7 %s：顯示對應訊息，仍未登入', async (_n, http, error, key) => {
+        server.post = () => json({ ok: false, error }, http);
         await recover('AAAAA-BBBBB');
         expect(await screen.findByText(t(key))).toBeTruthy();
-        expect(syncNow).not.toHaveBeenCalled();
+        expect(status()).toBe('mfa');
     });
-    it('T6 已經不需要驗證（別處解除了）：直接重新同步', async () => {
+    it('T6 已經不需要驗證（別處解除了）：直接算登入完成', async () => {
         server.post = () => json({ ok: false, error: 'not_needed' }, 409);
         await recover('AAAAA-BBBBB');
-        await waitFor(() => expect(syncNow).toHaveBeenCalledTimes(1));
+        await waitFor(() => expect(status()).toBe('authed'));
     });
 });
 
-it('伺服器說要先驗證（畫面還不知道）：重新檢查，讓驗證碼輸入框出現', async () => {
+it('伺服器說要先驗證（畫面還不知道）：變成登入未完成', async () => {
+    client.auth.refreshSession.mockRejectedValueOnce(new Error('offline'));
     server.mfaRequired = true;
     render(<AccountSection />);
-    await waitFor(() => expect(syncNow).toHaveBeenCalled());
+    await waitFor(() => expect(status()).toBe('mfa'));
 });
 
 describe('帳號卡片', () => {
@@ -230,7 +235,7 @@ describe('帳號卡片', () => {
     });
     it.each([['provider_email_needs_verification', 'auth.sign_in_failed'], ['unexpected_failure', 'auth.sign_in_failed_autolink']])('登入失敗 %s 顯示 %s', (code, key) => {
         useAuthStore.setState({ status: 'anon', user: null, signInError: code });
-        render(<AccountSection />);
+        render(<LoginPage />);
         expect(screen.getByRole('alert').textContent).toBe(t(key));
     });
     it('刪除帳號：處理中不能重複按', async () => {

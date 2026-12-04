@@ -7,11 +7,12 @@ vi.mock('../../../../src/features/favorites/cloudSync/remote', () => ({
     fetchAll: vi.fn(),
     applyChanges: vi.fn(),
     needsMfa: vi.fn(),
-    verifyMfa: vi.fn(),
 }));
 
-import { fetchAll, applyChanges, needsMfa, verifyMfa } from '../../../../src/features/favorites/cloudSync/remote';
-import { syncNow, notifyLocalChange, useSyncStatus, verifyMfaAndSync } from '../../../../src/features/favorites/cloudSync/syncEngine';
+vi.mock('../../../../src/lib/supabase', () => ({ getSupabase: vi.fn(async () => null) }));
+
+import { fetchAll, applyChanges, needsMfa } from '../../../../src/features/favorites/cloudSync/remote';
+import { syncNow, notifyLocalChange, useSyncStatus } from '../../../../src/features/favorites/cloudSync/syncEngine';
 import { useAuthStore } from '../../../../src/features/auth/authStore';
 
 const fav = (id: string): FavoriteStream => ({
@@ -37,7 +38,6 @@ beforeEach(() => {
     vi.mocked(applyChanges).mockResolvedValue(true);
     vi.mocked(needsMfa).mockReset();
     vi.mocked(needsMfa).mockResolvedValue(false);
-    vi.mocked(verifyMfa).mockReset();
     useSyncStatus.setState({ state: 'idle' });
 });
 afterEach(() => {
@@ -49,7 +49,7 @@ afterEach(() => {
 });
 
 describe('syncEngine × 2FA', () => {
-    it('M1 需要 2FA 時不讀寫雲端並標記 needs_mfa', async () => {
+    it('M1 需要 2FA 時不讀寫雲端並改成登入未完成', async () => {
         login();
         setLocal({ ...empty, favorites: [fav('A')] });
         vi.mocked(needsMfa).mockResolvedValue(true);
@@ -58,7 +58,7 @@ describe('syncEngine × 2FA', () => {
 
         expect(fetchAll).not.toHaveBeenCalled();
         expect(applyChanges).not.toHaveBeenCalled();
-        expect(status()).toBe('needs_mfa');
+        expect(useAuthStore.getState()).toMatchObject({ status: 'mfa', user: null });
         expect(readIds('favoriteStreams')).toEqual(['A']);
     });
 
@@ -88,40 +88,6 @@ describe('syncEngine × 2FA', () => {
         expect(status()).toBe('ok');
     });
 
-    it('M3 驗證成功後立即同步', async () => {
-        login();
-        setLocal({ ...empty, favorites: [fav('A')] });
-        vi.mocked(needsMfa).mockResolvedValue(true);
-        await syncNow();
-        expect(status()).toBe('needs_mfa');
-
-        vi.mocked(verifyMfa).mockResolvedValue(true);
-        vi.mocked(needsMfa).mockResolvedValue(false);
-        vi.mocked(fetchAll).mockResolvedValue({ ...empty, favorites: [fav('B')] });
-
-        expect(await verifyMfaAndSync('123456')).toBe(true);
-
-        expect(verifyMfa).toHaveBeenCalledWith('123456');
-        expect(fetchAll).toHaveBeenCalledTimes(1);
-        expect(readIds('favoriteStreams')).toEqual(['A', 'B']);
-        expect(status()).toBe('ok');
-    });
-
-    it('M4 驗證失敗不同步', async () => {
-        login();
-        setLocal({ ...empty, favorites: [fav('A')] });
-        vi.mocked(needsMfa).mockResolvedValue(true);
-        await syncNow();
-
-        vi.mocked(verifyMfa).mockResolvedValue(false);
-
-        expect(await verifyMfaAndSync('000000')).toBe(false);
-
-        expect(verifyMfa).toHaveBeenCalledWith('000000');
-        expect(fetchAll).not.toHaveBeenCalled();
-        expect(status()).toBe('needs_mfa');
-    });
-
     it('M8 同步失敗後的本機改動改走完整同步、重新判斷 2FA', async () => {
         login();
         localStorage.setItem(SNAP, JSON.stringify({ ...empty, favorites: [fav('A'), fav('B')] }));
@@ -137,7 +103,7 @@ describe('syncEngine × 2FA', () => {
         await vi.advanceTimersByTimeAsync(3100);
 
         expect(applyChanges).not.toHaveBeenCalled();
-        expect(status()).toBe('needs_mfa');
+        expect(useAuthStore.getState()).toMatchObject({ status: 'mfa', user: null });
     });
 
     it('M9 同步失敗後本機沒有實質改動時不重新下載', async () => {
@@ -159,13 +125,13 @@ describe('syncEngine × 2FA', () => {
         expect(applyChanges).not.toHaveBeenCalled();
     });
 
-    it('M5 needs_mfa 時本機改動不推', async () => {
+    it('M5 登入未完成時本機改動不推', async () => {
         login();
         localStorage.setItem(SNAP, JSON.stringify({ ...empty, favorites: [fav('A')] }));
         setLocal({ ...empty, favorites: [fav('A')] });
         vi.mocked(needsMfa).mockResolvedValue(true);
         await syncNow();
-        expect(status()).toBe('needs_mfa');
+        expect(useAuthStore.getState()).toMatchObject({ status: 'mfa', user: null });
 
         setLocal({ ...empty, favorites: [fav('A'), fav('N')] });
         vi.useFakeTimers();
