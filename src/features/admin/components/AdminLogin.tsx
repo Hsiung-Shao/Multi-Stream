@@ -74,7 +74,11 @@ export function AdminLogin({ supabase, onSuccess }: AdminLoginProps) {
                 return;
             }
 
-            // 無需 MFA(未綁定驗證器)→ 直接完成
+            if (aal.currentLevel !== 'aal2') {
+                // 已登入但沒有驗證器:資料庫不給管理權,先去啟用(不登出,到設定頁可直接啟用)
+                setError('管理後台要先啟用兩步驟驗證:請到「設定 → 帳號」啟用後再回來');
+                return;
+            }
             onSuccess();
         } catch {
             setError('登入時發生錯誤，請稍後再試');

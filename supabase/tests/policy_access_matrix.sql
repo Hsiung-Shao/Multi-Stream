@@ -1,5 +1,5 @@
--- RLS 存取矩陣守門測試：鎖住 5 張表在 8 種身分下的 SELECT／INSERT／UPDATE／DELETE 結果。
--- 合併 policy、把 is_admin／has_verified_mfa／auth_is_aal2／auth_trust_level 搬到 private schema 之後，結果必須完全不變；改動前後都應全綠。
+-- RLS 存取矩陣守門測試：鎖住 9 張表在 8 種身分下的 SELECT／INSERT／UPDATE／DELETE 結果。
+-- 20261204130000 起：管理者／審核者沒到 aal2 一律當一般使用者（admin_nomfa_aal1、mod_nomfa_aal1 不得有任何管理權）。
 -- 執行：docker exec -i supabase_db_multi-stream psql -U postgres -v ON_ERROR_STOP=1 < supabase/tests/policy_access_matrix.sql
 -- 整檔在一個交易內，結尾 ROLLBACK。有任何格子不符，最後一次 RAISE EXCEPTION 列出全部差異；全符則印 NOTICE PASS。
 -- 每格 = 「S看到幾列,I是否可新增,U更新幾列,D刪除幾列」（只算 zz 測資列）；I/U/D 的 DML 都在子交易內執行後回滾，互不影響。
@@ -49,6 +49,10 @@ INSERT INTO public.vtuber_contributions (action, payload, status, submitted_by) 
   ('add', '{"name":"zz other"}', 'approved', 'zz-someone');
 
 
+INSERT INTO public.feedbacks (feedback_type, content) VALUES ('other', 'zz 意見');
+INSERT INTO public.system_logs (level, source, message) VALUES ('info', 'zz', 'zz 紀錄');
+INSERT INTO public.vtubers (name, nationality, slug) VALUES ('zz vtuber', 'TW', 'zz-vtuber');
+
 \echo '測資建立完成'
 
 -- ───────────── 矩陣 ─────────────
@@ -81,7 +85,15 @@ DECLARE
       '1,N,0,0;1,N,0,0;1,N,0,0;2,Y,2,2;1,N,0,0;1,N,0,0;1,N,0,0;1,N,0,0'],
     ARRAY['vtuber_contributions', $w$payload->>'name' like 'zz%'$w$,
       $i$insert into public.vtuber_contributions (action, payload, status) values ('add', '{"name":"zz ins"}', 'pending')$i$,
-      '0,N,0,0;1,N,0,0;0,N,0,0;2,N,2,0;2,N,2,0;2,N,2,0;0,N,0,0;2,N,2,0']
+      '0,N,0,0;1,N,0,0;0,N,0,0;2,N,2,0;0,N,0,0;0,N,0,0;0,N,0,0;2,N,2,0'],
+    ARRAY['feedbacks', $w$content like 'zz%'$w$, '',
+      '0,-,0,0;0,-,0,0;0,-,0,0;1,-,1,1;0,-,0,0;0,-,0,0;0,-,0,0;0,-,0,0'],
+    ARRAY['system_logs', $w$message like 'zz%'$w$, '',
+      '0,-,0,0;0,-,0,0;0,-,0,0;1,-,0,0;0,-,0,0;0,-,0,0;0,-,0,0;0,-,0,0'],
+    ARRAY['vtubers', $w$name like 'zz%'$w$, '',
+      '1,-,0,0;1,-,0,0;1,-,0,0;1,-,1,1;1,-,0,0;1,-,0,0;1,-,0,0;1,-,0,0'],
+    ARRAY['user_profiles', $w$display_name like 'zz%'$w$, '',
+      '0,-,0,0;1,-,1,0;0,-,0,0;5,-,1,0;1,-,1,0;1,-,1,0;0,-,0,0;1,-,1,0']
   ];
 
   ident text; parts text[]; t_name text; t_where text; t_ins text; expect text[];
@@ -96,7 +108,7 @@ BEGIN
     t_name := tbls[j][1]; t_where := tbls[j][2]; t_ins := tbls[j][3];
     expect := string_to_array(tbls[j][4], ';');
     -- UPDATE 用「把某欄設成自己」，不改資料也會經過 RLS 與觸發器
-    upd_col := CASE t_name WHEN 'vtuber_categories' THEN 'name' WHEN 'vtuber_contributions' THEN 'action' ELSE 'title' END;
+    upd_col := CASE t_name WHEN 'vtuber_categories' THEN 'name' WHEN 'vtuber_contributions' THEN 'action' WHEN 'feedbacks' THEN 'content' WHEN 'system_logs' THEN 'message' WHEN 'vtubers' THEN 'name' WHEN 'user_profiles' THEN 'display_name' ELSE 'title' END;
     report := '';
 
     FOR i IN 1 .. array_length(idents, 1) LOOP
@@ -114,10 +126,12 @@ BEGIN
       -- INSERT：RLS 擋下（42501）記 N；成功記 Y；子交易一律回滾
       cur_i := 'N';
       BEGIN
+        IF t_ins = '' THEN RAISE EXCEPTION USING ERRCODE = 'ZZ002', MESSAGE = 'zz_skip'; END IF;
         EXECUTE t_ins;
         cur_i := 'Y';
         RAISE EXCEPTION USING ERRCODE = 'ZZ001', MESSAGE = 'zz_rollback';
       EXCEPTION WHEN SQLSTATE 'ZZ001' THEN NULL;
+                WHEN SQLSTATE 'ZZ002' THEN cur_i := '-';
                 WHEN insufficient_privilege THEN cur_i := 'N';
       END;
 
@@ -158,7 +172,7 @@ BEGIN
   IF diffs <> '' THEN
     RAISE EXCEPTION E'存取矩陣有 % 格不符：%', (length(diffs) - length(replace(diffs, E'\n', ''))), diffs;
   END IF;
-  RAISE NOTICE 'PASS 存取矩陣：5 表 × 8 身分 全數符合';
+  RAISE NOTICE 'PASS 存取矩陣：9 表 × 8 身分 全數符合';
 END $$;
 
 ROLLBACK;

@@ -17,16 +17,14 @@ const queryClient = new QueryClient({
 
 type AuthState = 'loading' | 'login' | 'authenticated';
 
-// 通過條件:有 session 且 AAL 已達標(未綁定 MFA 時 aal1 即可;已綁定 MFA 時必須升到 aal2)。
-// 對應 feedbacks 的 RLS restrictive policy:已驗證 MFA 的 admin 需 aal2 才能讀寫。
+// 通過條件:有 session 且已是 aal2(沒啟用兩步驟驗證也不行)。對應資料庫 private.is_admin():aal1 一律不算管理者。
 async function isFullyAuthenticated(client: SupabaseClient): Promise<boolean> {
     const { data: { session } } = await client.auth.getSession();
     if (!session) return false;
 
     const { data: aal, error } = await client.auth.mfa.getAuthenticatorAssuranceLevel();
-    if (error || !aal) return true; // 無法判定時不阻擋(沿用 session 存在即視為通過)
-    if (aal.nextLevel === 'aal2' && aal.currentLevel !== 'aal2') return false;
-    return true;
+    if (error || !aal) return true; // 無法判定時不阻擋,權限仍由資料庫把關
+    return aal.currentLevel === 'aal2';
 }
 
 export function AdminPage() {
