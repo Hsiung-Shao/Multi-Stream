@@ -1,5 +1,3 @@
-import { Download, Upload, ShieldCheck, AlertTriangle, History } from 'lucide-react';
-import { Button } from '../../../components/ui/button';
 import { useTranslation } from 'react-i18next';
 import { backupService } from '../../backup/index';
 import { sanitizeCustomLayouts } from '../../backup/customLayoutsBackup';
@@ -46,7 +44,7 @@ interface BackupSectionProps {
     onError: (message: string) => void;
 }
 
-/** 備份的三個動作（下載、匯入、併入換帳號前的備份）：收藏管理的備份分頁與設定頁共用 */
+/** 備份的三個動作（下載、匯入、併入換帳號前的備份），給設定的「匯入與備份」用 */
 export function useBackupActions({ onSuccess, onError }: BackupSectionProps) {
     const { t } = useTranslation(['favorites', 'common']);
     const [isProcessing, setIsProcessing] = useState(false);
@@ -112,97 +110,4 @@ export function useBackupActions({ onSuccess, onError }: BackupSectionProps) {
     };
 
     return { isProcessing, switchBackups, handleMergeSwitchBackup, handleExportJSON, handleImportJSON };
-}
-
-export function BackupSection(props: BackupSectionProps) {
-    const { t } = useTranslation(['favorites', 'common']);
-    const { isProcessing, switchBackups, handleMergeSwitchBackup, handleExportJSON, handleImportJSON } = useBackupActions(props);
-
-    return (
-        <div className="flex-1 flex flex-col gap-8 max-w-2xl mx-auto w-full py-4 overflow-y-auto pr-4">
-            {/* Export Section */}
-            <div className="p-8 rounded-3xl border border-border bg-card">
-                <div className="flex items-center gap-4 mb-6">
-                    <div className="p-3 rounded-2xl bg-purple-500/10 text-purple-500">
-                        <Download className="size-6" />
-                    </div>
-                    <div>
-                        <h3 className="text-xl font-bold font-normal text-foreground">{t('export')}</h3>
-                        <p className="text-sm text-muted-foreground">{t('backup.export_desc')}</p>
-                    </div>
-                </div>
-
-                <div className="space-y-4">
-                    <div className="p-4 rounded-xl flex items-start gap-3 bg-muted/50">
-                        <ShieldCheck className="size-5 text-green-500 mt-0.5" />
-                        <p className="text-xs text-muted-foreground leading-relaxed">
-                            {t('backup.export_helper')}
-                        </p>
-                    </div>
-                    <Button
-                        onClick={handleExportJSON}
-                        className="w-full bg-purple-600 hover:bg-purple-700 text-white h-12 rounded-xl text-md font-medium"
-                    >
-                        {t('backup.export_btn')}
-                    </Button>
-                </div>
-            </div>
-
-            {/* Import Section */}
-            <div className="p-8 rounded-3xl border border-dashed border-border bg-muted/30">
-                <div className="flex items-center gap-4 mb-6">
-                    <div className="p-3 rounded-2xl bg-blue-500/10 text-blue-500">
-                        <Upload className="size-6" />
-                    </div>
-                    <div>
-                        <h3 className="text-xl font-bold font-normal text-foreground">{t('import')}</h3>
-                        <p className="text-sm text-muted-foreground">{t('backup.import_desc')}</p>
-                    </div>
-                </div>
-
-                <div className="space-y-4">
-                    <div className="p-4 rounded-xl flex items-start gap-3 bg-red-500/5 border border-red-500/15">
-                        <AlertTriangle className="size-5 text-red-500 mt-0.5" />
-                        <p className="text-xs text-red-500 font-medium leading-relaxed">
-                            {t('backup.import_warning_detail')}
-                        </p>
-                    </div>
-                    <Button
-                        onClick={handleImportJSON}
-                        disabled={isProcessing}
-                        variant="outline"
-                        className="w-full h-12 rounded-xl text-md font-medium border-border hover:bg-accent"
-                    >
-                        {isProcessing ? t('backup.processing') : t('backup.select_file')}
-                    </Button>
-                </div>
-            </div>
-
-            {switchBackups.length > 0 && (
-                <div className="p-8 rounded-3xl border border-border bg-card">
-                    <div className="flex items-center gap-4 mb-6">
-                        <div className="p-3 rounded-2xl bg-muted text-muted-foreground">
-                            <History className="size-6" />
-                        </div>
-                        <div>
-                            <h3 className="text-xl font-normal text-foreground">{t('backup.switch_title')}</h3>
-                            <p className="text-sm text-muted-foreground">{t('backup.switch_desc')}</p>
-                        </div>
-                    </div>
-                    <ul className="space-y-2">
-                        {switchBackups.map(b => (
-                            <li key={b.key} className="flex items-center justify-between gap-4 rounded-xl bg-muted/50 px-4 py-3">
-                                <span className="text-sm text-foreground tabular-nums">
-                                    {new Date(b.savedAt).toLocaleString()} · {t('backup.switch_count', { count: b.favoritesCount })}
-                                </span>
-                                <Button type="button" variant="outline" size="sm" onClick={() => handleMergeSwitchBackup(b)}>
-                                    {t('backup.switch_merge')}
-                                </Button>
-                            </li>
-                        ))}
-                    </ul>
-                </div>
-            )}
-        </div>
-    );
 }

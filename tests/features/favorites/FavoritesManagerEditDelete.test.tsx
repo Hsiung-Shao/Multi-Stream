@@ -1,5 +1,5 @@
 // 收藏管理「編輯收藏」對話框的刪除鈕：先確認，確認後刪除並關閉；取消則不變
-import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import i18n from '../../../src/i18n/i18n';
 import type { FavoriteStream } from '../../../src/features/favorites/types';
@@ -25,6 +25,12 @@ const openEditDialog = async () => {
 };
 const deleteButton = (dialog: HTMLElement) =>
     within(dialog).getByRole('button', { name: i18n.t('common:common.delete') });
+// 按刪除後跳出的站內確認框
+const answer = async (key: 'common:common.delete' | 'common:common.cancel') => {
+    const confirmBox = await screen.findByRole('alertdialog', { name: i18n.t('favorites:confirmDelete') });
+    fireEvent.click(within(confirmBox).getByRole('button', { name: i18n.t(key) }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+};
 
 beforeAll(async () => { await i18n.changeLanguage('zh-TW'); });
 beforeEach(() => {
@@ -33,16 +39,15 @@ beforeEach(() => {
     localStorage.setItem('favoriteCategories', '[]');
     localStorage.setItem('preference_tags', '[]');
 });
-afterEach(() => { vi.restoreAllMocks(); });
 
 describe('編輯收藏對話框的刪除鈕', () => {
     it('確認刪除：收藏移除、清單更新、對話框關閉', async () => {
-        const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
         const dialog = await openEditDialog();
 
         fireEvent.click(deleteButton(dialog));
+        expect(storedIds()).toEqual(['a', 'b']);
+        await answer('common:common.delete');
 
-        expect(confirmSpy).toHaveBeenCalledTimes(1);
         expect(storedIds()).toEqual(['b']);
         await waitFor(() => {
             expect(screen.queryByRole('dialog', { name: i18n.t('favorites:editFavorite') })).toBeNull();
@@ -52,12 +57,11 @@ describe('編輯收藏對話框的刪除鈕', () => {
     });
 
     it('取消確認：收藏保留、對話框維持開啟', async () => {
-        const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
         const dialog = await openEditDialog();
 
         fireEvent.click(deleteButton(dialog));
+        await answer('common:common.cancel');
 
-        expect(confirmSpy).toHaveBeenCalledTimes(1);
         expect(storedIds()).toEqual(['a', 'b']);
         expect(screen.getByRole('dialog', { name: i18n.t('favorites:editFavorite') })).toBe(dialog);
     });

@@ -31,8 +31,6 @@ export default {
   // Navigation
   favoritesManager: '즐겨찾기 관리',
   favoritesManagerDesc: '즐겨찾기한 방송, 태그, 설정을 관리합니다',
-  myFavorites: '즐겨찾기',
-  batchImport: '일괄 가져오기',
   settings: '설정',
   categoryManagement: '즐겨찾기 리스트',
   manageCategories: '리스트 관리',
@@ -59,7 +57,6 @@ export default {
   streamName: '이름 (선택)',
   category: '리스트',
   categories: '리스트',
-  'navigation': '내비게이션',
   'confirmDeleteTagDesc': '태그를 삭제하면 모든 즐겨찾기에서 제거됩니다.',
   uncategorized: '미분류',
   cancel: '취소',
@@ -83,7 +80,6 @@ export default {
   noCategories: '리스트가 없습니다',
 
   // Backup
-  backup: '백업 및 복원',
   backupTitle: '백업 및 복원',
   backupDesc: '데이터 내보내기 또는 가져오기',
   export: '백업 내보내기',
@@ -102,13 +98,11 @@ export default {
   'backup.switch_merge': '현재 즐겨찾기에 합치기',
   'backup.switch_merged': '즐겨찾기 {{count}}개를 합쳤습니다',
   'settingsPage.version': '버전',
-  'settingsPage.backup_desc': '즐겨찾기, 레이아웃, 설정을 내려받거나 가져옵니다. 가져오면 이 기기의 데이터는 바뀌지만 클라우드 즐겨찾기는 삭제되지 않습니다',
-  'settingsPage.backup_file': '백업 파일',
   'settingsPage.back_to_canvas': '캔버스로 돌아가기',
   'settingsPage.open_page': '별도 페이지로 열기',
   'settingsPage.open_page_hint': '캔버스를 벗어나며, 돌아오면 방송이 다시 로드됩니다',
   'settingsPage.nav_about': '정보',
-  'settingsPage.nav_data': '데이터와 백업',
+  'settingsPage.nav_data': '가져오기와 백업',
   'settingsPage.nav_playback': '재생',
   'settingsPage.nav_appearance': '화면',
   'settingsPage.nav_account': '계정',
@@ -127,7 +121,7 @@ export default {
   'backup.export_helper': '가장 안전한 백업 방법입니다. 이 파일을 외장 드라이브나 클라우드에 저장하여 다른 컴퓨터에서 구성을 복원할 수 있습니다.',
   'backup.export_btn': '백업 파일 다운로드 (.json)',
   'backup.import_desc': '이전 백업 JSON 파일에서 데이터를 복원합니다.',
-  'backup.import_warning_detail': '경고: 가져오기는 즐겨찾기, 태그 및 레이아웃을 포함하여 브라우저의 모든 현재 데이터를 "완전히 덮어씁니다". 가져오기 후 페이지가 자동으로 새로 고침됩니다.',
+  'backup.import_warning_detail': '가져오면 이 기기의 즐겨찾기, 태그, 레이아웃 설정이 교체됩니다. 클라우드의 즐겨찾기는 삭제되지 않습니다. 가져온 뒤 페이지가 자동으로 새로 고쳐집니다.',
   'backup.processing': '처리 중, 새로고침 준비 중...',
   'backup.select_file': '파일 선택 및 복원',
 
@@ -146,7 +140,7 @@ export default {
   'settings.clear_all_data_desc': '이 브라우저에 저장된 즐겨찾기, 레이아웃, 설정 및 자동 백업을 삭제합니다',
   'settings.clear_all_data_button': '삭제',
   'settings.clear_all_data_confirm_title': '모든 데이터를 삭제할까요?',
-  'settings.clear_all_data_confirm_desc': '즐겨찾기, 리스트, 태그, 사용자 레이아웃, 설정 및 자동 백업(localStorage 및 IndexedDB)을 삭제한 뒤 페이지를 다시 불러옵니다. 되돌릴 수 없으니 먼저 「백업 및 복원」에서 파일을 내보내는 것을 권장합니다. 열려 있는 이 사이트의 다른 탭도 닫아 주세요.',
+  'settings.clear_all_data_confirm_desc': '즐겨찾기, 리스트, 태그, 사용자 레이아웃, 설정 및 자동 백업(localStorage 및 IndexedDB)을 삭제한 뒤 페이지를 다시 불러옵니다. 되돌릴 수 없으니 먼저 「가져오기와 백업」에서 파일을 내보내는 것을 권장합니다. 열려 있는 이 사이트의 다른 탭도 닫아 주세요.',
   'group.ungrouped': '미분류',
 
   // Placeholders
@@ -158,7 +152,6 @@ export default {
   'batchImportPlaceholder': 'Twitch 채널 URL을 한 줄에 하나씩 입력하세요.\n예:\nhttps://www.twitch.tv/shroud\nhttps://www.twitch.tv/ninja',
 
   // Twitch
-  twitchIntegration: 'Twitch 가져오기',
   connectTwitch: 'Twitch 연결',
   disconnectTwitch: '연결 해제',
   twitchConnectDescription: 'Twitch 계정을 연결하여 팔로우 중인 채널을 가져옵니다.',
@@ -200,7 +193,6 @@ export default {
   'layout_manager.confirm_update': '현재 레이아웃으로 "{{name}}"을(를) 덮어쓰시겠습니까?',
   'layout_manager.no_layouts': '사용자 지정 레이아웃 없음',
   'layout_manager.no_layouts_desc': '창 위치를 조정한 후 템플릿으로 저장할 수 있습니다.',
-  'sidebar.version_history': '업데이트 기록',
 
   // Add/Edit Favorite Dialog (Phase 3 redesign)
   addFavoriteDesc: '채널 URL을 붙여넣으면 플랫폼이 자동으로 인식됩니다',
@@ -264,5 +256,38 @@ export default {
   'refreshDoneChanged': '방송 상태를 갱신했습니다. {{count}}개 채널이 바뀌었습니다.',
   'refreshDoneNoChange': '방송 상태가 최신입니다.',
   'refreshDeferred': 'YouTube 채널 {{count}}개는 다음 차례에 확인합니다.',
+  // 收藏管理與設定改版
+  'allFavorites': '모든 즐겨찾기',
+  'settingsNav.playback_sub': '켜진 항목 {{count}}개',
+  'settingsNav.data_sub': 'Twitch, 링크, 백업 파일',
+  'settingsNav.about_sub': 'v{{version}} · 버전 기록',
+  'settingsNav.signed_out': '로그인하지 않음',
+  'settingsNav.mfa': '인증 코드 입력 대기',
+  'io.import_title': '즐겨찾기 가져오기',
+  'io.export_title': '내보내기 및 복원',
+  'io.device_title': '이 기기의 데이터',
+  'io.source': '가져올 위치',
+  'io.src_twitch': 'Twitch 팔로우 목록',
+  'io.src_url': '링크 붙여넣기',
+  'io.src_file': '백업 파일',
+  'batchImportProcessing': '처리 중입니다. 잠시만 기다려 주세요...',
+  'twitchImport.search': '채널 검색',
+  'twitchImport.selected': '{{count}}개 선택됨',
+  'twitchImport.use_account': '이 사이트에 로그인한 Twitch 계정 사용',
+  'twitchImport.no_relogin': '{{login}} · 다시 로그인할 필요 없음',
+  'twitchImport.upgrade_title': '현재 Twitch 로그인으로는 아직 팔로우 목록을 읽을 수 없습니다',
+  'twitchImport.upgrade_desc': '한 번만 승인하면 이후 가져올 때 다시 로그인할 필요가 없습니다.',
+  'twitchImport.upgrade_btn': '팔로우 목록 읽기 허용',
+  'twitchImport.auth_failed': 'Twitch 승인을 시작하지 못했습니다. 다시 시도해 주세요.',
+  'twitchImport.load_failed': '팔로우 목록을 불러오지 못했습니다.',
+  'twitchImport.retry': '다시 시도',
+  'selectedCount': '{{count}}개 선택됨',
+  'batchUpdated': '즐겨찾기 {{count}}개를 업데이트했습니다',
+  'selectItem': '{{name}} 선택',
+  'live': '방송 중',
+  'offline': '오프라인',
+  'addToCanvas': '캔버스에 추가',
+  'urlPlaceholder': 'twitch.tv/shroud 또는 youtube.com/@...',
+  'layout_manager.more': '{{name}} 추가 작업',
 };
 

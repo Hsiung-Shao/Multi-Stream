@@ -22,7 +22,8 @@ export const useAuthStore = create<{ status: 'unknown' | 'anon' | 'mfa' | 'authe
 
 const SESSION_TIMEOUT_MS = 2000;
 // 登入與綁定 Twitch 都要的權限：聊天讀寫（合併聊天室發言）＋ user:read:emotes（貼圖選單列出自己的訂閱貼圖）
-const TWITCH_SCOPES = 'chat:read chat:edit user:read:emotes';
+// ＋ user:read:follows（匯入追蹤清單沿用這次登入，不用另外連接）
+const TWITCH_SCOPES = 'chat:read chat:edit user:read:emotes user:read:follows';
 // 切回頁面最多每分鐘查一次 session，避免頻繁切分頁時一直打 Supabase
 const ALIVE_CHECK_MS = 60_000;
 
@@ -193,7 +194,6 @@ export async function signIn(provider: AuthProvider): Promise<void> {
         provider,
         options: {
             redirectTo: window.location.href.split('#')[0],
-            // Twitch 多要聊天讀寫權限（合併聊天室發言）與 user:read:emotes（貼圖選單列出自己的訂閱貼圖）
             ...(provider === 'twitch' ? { scopes: TWITCH_SCOPES } : {}),
         },
     });

@@ -7,30 +7,25 @@ interface LayoutPreviewProps {
     className?: string;
 }
 
+/** 版型縮圖（16:9）：串流槽紫色淡底、聊天室槽另一種底色 */
 export const LayoutPreview: React.FC<LayoutPreviewProps> = ({ slots, className }) => {
     const maxH = Math.max(...slots.map(s => s.y + s.h), 24);
 
     return (
-        <div
-            className={cn("relative w-full bg-muted/20 border rounded-md overflow-hidden", className)}
-            style={{
-                aspectRatio: `24 / ${maxH}`,
-            }}
-        >
+        <div aria-hidden="true" className={cn('relative aspect-video w-full overflow-hidden rounded-lg border border-border bg-background', className)}>
             {slots.map((slot, i) => (
                 <div
                     key={i}
-                    className={cn(
-                        "absolute border border-primary/20 bg-primary/10",
-                        slot.type === 'chat' ? "bg-secondary/20 border-secondary/30" : ""
-                    )}
+                    className="absolute p-px"
                     style={{
                         left: `${(slot.x / 24) * 100}%`,
                         top: `${(slot.y / maxH) * 100}%`,
                         width: `${(slot.w / 24) * 100}%`,
                         height: `${(slot.h / maxH) * 100}%`,
                     }}
-                />
+                >
+                    <div className={cn('size-full rounded-[3px] border', slot.type === 'chat' ? 'border-border bg-muted' : 'border-purple-500/45 bg-purple-500/25')} />
+                </div>
             ))}
         </div>
     );

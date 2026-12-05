@@ -25,10 +25,20 @@ interface UseTwitchUserReturn {
     hasMore: boolean;
     cursor: string | undefined;
     fetchUser: (token: string) => Promise<void>;
-    fetchFollowedChannels: (token: string, userId: string, nextCursor?: string) => Promise<void>;
-    loadMore: (token: string, userId: string) => Promise<void>;
+    /** clientId：權杖不是本站匯入流程發的（帳號登入的權杖）時，要帶發行它的 Client ID */
+    fetchFollowedChannels: (token: string, userId: string, nextCursor?: string, clientId?: string) => Promise<void>;
+    loadMore: (token: string, userId: string, clientId?: string) => Promise<void>;
     reset: () => void;
 }
+
+const TIMEOUT_MS = 15_000;
+const helix = (url: string, token: string, clientId?: string) => fetch(url, {
+    headers: {
+        'Authorization': `Bearer ${token}`,
+        'Client-Id': clientId || twitchService.getConfig().clientId || '',
+    },
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+});
 
 export function useTwitchUser(): UseTwitchUserReturn {
     const [user, setUser] = useState<TwitchUser | null>(null);
@@ -53,12 +63,7 @@ export function useTwitchUser(): UseTwitchUserReturn {
         setLoading(true);
         setError(null);
         try {
-            const res = await fetch('https://api.twitch.tv/helix/users', {
-                headers: {
-                    'Authorization': `Bearer ${token}`,
-                    'Client-Id': twitchService.getConfig().clientId || '',
-                }
-            });
+            const res = await helix('https://api.twitch.tv/helix/users', token);
 
             if (!res.ok) {
                 throw new Error(`Failed to fetch user: ${res.status}`);
@@ -81,10 +86,10 @@ export function useTwitchUser(): UseTwitchUserReturn {
         }
     }, []);
 
-    const fetchFollowedChannels = useCallback(async (token: string, userId: string, nextCursor?: string) => {
+    const fetchFollowedChannels = useCallback(async (token: string, userId: string, nextCursor?: string, clientId?: string) => {
         if (!token || !userId) return;
         setLoading(true);
-        if (!nextCursor) setError(null);
+        setError(null);
 
         try {
             // 1. Fetch Followed Channels
@@ -95,12 +100,7 @@ export function useTwitchUser(): UseTwitchUserReturn {
                 url.searchParams.append('after', nextCursor);
             }
 
-            const res = await fetch(url.toString(), {
-                headers: {
-                    'Authorization': `Bearer ${token}`,
-                    'Client-Id': twitchService.getConfig().clientId || '',
-                }
-            });
+            const res = await helix(url.toString(), token, clientId);
 
             if (!res.ok) {
                 throw new Error(`Failed to fetch follows: ${res.status}`);
@@ -121,12 +121,7 @@ export function useTwitchUser(): UseTwitchUserReturn {
                 const usersUrl = new URL('https://api.twitch.tv/helix/users');
                 userIds.forEach(id => usersUrl.searchParams.append('id', id));
 
-                const usersRes = await fetch(usersUrl.toString(), {
-                    headers: {
-                        'Authorization': `Bearer ${token}`,
-                        'Client-Id': twitchService.getConfig().clientId || '',
-                    }
-                });
+                const usersRes = await helix(usersUrl.toString(), token, clientId);
 
                 if (usersRes.ok) {
                     const usersData = await usersRes.json();
@@ -153,9 +148,9 @@ export function useTwitchUser(): UseTwitchUserReturn {
         }
     }, []);
 
-    const loadMore = useCallback(async (token: string, userId: string) => {
+    const loadMore = useCallback(async (token: string, userId: string, clientId?: string) => {
         if (cursor) {
-            await fetchFollowedChannels(token, userId, cursor);
+            await fetchFollowedChannels(token, userId, cursor, clientId);
         }
     }, [cursor, fetchFollowedChannels]);
 

@@ -31,8 +31,6 @@ export default {
   // Navigation
   favoritesManager: 'Favorites Manager',
   favoritesManagerDesc: 'Manage your favorite streams, tags, and settings',
-  myFavorites: 'My Favorites',
-  batchImport: 'Batch Import',
   settings: 'Settings',
   categoryManagement: 'Favorites Lists',
   manageCategories: 'Manage Lists',
@@ -71,7 +69,6 @@ export default {
   streamName: 'Name (Optional)',
   category: 'Category',
   categories: 'Categories',
-  'navigation': 'Navigation',
   'confirmDeleteTagDesc': 'Deleting a tag will remove it from all favorites.',
   uncategorized: 'Uncategorized',
   cancel: 'Cancel',
@@ -95,7 +92,6 @@ export default {
   noCategories: 'No categories',
 
   // Backup
-  backup: 'Backup & Restore',
   backupTitle: 'Backup & Restore',
   backupDesc: 'Export or import your data',
   export: 'Export Backup',
@@ -114,13 +110,11 @@ export default {
   'backup.switch_merge': 'Merge into current favorites',
   'backup.switch_merged': 'Merged {{count}} favorites',
   'settingsPage.version': 'Version',
-  'settingsPage.backup_desc': 'Download or import favorites, layouts and settings. Importing replaces the data on this device but never deletes your cloud favorites',
-  'settingsPage.backup_file': 'Backup file',
   'settingsPage.back_to_canvas': 'Back to canvas',
   'settingsPage.open_page': 'Open as a page',
   'settingsPage.open_page_hint': 'Leaves the canvas; streams reload when you go back',
   'settingsPage.nav_about': 'About',
-  'settingsPage.nav_data': 'Data and backup',
+  'settingsPage.nav_data': 'Import and backup',
   'settingsPage.nav_playback': 'Playback',
   'settingsPage.nav_appearance': 'Appearance',
   'settingsPage.nav_account': 'Account',
@@ -139,7 +133,7 @@ export default {
   'backup.export_helper': 'This is the safest way to backup. You can save this file to an external drive or cloud storage to restore your configuration on other computers.',
   'backup.export_btn': 'Download Backup (.json)',
   'backup.import_desc': 'Restore data from a previously backed up JSON file.',
-  'backup.import_warning_detail': 'WARNING: Import will OVERWRITE all current data in your browser, including favorites, tags, and layouts. The page will reload automatically after import.',
+  'backup.import_warning_detail': 'Importing replaces the favorites, tags and layout settings on this device. Your cloud favorites are not deleted. The page reloads automatically afterwards.',
   'backup.processing': 'Processing and refreshing...',
   'backup.select_file': 'Select File and Restore',
 
@@ -159,7 +153,7 @@ export default {
   'settings.clear_all_data_desc': 'Delete the favorites, layouts, settings and automatic backups this site stores in your browser',
   'settings.clear_all_data_button': 'Clear',
   'settings.clear_all_data_confirm_title': 'Clear all data?',
-  'settings.clear_all_data_confirm_desc': 'This deletes your favorites, categories, tags, custom layouts, settings and automatic backups (localStorage and IndexedDB), then reloads the page. This cannot be undone, so consider exporting a file under "Backup & Restore" first. Please also close any other open tabs of this site.',
+  'settings.clear_all_data_confirm_desc': 'This deletes your favorites, categories, tags, custom layouts, settings and automatic backups (localStorage and IndexedDB), then reloads the page. This cannot be undone, so consider exporting a file under "Import and backup" first. Please also close any other open tabs of this site.',
 
   // Placeholders
   'placeholder.search_url': 'Search name or URL...',
@@ -170,7 +164,6 @@ export default {
   'batchImportPlaceholder': 'Enter Twitch channel URLs, one per line.\nExample:\nhttps://www.twitch.tv/shroud\nhttps://www.twitch.tv/ninja',
 
   // Twitch
-  twitchIntegration: 'Twitch Import',
   connectTwitch: 'Connect Twitch',
   disconnectTwitch: 'Disconnect',
   twitchConnectDescription: 'Connect your Twitch account to import followed channels.',
@@ -226,7 +219,6 @@ export default {
   'layout_manager.no_layouts_desc': 'Save your window arrangement as a template.',
 
   // Sidebar
-  'sidebar.version_history': 'Version History',
 
   // Add/Edit Favorite Dialog (Phase 3 redesign)
   addFavoriteDesc: 'Paste a channel URL — the platform is detected automatically',
@@ -265,4 +257,37 @@ export default {
   'refreshDoneChanged': 'Live status updated: {{count}} channel(s) changed.',
   'refreshDoneNoChange': 'Live status is up to date.',
   'refreshDeferred': '{{count}} more YouTube channel(s) will be checked in the next round.',
+  // 收藏管理與設定改版
+  'allFavorites': 'All favorites',
+  'settingsNav.playback_sub': 'Switches on: {{count}}',
+  'settingsNav.data_sub': 'Twitch, links, backup file',
+  'settingsNav.about_sub': 'v{{version}} · Version history',
+  'settingsNav.signed_out': 'Not signed in',
+  'settingsNav.mfa': 'Waiting for verification code',
+  'io.import_title': 'Import favorites',
+  'io.export_title': 'Export and restore',
+  'io.device_title': 'Data on this device',
+  'io.source': 'Import source',
+  'io.src_twitch': 'Twitch follows',
+  'io.src_url': 'Paste links',
+  'io.src_file': 'Backup file',
+  'batchImportProcessing': 'Processing, please wait...',
+  'twitchImport.search': 'Search channels',
+  'twitchImport.selected': '{{count}} selected',
+  'twitchImport.use_account': 'Using the Twitch account you signed in with',
+  'twitchImport.no_relogin': '{{login}} · no need to sign in again',
+  'twitchImport.upgrade_title': 'Your Twitch sign-in can’t read your follows yet',
+  'twitchImport.upgrade_desc': 'Authorize once and you won’t need to sign in again to import.',
+  'twitchImport.upgrade_btn': 'Allow reading follows',
+  'twitchImport.auth_failed': 'Couldn’t start Twitch authorization. Please try again.',
+  'twitchImport.load_failed': 'Couldn’t load your followed channels.',
+  'twitchImport.retry': 'Try again',
+  'selectedCount': '{{count}} selected',
+  'batchUpdated': 'Favorites updated: {{count}}',
+  'selectItem': 'Select {{name}}',
+  'live': 'Live',
+  'offline': 'Offline',
+  'addToCanvas': 'Add to canvas',
+  'urlPlaceholder': 'twitch.tv/shroud or youtube.com/@...',
+  'layout_manager.more': 'More actions for {{name}}',
 };

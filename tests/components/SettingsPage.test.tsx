@@ -23,7 +23,7 @@ const SECTIONS = [
     { id: 'account', label: '帳號' },
     { id: 'appearance', label: '外觀' },
     { id: 'playback', label: '播放' },
-    { id: 'data', label: '資料與備份' },
+    { id: 'data', label: '匯入與備份' },
     { id: 'about', label: '關於' },
 ];
 
@@ -36,7 +36,7 @@ beforeAll(async () => { await i18n.changeLanguage('zh-TW'); });
 beforeEach(() => { localStorage.clear(); });
 
 describe('SettingsPage', () => {
-    it('S3 五個區塊 id 都存在，導覽連結的 href 與文字依序為 帳號/外觀/播放/資料與備份/關於', () => {
+    it('S3 五個區塊 id 都存在，導覽連結的 href 與文字依序為 帳號/外觀/播放/匯入與備份/關於', () => {
         const { container } = render(<SettingsPage />);
         for (const s of SECTIONS) expect(container.querySelector(`#${s.id}`), `缺少 #${s.id}`).toBeTruthy();
 

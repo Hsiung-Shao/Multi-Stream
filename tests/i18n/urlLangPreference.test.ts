@@ -56,11 +56,12 @@ describe('switchLanguage：選單明確選擇才寫偏好', () => {
     });
 });
 
-describe('SettingsSection 非語言選單不碰語言（review 第 3 輪 bug）', () => {
+describe('設定頁非語言選單不碰語言（review 第 3 輪 bug）', () => {
     it('L24 原始碼鎖：只有語言 SelectItem 掛 languageItemHandlers，關閉視窗模式的選項沒有', async () => {
         const { readFileSync } = await import('node:fs');
         const { resolve } = await import('node:path');
-        const src = readFileSync(resolve(__dirname, '../../src/features/settings/SettingsSections.tsx'), 'utf8');
+        const read = (f: string) => readFileSync(resolve(__dirname, '../../src/features/settings', f), 'utf8');
+        const src = read('AppearancePane.tsx') + read('PlaybackPane.tsx');
         expect(src).toContain("<SelectItem value=\"zh-TW\" {...languageItemHandlers('zh-TW')}>");
         expect(src).toMatch(/<SelectItem value="remove">/);
         expect(src).toMatch(/<SelectItem value="empty">/);

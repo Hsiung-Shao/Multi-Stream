@@ -31,8 +31,6 @@ export default {
   // Navigation
   favoritesManager: '收藏管理',
   favoritesManagerDesc: '管理收藏的直播、標籤與設定',
-  myFavorites: '我的收藏',
-  batchImport: '批量匯入',
   settings: '設定',
   categoryManagement: '收藏清單', // This is used as header
   manageCategories: '管理清單',    // New: For the button/tab
@@ -40,7 +38,7 @@ export default {
   // Sidebar section labels (對齊設計 FMSidebar 分區)
   sidebarFilter: '過濾',
   sidebarLiveNow: '正在直播',
-  sidebarCategoryGroup: '分類管理',
+  sidebarCategoryGroup: '分類',
 
   // Quick Filters
   all: '全部',
@@ -72,7 +70,6 @@ export default {
   streamName: '名稱 (選填)',
   category: '收藏清單',
   categories: '收藏清單',
-  'navigation': '導覽',
   'confirmDeleteTagDesc': '刪除標籤後，該標籤將從所有收藏中移除。',
   uncategorized: '未分類',
   cancel: '取消',
@@ -96,7 +93,6 @@ export default {
   noCategories: '尚無分類',
 
   // Backup
-  backup: '備份與還原', // Added missing key
   backupTitle: '備份與還原',
   backupDesc: '匯出或匯入您的收藏資料',
   export: '匯出備份',
@@ -115,13 +111,11 @@ export default {
   'backup.switch_merge': '併入目前收藏',
   'backup.switch_merged': '已併入 {{count}} 個收藏',
   'settingsPage.version': '版本',
-  'settingsPage.backup_desc': '下載或匯入收藏、版面與設定；匯入會換掉這台的資料，但不會刪掉雲端的收藏',
-  'settingsPage.backup_file': '備份檔',
   'settingsPage.back_to_canvas': '回畫布',
   'settingsPage.open_page': '在獨立頁面開啟',
   'settingsPage.open_page_hint': '會離開畫布，回到畫布時直播會重新載入',
   'settingsPage.nav_about': '關於',
-  'settingsPage.nav_data': '資料與備份',
+  'settingsPage.nav_data': '匯入與備份',
   'settingsPage.nav_playback': '播放',
   'settingsPage.nav_appearance': '外觀',
   'settingsPage.nav_account': '帳號',
@@ -140,7 +134,7 @@ export default {
   'backup.export_helper': '這是最安全的備份方式。您可以將此檔案儲存在外部硬碟或雲端硬碟中，以便在其他電腦上恢復您的個人化配置。',
   'backup.export_btn': '立即下載備份檔案 (.json)',
   'backup.import_desc': '從先前備份的 JSON 檔案中恢復資料。',
-  'backup.import_warning_detail': '警告：匯入操作會「全數覆蓋」您目前在瀏覽器中的所有數據，包括收藏、標籤與佈局設定。匯入後頁面會自動重新整理。',
+  'backup.import_warning_detail': '匯入會換掉這台裝置上的收藏、標籤與版面設定，雲端的收藏不會被刪掉。匯入後頁面會自動重新整理。',
   'backup.processing': '正在處理並準備刷新...',
   'backup.select_file': '選擇檔案並開始還原',
 
@@ -160,7 +154,7 @@ export default {
   'settings.clear_all_data_desc': '刪除本站存在這個瀏覽器的收藏、版面、設定與自動備份',
   'settings.clear_all_data_button': '清除',
   'settings.clear_all_data_confirm_title': '確定要清除所有資料?',
-  'settings.clear_all_data_confirm_desc': '將刪除收藏、分類、標籤、自訂版面、設定與自動備份(localStorage 與 IndexedDB),完成後重新載入頁面。此動作無法復原,建議先在「備份與還原」匯出檔案。若有其他已開啟的本站分頁,請一併關閉。',
+  'settings.clear_all_data_confirm_desc': '將刪除收藏、分類、標籤、自訂版面、設定與自動備份(localStorage 與 IndexedDB),完成後重新載入頁面。此動作無法復原,建議先在「匯入與備份」匯出檔案。若有其他已開啟的本站分頁,請一併關閉。',
 
   // Placeholders
   'placeholder.search_url': '搜尋名稱或網址...',
@@ -172,7 +166,6 @@ export default {
   'batchImportPlaceholder': '請輸入 Twitch 頻道網址，每行一個。\n例如：\nhttps://www.twitch.tv/shroud\nhttps://www.twitch.tv/ninja',
 
   // Twitch
-  twitchIntegration: 'Twitch 匯入',
   connectTwitch: '連接 Twitch 帳號',
   disconnectTwitch: '解除連接',
   twitchConnectDescription: '連接您的 Twitch 帳號以快速匯入您追隨的頻道。',
@@ -228,7 +221,6 @@ export default {
   'layout_manager.no_layouts_desc': '調整視窗位置後，可將其儲存為模板。',
 
   // Sidebar
-  'sidebar.version_history': '版本資訊',
 
   // Add/Edit Favorite Dialog (Phase 3 redesign)
   addFavoriteDesc: '貼上頻道網址,自動辨識平台',
@@ -267,5 +259,38 @@ export default {
   'refreshDoneChanged': '直播狀態已更新，{{count}} 個頻道有變化。',
   'refreshDoneNoChange': '直播狀態已是最新。',
   'refreshDeferred': '另有 {{count}} 個 YouTube 頻道會在下一輪檢查。',
+  // 收藏管理與設定改版
+  'allFavorites': '全部收藏',
+  'settingsNav.playback_sub': '{{count}} 個開關開啟',
+  'settingsNav.data_sub': 'Twitch、網址、備份檔',
+  'settingsNav.about_sub': '版本 v{{version}} · 版本紀錄',
+  'settingsNav.signed_out': '尚未登入',
+  'settingsNav.mfa': '等待輸入驗證碼',
+  'io.import_title': '匯入收藏',
+  'io.export_title': '匯出與還原',
+  'io.device_title': '這台裝置的資料',
+  'io.source': '匯入來源',
+  'io.src_twitch': 'Twitch 追隨清單',
+  'io.src_url': '貼上網址',
+  'io.src_file': '備份檔',
+  'batchImportProcessing': '正在處理中，請稍候...',
+  'twitchImport.search': '搜尋頻道',
+  'twitchImport.selected': '已選 {{count}} 個',
+  'twitchImport.use_account': '使用你登入本站的 Twitch 帳號',
+  'twitchImport.no_relogin': '{{login}} · 不用再登入一次',
+  'twitchImport.upgrade_title': '你的 Twitch 登入還不能讀取追隨清單',
+  'twitchImport.upgrade_desc': '授權一次就好，之後匯入不用再登入。',
+  'twitchImport.upgrade_btn': '授權讀取追隨清單',
+  'twitchImport.auth_failed': '無法開始 Twitch 授權，請再試一次。',
+  'twitchImport.load_failed': '讀取追隨清單失敗。',
+  'twitchImport.retry': '重試',
+  'selectedCount': '已選擇 {{count}} 項',
+  'batchUpdated': '已更新 {{count}} 個收藏',
+  'selectItem': '選取 {{name}}',
+  'live': '直播中',
+  'offline': '離線',
+  'addToCanvas': '加入畫布',
+  'urlPlaceholder': 'twitch.tv/shroud 或 youtube.com/@...',
+  'layout_manager.more': '{{name}} 的更多操作',
 };
 

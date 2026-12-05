@@ -31,8 +31,6 @@ export default {
   // Navigation
   favoritesManager: '收藏管理',
   favoritesManagerDesc: '管理收藏的直播、标签与设置',
-  myFavorites: '我的收藏',
-  batchImport: '批量导入',
   settings: '设置',
   categoryManagement: '收藏清单',
   manageCategories: '管理清单',
@@ -40,7 +38,7 @@ export default {
   // Sidebar section labels (對齊設計 FMSidebar 分區)
   sidebarFilter: '过滤',
   sidebarLiveNow: '正在直播',
-  sidebarCategoryGroup: '分类管理',
+  sidebarCategoryGroup: '分类',
 
   // Quick Filters
   all: '全部',
@@ -59,7 +57,6 @@ export default {
   streamName: '名称 (选填)',
   category: '收藏清单',
   categories: '收藏清单',
-  'navigation': '导航',
   'confirmDeleteTagDesc': '删除标签后，该标签将从所有收藏中移除。',
   uncategorized: '未分类',
   cancel: '取消',
@@ -83,7 +80,6 @@ export default {
   noCategories: '尚无分类',
 
   // Backup
-  backup: '备份与还原',
   backupTitle: '备份与还原',
   backupDesc: '导出或导入您的收藏数据',
   export: '导出备份',
@@ -102,13 +98,11 @@ export default {
   'backup.switch_merge': '并入当前收藏',
   'backup.switch_merged': '已并入 {{count}} 个收藏',
   'settingsPage.version': '版本',
-  'settingsPage.backup_desc': '下载或导入收藏、版面与设置；导入会替换这台设备的数据，但不会删除云端的收藏',
-  'settingsPage.backup_file': '备份文件',
   'settingsPage.back_to_canvas': '回画布',
   'settingsPage.open_page': '在独立页面打开',
   'settingsPage.open_page_hint': '会离开画布，回到画布时直播会重新加载',
   'settingsPage.nav_about': '关于',
-  'settingsPage.nav_data': '数据与备份',
+  'settingsPage.nav_data': '导入与备份',
   'settingsPage.nav_playback': '播放',
   'settingsPage.nav_appearance': '外观',
   'settingsPage.nav_account': '账号',
@@ -127,7 +121,7 @@ export default {
   'backup.export_helper': '这是最安全的备份方式。您可以将此文件保存在外部硬盘或云端，以便在其他电脑上恢复您的个性化配置。',
   'backup.export_btn': '立即下载备份文件 (.json)',
   'backup.import_desc': '从之前备份的 JSON 文件中恢复数据。',
-  'backup.import_warning_detail': '警告：导入操作会“全数覆盖”您目前在浏览器中的所有数据，包括收藏、标签与布局设置。导入后页面会自动重新加载。',
+  'backup.import_warning_detail': '导入会换掉这台设备上的收藏、标签与版面设置，云端的收藏不会被删除。导入后页面会自动重新加载。',
   'backup.processing': '正在处理并准备刷新...',
   'backup.select_file': '选择文件并开始还原',
 
@@ -146,7 +140,7 @@ export default {
   'settings.clear_all_data_desc': '删除本站存储在此浏览器中的收藏、版面、设置与自动备份',
   'settings.clear_all_data_button': '清除',
   'settings.clear_all_data_confirm_title': '确定要清除所有数据?',
-  'settings.clear_all_data_confirm_desc': '将删除收藏、分类、标签、自定义版面、设置与自动备份(localStorage 与 IndexedDB),完成后重新加载页面。此操作无法撤销,建议先在「备份与还原」导出文件。如有其他已打开的本站标签页,请一并关闭。',
+  'settings.clear_all_data_confirm_desc': '将删除收藏、分类、标签、自定义版面、设置与自动备份(localStorage 与 IndexedDB),完成后重新加载页面。此操作无法撤销,建议先在「导入与备份」导出文件。如有其他已打开的本站标签页,请一并关闭。',
   'group.ungrouped': '未分类',
 
   // Placeholders
@@ -158,7 +152,6 @@ export default {
   'batchImportPlaceholder': '请输入 Twitch 频道网址，每行一个。\n例如：\nhttps://www.twitch.tv/shroud\nhttps://www.twitch.tv/ninja',
 
   // Twitch
-  twitchIntegration: 'Twitch 导入',
   connectTwitch: '连接 Twitch 账号',
   disconnectTwitch: '解除连接',
   twitchConnectDescription: '连接您的 Twitch 账号以快速导入您关注的频道。',
@@ -200,7 +193,6 @@ export default {
   'layout_manager.confirm_update': '确定要使用目前的画面配置来覆写“{{name}}”吗？',
   'layout_manager.no_layouts': '尚无自定布局',
   'layout_manager.no_layouts_desc': '调整视窗位置后，可将其存储为模板。',
-  'sidebar.version_history': '版本信息',
 
   // Add/Edit Favorite Dialog (Phase 3 redesign)
   addFavoriteDesc: '粘贴频道网址,自动识别平台',
@@ -264,5 +256,38 @@ export default {
   'refreshDoneChanged': '直播状态已更新，{{count}} 个频道有变化。',
   'refreshDoneNoChange': '直播状态已是最新。',
   'refreshDeferred': '另有 {{count}} 个 YouTube 频道会在下一轮检查。',
+  // 收藏管理與設定改版
+  'allFavorites': '全部收藏',
+  'settingsNav.playback_sub': '{{count}} 个开关开启',
+  'settingsNav.data_sub': 'Twitch、网址、备份文件',
+  'settingsNav.about_sub': '版本 v{{version}} · 版本记录',
+  'settingsNav.signed_out': '尚未登录',
+  'settingsNav.mfa': '等待输入验证码',
+  'io.import_title': '导入收藏',
+  'io.export_title': '导出与还原',
+  'io.device_title': '这台设备的数据',
+  'io.source': '导入来源',
+  'io.src_twitch': 'Twitch 关注列表',
+  'io.src_url': '粘贴网址',
+  'io.src_file': '备份文件',
+  'batchImportProcessing': '正在处理中，请稍候...',
+  'twitchImport.search': '搜索频道',
+  'twitchImport.selected': '已选 {{count}} 个',
+  'twitchImport.use_account': '使用你登录本站的 Twitch 账号',
+  'twitchImport.no_relogin': '{{login}} · 不用再登录一次',
+  'twitchImport.upgrade_title': '你的 Twitch 登录还不能读取关注列表',
+  'twitchImport.upgrade_desc': '授权一次就好，之后导入不用再登录。',
+  'twitchImport.upgrade_btn': '授权读取关注列表',
+  'twitchImport.auth_failed': '无法开始 Twitch 授权，请再试一次。',
+  'twitchImport.load_failed': '读取关注列表失败。',
+  'twitchImport.retry': '重试',
+  'selectedCount': '已选择 {{count}} 项',
+  'batchUpdated': '已更新 {{count}} 个收藏',
+  'selectItem': '选择 {{name}}',
+  'live': '直播中',
+  'offline': '离线',
+  'addToCanvas': '加入画布',
+  'urlPlaceholder': 'twitch.tv/shroud 或 youtube.com/@...',
+  'layout_manager.more': '{{name}} 的更多操作',
 };
 

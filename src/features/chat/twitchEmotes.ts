@@ -38,11 +38,11 @@ function collect(data: unknown, byName: Record<string, string>, list: TwitchEmot
     }
 }
 
-interface TokenInfo { clientId: string; userId: string; scopes: string[] }
+export interface TokenInfo { clientId: string; userId: string; scopes: string[] }
 let validated: { token: string; info: Promise<TokenInfo | null> } | null = null;
 
 /** 同一個權杖只 validate 一次；失敗不快取 */
-function validate(token: string): Promise<TokenInfo | null> {
+export function validateTwitchToken(token: string): Promise<TokenInfo | null> {
     if (validated?.token !== token) {
         const entry = { token, info: get('https://id.twitch.tv/oauth2/validate', { Authorization: `OAuth ${token}` }).then(v => {
             const b = v.body as { client_id?: string; user_id?: string; scopes?: string[] } | null;
@@ -74,7 +74,7 @@ async function fetchUserEmotes(token: string, info: TokenInfo, extra: string): P
 
 /** complete＝每個請求都成功；不完整（網路錯誤、5xx、429）的結果照用但不快取 */
 async function fetchSet(token: string): Promise<{ set: TwitchEmoteSet; complete: boolean }> {
-    const info = await validate(token);
+    const info = await validateTwitchToken(token);
     if (!info) return { set: { byName: {}, emotes: [], needsReauth: false }, complete: false };
     if (info.scopes.includes('user:read:emotes')) {
         const r = await fetchUserEmotes(token, info, '');
@@ -114,7 +114,7 @@ const owners = new Map<string, TwitchOwner>();
 
 /** 貼圖擁有者（頻道）的名稱與頭像；查過的記在記憶體，查不到的下次再試 */
 export async function loadTwitchOwners(creds: { login: string; token: string }, ids: string[]): Promise<Record<string, TwitchOwner>> {
-    const info = await validate(creds.token);
+    const info = await validateTwitchToken(creds.token);
     const want = [...new Set(ids)].filter(id => /^\d+$/.test(id) && !owners.has(id));
     if (info) {
         for (let i = 0; i < want.length; i += 100) {
@@ -143,7 +143,7 @@ export function loadFollowerEmotes(creds: { login: string; token: string }, broa
     let hit = followers.get(key);
     if (!hit) {
         hit = (async () => {
-            const info = await validate(creds.token);
+            const info = await validateTwitchToken(creds.token);
             if (!info?.scopes.includes('user:read:emotes')) { followers.delete(key); return []; }
             const r = await fetchUserEmotes(creds.token, info, `&broadcaster_id=${broadcasterId}`);
             if (!r.complete) followers.delete(key);

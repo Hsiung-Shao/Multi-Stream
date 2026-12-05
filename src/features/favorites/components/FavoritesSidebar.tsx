@@ -1,28 +1,63 @@
-import { Star, Folder, Settings, LayoutGrid, FilePlus, ChevronDown, ChevronRight, Hash, Database, Twitch, History as HistoryIcon, Zap, ArrowUpRight } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { Star, Folder, Settings, LayoutGrid, ChevronDown, ChevronRight, Plus, SlidersHorizontal } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Badge } from '../../../components/ui/badge';
-import {
-    Collapsible,
-    CollapsibleContent,
-    CollapsibleTrigger,
-} from '../../../components/ui/collapsible';
-import { useState } from 'react';
-import type { FavoriteCategory as Category, Tag } from '../types';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../../../components/ui/collapsible';
 import { ScrollArea } from '../../../components/ui/scroll-area';
-import { logEvent } from '../../../utils/analytics';
-import { EXITLAG_AFFILIATE_URL } from '../../../config/links';
+import { Button } from '../../../components/ui/button';
+import { cn } from '../../../components/ui/utils';
+import { ExitLagCard } from './ExitLagCard';
+import type { FavoriteCategory as Category, Tag } from '../types';
 
-// ExitLag 聯盟推廣連結(sidebar 底部常駐 promo)
+/** 收藏模式下主區顯示的畫面 */
+export type FavoritesView = 'list' | 'categories' | 'tags' | 'layouts';
 
 interface FavoritesSidebarProps {
     categories: Category[];
     tags: Tag[];
     favoritesCount: number;
     activeFilter: string; // 'all' | 'live' | categoryId | 'tag:tagId'
+    view: FavoritesView;
     onFilterChange: (filter: string) => void;
-    onNavigate: (tab: string) => void;
-    onAddCategory: () => void;
-    activeTab: string;
+    onView: (view: FavoritesView) => void;
+    onOpenSettings: () => void;
+    className?: string;
+}
+
+function SideRow({ icon, label, tail, current, lead, muted, onClick }: {
+    icon: ReactNode;
+    label: string;
+    tail?: ReactNode;
+    current?: boolean;
+    /** 主要篩選列（全部收藏、正在直播）：較高、圖示有底框 */
+    lead?: boolean;
+    muted?: boolean;
+    onClick: () => void;
+}) {
+    return (
+        <button
+            type="button"
+            aria-current={current ? 'true' : undefined}
+            onClick={onClick}
+            className={cn(
+                'flex w-full shrink-0 items-center gap-2 rounded-[10px] px-2 text-left text-sm transition-colors',
+                lead ? 'min-h-11' : 'min-h-9',
+                muted ? 'text-muted-foreground' : 'text-foreground',
+                current ? 'bg-purple-500/15 ring-1 ring-inset ring-purple-500/35' : 'hover:bg-muted hover:text-foreground',
+            )}
+        >
+            <span
+                aria-hidden="true"
+                className={cn(
+                    'flex size-7 shrink-0 items-center justify-center rounded-lg',
+                    lead && current ? 'bg-primary text-white' : lead ? 'bg-muted text-muted-foreground' : 'text-muted-foreground',
+                )}
+            >
+                {icon}
+            </span>
+            <span className="min-w-0 flex-1 truncate">{label}</span>
+            {tail}
+        </button>
+    );
 }
 
 export function FavoritesSidebar({
@@ -30,228 +65,136 @@ export function FavoritesSidebar({
     tags,
     favoritesCount,
     activeFilter,
+    view,
     onFilterChange,
-    onNavigate,
-    activeTab
+    onView,
+    onOpenSettings,
+    className,
 }: FavoritesSidebarProps) {
     const { t } = useTranslation(['favorites', 'common', 'tags']);
     const [isTagsOpen, setIsTagsOpen] = useState(true);
 
-    const sectionClass = `space-y-1 mb-6`;
-    const labelClass = `px-3 text-[10px] font-bold uppercase tracking-wider mb-2 text-muted-foreground/80`;
-
-    const navItemClass = (isActive: boolean) => `
-    flex items-center justify-between px-3 py-2 rounded-lg cursor-pointer transition-all duration-200 group
-    ${isActive
-            ? 'bg-purple-500/10 text-purple-400 font-medium'
-            : 'text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground'
-        }
-  `;
+    const isFilter = (filter: string) => view === 'list' && activeFilter === filter;
+    const pick = (filter: string) => { onView('list'); onFilterChange(filter); };
 
     return (
-        <div className="w-64 h-full border-r border-border bg-background/40 flex flex-col">
-            {/* Header */}
-            <div className="flex items-center gap-2 px-4 pt-4 pb-2 flex-shrink-0">
-                <Star className="size-4 text-purple-400 fill-purple-400" />
-                <h2 className="text-base font-bold text-foreground">{t('favoritesManager') || '收藏管理'}</h2>
+        <div className={cn('flex h-full w-full shrink-0 flex-col border-border bg-background md:w-64 md:border-r', className)}>
+            <div className="flex h-14 shrink-0 items-center gap-2 px-5">
+                <span aria-hidden="true" className="flex size-7 items-center justify-center text-primary-text">
+                    <Star className="size-4 fill-current" />
+                </span>
+                <h2 className="text-base font-semibold text-foreground">{t('favoritesManager')}</h2>
             </div>
-            <ScrollArea className="flex-1">
-                <div className="px-4 pb-4 pt-1">
-                    {/* Primary Navigation */}
-                    <div className={sectionClass}>
-                        <div className={labelClass}>{t('navigation')}</div>
-                        <div
-                            className={navItemClass(activeTab === 'favorites' && !activeFilter.startsWith('tag:'))}
-                            onClick={() => { onNavigate('favorites'); onFilterChange('all'); }}
-                        >
-                            <div className="flex items-center gap-3">
-                                <LayoutGrid className="size-4" />
-                                <span className="text-sm">{t('myFavorites')}</span>
-                            </div>
-                            <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
-                                {favoritesCount}
-                            </Badge>
-                        </div>
-                        <div
-                            className={navItemClass(activeTab === 'batch')}
-                            onClick={() => onNavigate('batch')}
-                        >
-                            <div className="flex items-center gap-3">
-                                <FilePlus className="size-4" />
-                                <span className="text-sm">{t('batchImport')}</span>
-                            </div>
-                        </div>
 
-                        {/* Twitch Import */}
-                        <div
-                            className={navItemClass(activeTab === 'twitch_import')}
-                            onClick={() => onNavigate('twitch_import')}
-                        >
-                            <div className="flex items-center gap-3">
-                                <Twitch className="size-4" />
-                                <span className="text-sm">{t('twitchIntegration') || 'Twitch 匯入'}</span>
-                            </div>
-                        </div>
+            {/* [&>div>div]:!block：Radix viewport 預設 display:table 會讓長名稱撐寬、truncate 失效 */}
+            <ScrollArea className="min-h-0 flex-1 [&>div>div]:!block">
+                <div className="px-3 pb-3">
+                    <div role="group" aria-label={t('sidebarFilter')} className="flex flex-col gap-0.5">
+                        <SideRow
+                            lead
+                            icon={<Star className="size-4" />}
+                            label={t('allFavorites')}
+                            tail={<span className="pr-1 text-[13px] tabular-nums text-muted-foreground">{favoritesCount}</span>}
+                            current={isFilter('all')}
+                            onClick={() => pick('all')}
+                        />
+                        <SideRow
+                            lead
+                            icon={<span className="size-2 rounded-full bg-red-500" />}
+                            label={t('sidebarLiveNow')}
+                            current={isFilter('live')}
+                            onClick={() => pick('live')}
+                        />
                     </div>
 
-                    {/* Quick Filters — 設計分區「過濾」 */}
-                    <div className={sectionClass}>
-                        <div className={labelClass}>{t('sidebarFilter')}</div>
-                        <div
-                            className={navItemClass(activeFilter === 'all' && activeTab === 'favorites')}
-                            onClick={() => { onNavigate('favorites'); onFilterChange('all'); }}
-                        >
-                            <div className="flex items-center gap-3">
-                                <Star className="size-4" />
-                                <span className="text-sm">{t('all')}</span>
-                            </div>
-                        </div>
-                        <div
-                            className={navItemClass(activeFilter === 'live')}
-                            onClick={() => { onNavigate('favorites'); onFilterChange('live'); }}
-                        >
-                            <div className="flex items-center gap-3">
-                                <span
-                                    className="size-2 rounded-full flex-shrink-0 animate-pulse"
-                                    style={{ background: '#ef4444', boxShadow: '0 0 6px #ef4444' }}
+                    <div className="mt-4 flex flex-col gap-0.5 border-t border-border pt-4">
+                        <h3 className="mb-1 px-2 text-xs font-medium text-muted-foreground">{t('sidebarCategoryGroup')}</h3>
+                        {categories.length > 0 ? (
+                            <>
+                                {categories.map(cat => (
+                                    <SideRow
+                                        key={cat.id}
+                                        icon={<Folder className="size-4" />}
+                                        label={cat.name}
+                                        current={isFilter(cat.id)}
+                                        onClick={() => pick(cat.id)}
+                                    />
+                                ))}
+                                <SideRow
+                                    muted
+                                    icon={<SlidersHorizontal className="size-4" />}
+                                    label={t('manageCategories')}
+                                    current={view === 'categories'}
+                                    onClick={() => onView('categories')}
                                 />
-                                <span className="text-sm">{t('sidebarLiveNow')}</span>
+                            </>
+                        ) : (
+                            <div className="flex flex-col items-center gap-2 rounded-[10px] border border-dashed border-border p-3">
+                                <span className="text-xs text-muted-foreground">{t('noCategories')}</span>
+                                <Button type="button" variant="outline" size="sm" className="w-full" onClick={() => onView('categories')}>
+                                    <Plus className="size-4" />
+                                    {t('addCategory')}
+                                </Button>
                             </div>
-                        </div>
+                        )}
                     </div>
 
-                    {/* Categories — 設計分區「分類管理」(作為 filter) */}
-                    <div className={sectionClass}>
-                        <div className="flex items-center justify-between px-3 mb-2 group">
-                            <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground/80">{t('sidebarCategoryGroup')}</span>
-                        </div>
-                        <div className="space-y-1">
-                            {categories.map(cat => (
-                                <div
-                                    key={cat.id}
-                                    className={navItemClass(activeFilter === cat.id)}
-                                    onClick={() => { onNavigate('favorites'); onFilterChange(cat.id); }}
-                                >
-                                    <div className="flex items-center gap-3 min-w-0">
-                                        <Folder className="size-3.5 text-muted-foreground group-hover:text-purple-400 transition-colors" />
-                                        <span className="text-sm truncate">{cat.name}</span>
-                                    </div>
-                                </div>
-                            ))}
-                            {categories.length === 0 && (
-                                <div className="px-3 text-xs text-muted-foreground italic py-2">
-                                    {t('noCategories')}
-                                </div>
-                            )}
-                        </div>
-                    </div>
-
-                    {/* Tags (Collapsible) */}
-                    <Collapsible
-                        open={isTagsOpen}
-                        onOpenChange={setIsTagsOpen}
-                        className={sectionClass}
-                    >
-                        <CollapsibleTrigger className="flex items-center justify-between w-full group py-1 cursor-pointer">
-                            <div className={labelClass.replace('mb-2', 'mb-0')}>{t('tags:tagList') || '標籤列表'}</div>
-                            {isTagsOpen ? (
-                                <ChevronDown className="size-3 text-muted-foreground group-hover:text-foreground" />
-                            ) : (
-                                <ChevronRight className="size-3 text-muted-foreground group-hover:text-foreground" />
-                            )}
+                    <Collapsible open={isTagsOpen} onOpenChange={setIsTagsOpen} className="mt-4 flex flex-col border-t border-border pt-4">
+                        <CollapsibleTrigger className="mb-1 flex h-6 items-center gap-1 self-start rounded-md px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground">
+                            {t('tags:tags')}
+                            {isTagsOpen ? <ChevronDown className="size-3" /> : <ChevronRight className="size-3" />}
                         </CollapsibleTrigger>
-
-                        <CollapsibleContent className="space-y-1 mt-2 animate-in slide-in-from-top-2">
-                            {tags.length > 0 ? (
-                                tags.map(tag => {
-                                    const isSelected = activeFilter === `tag:${tag.id}`;
+                        <CollapsibleContent>
+                            {tags.length === 0 && <p className="px-2 pb-2 text-xs text-muted-foreground">{t('tags:noTagsFound')}</p>}
+                            <div className="flex flex-wrap gap-2 px-2 py-0.5">
+                                {tags.map(tag => {
+                                    const on = isFilter(`tag:${tag.id}`);
                                     return (
-                                        <div
+                                        <button
                                             key={tag.id}
-                                            className={navItemClass(isSelected)}
-                                            // Make sure we select 'favorites' tab when filtering by tag
-                                            onClick={() => { onNavigate('favorites'); onFilterChange(`tag:${tag.id}`); }}
+                                            type="button"
+                                            title={tag.name}
+                                            aria-pressed={on}
+                                            onClick={() => pick(`tag:${tag.id}`)}
+                                            className={cn(
+                                                'inline-flex h-7 max-w-full items-center gap-1.5 rounded-md border px-2.5 text-[13px] text-foreground transition-colors',
+                                                on ? 'border-primary bg-purple-500/20' : 'border-border bg-card hover:bg-muted',
+                                            )}
                                         >
-                                            <div className="flex items-center gap-3 min-w-0">
-                                                <div
-                                                    className="size-2 rounded-full flex-shrink-0"
-                                                    style={{ backgroundColor: tag.color }}
-                                                />
-                                                <span className="text-sm truncate">{tag.name}</span>
-                                            </div>
-                                        </div>
+                                            <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ backgroundColor: tag.color }} />
+                                            <span className="min-w-0 truncate">{tag.name}</span>
+                                        </button>
                                     );
-                                })
-                            ) : (
-                                <div className="px-3 text-xs text-muted-foreground italic py-2">
-                                    {t('tags:noTagsFound') || '沒有標籤'}
-                                </div>
-                            )}
+                                })}
+                                <button
+                                    type="button"
+                                    aria-pressed={view === 'tags'}
+                                    onClick={() => onView('tags')}
+                                    className={cn(
+                                        'inline-flex h-7 items-center gap-1.5 rounded-md border border-dashed px-2.5 text-[13px] transition-colors hover:bg-muted hover:text-foreground',
+                                        view === 'tags' ? 'border-primary bg-purple-500/20 text-foreground' : 'border-border text-muted-foreground',
+                                    )}
+                                >
+                                    <Plus className="size-3.5" />
+                                    {t('tags:addTag')}
+                                </button>
+                            </div>
                         </CollapsibleContent>
                     </Collapsible>
                 </div>
             </ScrollArea>
 
-            {/* Footer / System */}
-            <div className="mt-auto p-4 pt-4 border-t border-border space-y-1">
-                <div className={navItemClass(activeTab === 'layouts')} onClick={() => onNavigate('layouts')}>
-                    <div className="flex items-center gap-3">
-                        <LayoutGrid className="size-4" />
-                        <span className="text-sm">{t('common:common.manage_layouts')}</span>
-                    </div>
+            <div className="flex shrink-0 flex-col gap-1 border-t border-border p-3">
+                <SideRow
+                    icon={<LayoutGrid className="size-4" />}
+                    label={t('common:common.manage_layouts')}
+                    current={view === 'layouts'}
+                    onClick={() => onView('layouts')}
+                />
+                <SideRow icon={<Settings className="size-4" />} label={t('settings')} onClick={onOpenSettings} />
+                <div className="mt-1.5">
+                    <ExitLagCard />
                 </div>
-                <div className={navItemClass(activeTab === 'categories')} onClick={() => onNavigate('categories')}>
-                    <div className="flex items-center gap-3">
-                        <Folder className="size-4" />
-                        <span className="text-sm">{t('manageCategories') || '分類管理'}</span>
-                    </div>
-                </div>
-                <div className={navItemClass(activeTab === 'tags')} onClick={() => onNavigate('tags')}>
-                    <div className="flex items-center gap-3">
-                        <Hash className="size-4" />
-                        <span className="text-sm">{t('tags:addTag') || '標籤管理'}</span>
-                    </div>
-                </div>
-                <div className={navItemClass(activeTab === 'global_settings')} onClick={() => onNavigate('global_settings')}>
-                    <div className="flex items-center gap-3">
-                        <Settings className="size-4" />
-                        <span className="text-sm">{t('settings') || '設定'}</span>
-                    </div>
-                </div>
-                <div className={navItemClass(activeTab === 'backup')} onClick={() => onNavigate('backup')}>
-                    <div className="flex items-center gap-3">
-                        <Database className="size-4" />
-                        <span className="text-sm">{t('backup')}</span>
-                    </div>
-                </div>
-                <div className={navItemClass(activeTab === 'version_history')} onClick={() => onNavigate('version_history')}>
-                    <div className="flex items-center gap-3">
-                        <HistoryIcon className="size-4" />
-                        <span className="text-sm">{t('sidebar.version_history')}</span>
-                    </div>
-                </div>
-
-                {/* ExitLag 聯盟推廣:常駐 promo(橘色 accent + rel=sponsored + 點擊埋點) */}
-                <a
-                    href={EXITLAG_AFFILIATE_URL}
-                    target="_blank"
-                    rel="sponsored noopener noreferrer"
-                    onClick={() => logEvent('FavoritesSidebar', 'click_affiliate', 'exitlag')}
-                    className="mt-2 flex items-center gap-3 px-3 py-2.5 rounded-lg border border-orange-500/30 bg-orange-500/10 hover:bg-orange-500/15 transition-colors"
-                >
-                    <span className="shrink-0 size-8 rounded-lg flex items-center justify-center bg-orange-500/20 text-orange-500">
-                        <Zap className="size-4" />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                        <span className="block text-sm font-semibold text-foreground truncate">
-                            {t('favorites:exitlag_title', { defaultValue: '降低直播延遲' })}
-                        </span>
-                        <span className="block text-[11px] text-orange-400/90 truncate">
-                            {t('favorites:exitlag_subtitle', { defaultValue: 'ExitLag 多路徑加速' })}
-                        </span>
-                    </span>
-                    <ArrowUpRight className="size-4 text-orange-500 shrink-0" />
-                </a>
             </div>
         </div>
     );

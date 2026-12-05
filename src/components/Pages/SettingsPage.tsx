@@ -2,16 +2,9 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ArrowLeft } from 'lucide-react';
 import { RouteLink } from '../Navigation/RouteLink';
-import { SettingsSections, SETTINGS_SECTION_IDS, type SettingsSectionId } from '../../features/settings/SettingsSections';
+import { SettingsSections } from '../../features/settings/SettingsSections';
+import { SETTINGS_NAV_KEY, SETTINGS_SECTION_IDS, type SettingsSectionId } from '../../features/settings/settingsCategories';
 import { cn } from '../ui/utils';
-
-const NAV_KEY: Record<SettingsSectionId, string> = {
-    account: 'favorites:settingsPage.nav_account',
-    appearance: 'favorites:settingsPage.nav_appearance',
-    playback: 'favorites:settingsPage.nav_playback',
-    data: 'favorites:settingsPage.nav_data',
-    about: 'favorites:settingsPage.nav_about',
-};
 
 /** /settings：全域設定獨立頁。桌機左側導覽＋右側區塊；手機導覽改成頂端橫向區塊籤 */
 export function SettingsPage() {
@@ -64,7 +57,7 @@ export function SettingsPage() {
                                     active === id ? 'bg-muted text-foreground' : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
                                 )}
                             >
-                                {tx(NAV_KEY[id])}
+                                {tx(SETTINGS_NAV_KEY[id])}
                             </a>
                         ))}
                     </div>

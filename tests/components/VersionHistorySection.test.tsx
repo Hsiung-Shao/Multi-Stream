@@ -13,14 +13,14 @@ describe('VersionHistorySection', () => {
     beforeEach(async () => { await i18n.changeLanguage('zh-TW'); });
 
     it('副標題有實際文字，不是原始 key', () => {
-        render(<VersionHistorySection theme="dark" />);
+        render(<VersionHistorySection />);
         expect(screen.getByText('查看所有功能更新與修正紀錄')).toBeInTheDocument();
         expect(screen.queryByText('description')).toBeNull();
     });
 
     it('最新版本（= package.json 版號）排在最上面，每條都有翻譯（沒有漏 key）', () => {
         expect(versionHistoryData[0].version).toBe(LATEST);
-        render(<VersionHistorySection theme="dark" />);
+        render(<VersionHistorySection />);
         expect(screen.getByText(LATEST)).toBeInTheDocument();
         for (const key of versionHistoryData[0].changeKeys) {
             const text = i18n.t(key as any);

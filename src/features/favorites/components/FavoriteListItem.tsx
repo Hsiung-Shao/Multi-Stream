@@ -2,6 +2,7 @@ import { Play, Edit2, Trash2, Youtube } from 'lucide-react';
 import { Button } from '../../../components/ui/button';
 import { Checkbox } from '../../../components/ui/checkbox';
 import { useTranslation } from 'react-i18next';
+import { cn } from '../../../components/ui/utils';
 import type { FavoriteStream, Tag, FavoriteCategory as Category } from '../types';
 
 /** Twitch 品牌實心 icon(對齊設計 FMRow 的 BrandTwitch,非 lucide 線框版) */
@@ -45,102 +46,62 @@ export function FavoriteListItem({
     const isYouTube = favorite.platform === 'youtube';
 
     return (
-        <div className="p-3 rounded-xl border border-border bg-card hover:border-purple-500/40 transition-all duration-200 group flex items-center gap-3">
+        <div className="flex min-h-[60px] items-center gap-2.5 rounded-xl border border-border bg-card py-2 pl-3 pr-2 transition-colors hover:border-purple-500/45">
             <Checkbox
+                aria-label={t('selectItem', { name: favorite.name })}
                 checked={isSelected}
                 onCheckedChange={(checked: boolean | 'indeterminate') => onSelect(favorite.id, !!checked)}
-                className="border-border data-[state=checked]:bg-[#9333ea] data-[state=checked]:border-[#9333ea] data-[state=checked]:text-white"
             />
 
-            {/* Platform Icon — 28x28 品牌色塊方框(對齊設計 FMRow) */}
-            <div className="flex-shrink-0">
-                {isYouTube ? (
-                    <div
-                        className="size-7 rounded-lg flex items-center justify-center"
-                        style={{ background: 'rgba(239, 68, 68, 0.1)', color: '#FF0000' }}
-                    >
-                        <Youtube className="size-3.5" />
-                    </div>
-                ) : (
-                    <div
-                        className="size-7 rounded-lg flex items-center justify-center"
-                        style={{ background: 'rgba(168, 85, 247, 0.1)', color: '#9146FF' }}
-                    >
-                        <BrandTwitch className="size-3.5" />
-                    </div>
+            <span
+                role="img"
+                aria-label={isYouTube ? 'YouTube' : 'Twitch'}
+                className={cn(
+                    // 手機寬度讓給名稱（平台標籤仍看得到平台）
+                    'hidden size-7 shrink-0 items-center justify-center rounded-lg sm:flex',
+                    isYouTube ? 'bg-red-500/15 text-red-400' : 'bg-[#9146ff]/15 text-[#b58bff]',
                 )}
-            </div>
+            >
+                {isYouTube ? <Youtube className="size-3.5" /> : <BrandTwitch className="size-3.5" />}
+            </span>
 
-            {/* Live Indicator — 8x8 圓點 + 光環 + pulse(對齊設計 FMRow) */}
-            {showLiveIndicator && favorite.isLive !== null && (
-                <div
-                    className={`size-2 rounded-full flex-shrink-0 ${favorite.isLive === true ? 'animate-pulse' : ''}`}
-                    style={{
-                        background: favorite.isLive === true ? '#10b981' : '#6b7280',
-                        boxShadow: favorite.isLive === true
-                            ? '0 0 0 4px rgba(16,185,129,0.15)'
-                            : '0 0 0 4px rgba(107,114,128,0.15)',
-                    }}
-                    title={favorite.isLive === true ? t('live') : t('offline')}
-                />
+            {/* 狀態未知時留空位，名稱才會對齊 */}
+            {showLiveIndicator && (
+                <span className="flex w-2 shrink-0">
+                    {favorite.isLive === true && <span role="img" aria-label={t('live')} title={t('live')} className="size-2 rounded-full bg-emerald-500" />}
+                    {favorite.isLive === false && <span role="img" aria-label={t('offline')} title={t('offline')} className="size-2 rounded-full bg-gray-500" />}
+                </span>
             )}
 
-            {/* Stream Info */}
-            <div className="flex-1 min-w-0">
-                <div className="font-semibold truncate text-foreground min-w-0">
-                    {favorite.name}
-                </div>
-                <div className="flex items-center gap-1.5 text-xs mt-1 flex-wrap">
-                    <span className="px-2 py-0.5 rounded-full bg-muted text-muted-foreground">
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <span title={favorite.name} className="truncate text-sm font-medium text-foreground">{favorite.name}</span>
+                <span className="flex flex-wrap gap-1">
+                    <span className="inline-flex h-5 items-center rounded bg-muted px-1.5 text-[11px] text-muted-foreground">
                         {category?.name || t('uncategorized')}
                     </span>
-                    {/* Tags Display */}
                     {itemTags.map(tag => (
                         <span
                             key={tag.id}
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold"
-                            style={{
-                                backgroundColor: `${tag.color}1a`,
-                                color: tag.color,
-                                border: `1px solid ${tag.color}33`,
-                            }}
+                            className="inline-flex h-5 items-center gap-1 rounded border px-1.5 text-[11px]"
+                            style={{ backgroundColor: `${tag.color}1a`, color: tag.color, borderColor: `${tag.color}33` }}
                         >
                             <span className="size-1.5 rounded-full" style={{ backgroundColor: tag.color }} />
                             {tag.name}
                         </span>
                     ))}
-                </div>
+                </span>
             </div>
 
-            {/* Actions */}
-            <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0">
-                <Button
-                    size="icon"
-                    variant="ghost"
-                    onClick={() => onStartEdit(favorite)}
-                    title={t('common:common.edit')}
-                    className="h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground hover:bg-accent"
-                >
+            <div className="flex shrink-0 gap-1">
+                <Button size="icon" variant="ghost" onClick={() => onStartEdit(favorite)} title={t('common:common.edit')} className="size-8 text-muted-foreground">
                     <Edit2 className="size-4" />
                 </Button>
                 {onLoad && (
-                    <Button
-                        size="icon"
-                        variant="ghost"
-                        onClick={() => onLoad(favorite.id)}
-                        title={t('addStream')}
-                        className="h-8 w-8 rounded-lg text-[#c084fc] hover:text-[#c084fc] hover:bg-purple-500/10"
-                    >
+                    <Button size="icon" variant="ghost" onClick={() => onLoad(favorite.id)} title={t('addToCanvas')} className="size-8 text-primary-text hover:bg-purple-500/10 hover:text-primary-text">
                         <Play className="size-4" />
                     </Button>
                 )}
-                <Button
-                    size="icon"
-                    variant="ghost"
-                    onClick={() => onDelete(favorite.id)}
-                    title={t('delete')}
-                    className="h-8 w-8 rounded-lg text-[#f87171] hover:text-[#f87171] hover:bg-red-500/10"
-                >
+                <Button size="icon" variant="ghost" onClick={() => onDelete(favorite.id)} title={t('common:common.delete')} className="size-8 text-red-400 hover:bg-red-500/10 hover:text-red-400">
                     <Trash2 className="size-4" />
                 </Button>
             </div>

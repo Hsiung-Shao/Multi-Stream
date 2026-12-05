@@ -3,12 +3,12 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from '../../../
 import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
 import { TagWellSelector } from './TagWellSelector';
+import { ScrollArea } from '../../../components/ui/scroll-area';
 import { useTranslation } from 'react-i18next';
 import { useEffect, useState, useRef } from 'react';
-import {
-    Star, Pencil, Clipboard, Link2, Twitch, Youtube, Folder, Check,
-    Play, Plus, Trash2, X,
-} from 'lucide-react';
+import { Clipboard, Link2, Twitch, Youtube, Folder, Trash2, X } from 'lucide-react';
+import { Switch } from '../../../components/ui/switch';
+import { cn } from '../../../components/ui/utils';
 import type { FavoriteStream, FavoriteCategory as Category, Tag } from '../types';
 import { DEFAULT_TAG_TWITCH_ID, DEFAULT_TAG_YOUTUBE_ID } from '../constants';
 import { buildFavoriteUrl, detectFavoritePlatform, type FavoriteInputPlatform } from '../favoriteInput';
@@ -40,13 +40,8 @@ export interface AddFavoriteFormValues {
 // 依選擇的平台補成完整網址(否則 addFavorite 判不出平台,會存成 'other')。
 type AfPlatform = FavoriteInputPlatform;
 
-// 平台主色(僅用於 input icon / 預覽 / badge 的品牌色點綴,非主題 token)
-function platformColor(p: AfPlatform | null): string {
-    return p === 'youtube' ? '#FF3D3D' : p === 'twitch' ? '#9146FF' : '';
-}
-
-// 共用 eyebrow label 樣式
-const afLabel = 'block text-[11px] font-bold uppercase tracking-[0.06em] text-muted-foreground mb-2.5';
+const LABEL = 'text-[13px] font-medium text-foreground';
+const FIELD = 'flex flex-col gap-1.5';
 
 export function AddFavoriteDialog({
     open,
@@ -105,7 +100,6 @@ export function AddFavoriteDialog({
     const platform: AfPlatform | null = isEdit
         ? ((initialData?.platform === 'twitch' || initialData?.platform === 'youtube') ? initialData.platform : null)
         : (det.platform || manualPlatform);
-    const accent = platformColor(platform);
     const showPlatformPicker = !isEdit && !!det.handle && !det.platform;
     // 只輸入名稱時必須先選平台才能送出
     const blockSubmitForPlatform = showPlatformPicker && !manualPlatform;
@@ -138,34 +132,26 @@ export function AddFavoriteDialog({
         }
     };
 
+    const optional = <span className="ml-2 text-xs font-normal text-muted-foreground">{t('favorites:optional')}</span>;
+
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent
                 showCloseButton={false}
-                className="sm:max-w-[540px] w-full max-h-[92vh] p-0 gap-0 overflow-hidden rounded-[18px] border-border bg-card text-foreground flex flex-col"
+                className="flex max-h-[92vh] w-full flex-col gap-0 overflow-hidden rounded-xl border-border bg-card p-0 text-foreground sm:max-w-[520px]"
             >
-                {/* Header: gradient icon chip + title/subtitle + close */}
-                <div className="flex items-center gap-3 px-5 py-[18px] border-b border-border">
-                    <div className="size-9 shrink-0 rounded-[10px] flex items-center justify-center bg-gradient-to-br from-primary to-purple-400 text-white shadow-[0_6px_18px_-6px_rgba(168,85,247,0.6)]">
-                        {isEdit ? <Pencil className="size-[18px]" /> : <Star className="size-[18px]" />}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                        <DialogTitle className="text-[17px] font-bold leading-tight">
+                <div className="flex items-center gap-3 border-b border-border px-5 py-4">
+                    <div className="min-w-0 flex-1">
+                        <DialogTitle className="text-base font-semibold leading-6">
                             {isEdit ? t('favorites:editFavorite') : t('favorites:addFavorite')}
                         </DialogTitle>
-                        <DialogDescription className="text-xs text-muted-foreground mt-0.5">
+                        <DialogDescription className="text-xs text-muted-foreground">
                             {isEdit ? t('favorites:editFavoriteDesc') : t('favorites:addFavoriteDesc')}
                         </DialogDescription>
                     </div>
-                    <button
-                        type="button"
-                        onClick={() => onOpenChange(false)}
-                        title={t('common:common.close')}
-                        aria-label={t('common:common.close')}
-                        className="size-8 shrink-0 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-accent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                        <X className="size-[18px]" />
-                    </button>
+                    <Button type="button" variant="ghost" size="icon" onClick={() => onOpenChange(false)} title={t('common:common.close')} aria-label={t('common:common.close')} className="size-8 text-muted-foreground">
+                        <X className="size-4" />
+                    </Button>
                 </div>
 
                 <form
@@ -174,222 +160,138 @@ export function AddFavoriteDialog({
                         url: isEdit ? data.url : buildFavoriteUrl(data.url, manualPlatform),
                         autoLoad: showAutoLoad && autoLoad,
                     }))}
-                    className="flex flex-col min-h-0 flex-1"
+                    className="flex min-h-0 flex-col"
                 >
-                    {/* Body */}
-                    <div className="flex flex-col gap-[18px] p-5 overflow-y-auto">
-                        {/* URL input + paste — add mode only */}
-                        {!isEdit && (
-                            <div>
-                                <label className={afLabel}>{t('favorites:channelUrlOrName')}</label>
-                                <div className="flex gap-2">
-                                    <div className="relative flex-1">
-                                        <span
-                                            className="absolute left-3 top-1/2 -translate-y-1/2 flex transition-colors z-10"
-                                            style={{ color: accent || 'var(--muted-foreground)' }}
-                                        >
-                                            {platform === 'twitch' ? <Twitch className="size-4" />
-                                                : platform === 'youtube' ? <Youtube className="size-4" />
-                                                    : <Link2 className="size-4" />}
-                                        </span>
-                                        <Input
-                                            {...register('url', { required: !initialData })}
-                                            placeholder="twitch.tv/shroud 或 youtube.com/@..."
-                                            className={`h-11 pl-[38px] bg-background border-border ${det.handle ? 'border-primary/50' : ''}`}
-                                        />
+                    <ScrollArea className="min-h-0 [&>[data-radix-scroll-area-viewport]]:max-h-[calc(92vh-9rem)] [&>div>div]:!block">
+                        <div className="flex flex-col gap-4 px-5 py-4">
+                            {!isEdit && (
+                                <div className={FIELD}>
+                                    <label htmlFor="fav-url" className={LABEL}>{t('favorites:channelUrlOrName')}</label>
+                                    <div className="flex gap-2">
+                                        <div className="relative flex-1">
+                                            <span aria-hidden="true" className={cn('absolute left-3 top-1/2 z-10 flex -translate-y-1/2', platform === 'twitch' ? 'text-[#b58bff]' : platform === 'youtube' ? 'text-red-400' : 'text-muted-foreground')}>
+                                                {platform === 'twitch' ? <Twitch className="size-4" />
+                                                    : platform === 'youtube' ? <Youtube className="size-4" />
+                                                        : <Link2 className="size-4" />}
+                                            </span>
+                                            <Input
+                                                id="fav-url"
+                                                {...register('url', { required: !initialData })}
+                                                placeholder={t('favorites:urlPlaceholder')}
+                                                className="border-border bg-background pl-9"
+                                            />
+                                        </div>
+                                        <Button type="button" variant="outline" onClick={pasteFromClipboard} title={t('favorites:pasteFromClipboard')} className="shrink-0">
+                                            <Clipboard className="size-4" />
+                                            {t('favorites:paste')}
+                                        </Button>
                                     </div>
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        onClick={pasteFromClipboard}
-                                        title={t('favorites:pasteFromClipboard')}
-                                        className="h-11 px-3.5 gap-1.5 bg-muted/40 border-border text-foreground hover:bg-accent shrink-0"
-                                    >
-                                        <Clipboard className="size-[15px]" />
-                                        {t('favorites:paste')}
-                                    </Button>
+                                    <p className="text-xs text-muted-foreground">{t('favorites:urlHint')}</p>
                                 </div>
-                                <p className="text-[11.5px] text-muted-foreground mt-2 leading-relaxed">
-                                    {t('favorites:urlHint')}
-                                </p>
-                            </div>
-                        )}
+                            )}
 
-                        {/* Platform picker — add mode, ambiguous input */}
-                        {showPlatformPicker && (
-                            <div>
-                                <label className={afLabel}>{t('favorites:whichPlatform')}</label>
-                                <div className="flex gap-2">
-                                    {([
-                                        { id: 'twitch' as const, label: 'Twitch' },
-                                        { id: 'youtube' as const, label: 'YouTube' },
-                                    ]).map((p) => {
-                                        const active = manualPlatform === p.id;
-                                        const c = platformColor(p.id);
-                                        return (
-                                            <button
-                                                key={p.id}
+                            {showPlatformPicker && (
+                                <div className={FIELD}>
+                                    <span className={LABEL}>{t('favorites:whichPlatform')}</span>
+                                    <div role="group" aria-label={t('favorites:whichPlatform')} className="grid grid-cols-2 gap-2">
+                                        {([
+                                            { id: 'twitch' as const, label: 'Twitch', Icon: Twitch },
+                                            { id: 'youtube' as const, label: 'YouTube', Icon: Youtube },
+                                        ]).map(({ id, label, Icon }) => (
+                                            <Button
+                                                key={id}
                                                 type="button"
-                                                onClick={() => setManualPlatform(p.id)}
-                                                aria-pressed={active}
-                                                className="flex-1 h-11 rounded-[10px] inline-flex items-center justify-center gap-2 text-sm font-semibold border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                                                style={active
-                                                    ? { background: `${c}1f`, borderColor: c, color: c }
-                                                    : { background: 'transparent', borderColor: 'var(--border)', color: 'var(--muted-foreground)' }}
+                                                variant="outline"
+                                                aria-pressed={manualPlatform === id}
+                                                onClick={() => setManualPlatform(id)}
+                                                className={cn(manualPlatform === id && 'border-primary bg-purple-500/20')}
                                             >
-                                                {p.id === 'twitch' ? <Twitch className="size-4" /> : <Youtube className="size-4" />}
-                                                {p.label}
-                                            </button>
-                                        );
-                                    })}
-                                </div>
-                                {blockSubmitForPlatform && (
-                                    <p className="text-[11.5px] text-muted-foreground mt-2 leading-relaxed">
-                                        {t('favorites:pickPlatformHint')}
-                                    </p>
-                                )}
-                            </div>
-                        )}
-
-                        {/* Display name — edit mode */}
-                        {isEdit && (
-                            <div>
-                                <label className={afLabel}>{t('favorites:displayName')}</label>
-                                <Input
-                                    {...register('name')}
-                                    placeholder={t('favorites:displayNamePlaceholder')}
-                                    className="h-11 bg-background border-border"
-                                />
-                            </div>
-                        )}
-
-                        {/* Custom name — add mode(選填;留空時由 addFavorite 自動帶入官方頻道名) */}
-                        {!isEdit && (
-                            <div>
-                                <label className={afLabel}>{t('favorites:customName')}</label>
-                                <Input
-                                    {...register('name')}
-                                    placeholder={t('favorites:customNamePlaceholder')}
-                                    className="h-11 bg-background border-border"
-                                />
-                            </div>
-                        )}
-
-                        {/* Category pills */}
-                        <div>
-                            <div className="flex items-center justify-between mb-2.5">
-                                <label className="text-[11px] font-bold uppercase tracking-[0.06em] text-muted-foreground">{t('favorites:category')}</label>
-                                <span className="text-[11px] text-muted-foreground">{t('favorites:optional')}</span>
-                            </div>
-                            <Controller
-                                name="categoryId"
-                                control={control}
-                                render={({ field }) => (
-                                    <div className="flex flex-wrap gap-2">
-                                        {categories.map((c) => {
-                                            const active = field.value === c.id;
-                                            return (
-                                                <button
-                                                    key={c.id}
-                                                    type="button"
-                                                    onClick={() => field.onChange(active ? 'uncategorized' : c.id)}
-                                                    aria-pressed={active}
-                                                    className={`inline-flex items-center gap-1.5 px-3 py-[7px] rounded-full text-[13px] font-medium border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                                                        active
-                                                            ? 'bg-primary/15 border-primary/60 text-primary'
-                                                            : 'bg-muted/40 border-border text-muted-foreground hover:bg-accent'
-                                                    }`}
-                                                >
-                                                    <Folder className="size-[13px]" />
-                                                    {c.name}
-                                                </button>
-                                            );
-                                        })}
-                                        {categories.length === 0 && (
-                                            <span className="text-[12.5px] text-muted-foreground">{t('favorites:noCategories')}</span>
-                                        )}
+                                                <Icon className="size-4" />
+                                                {label}
+                                            </Button>
+                                        ))}
                                     </div>
-                                )}
-                            />
-                        </div>
+                                    {blockSubmitForPlatform && <p className="text-xs text-muted-foreground">{t('favorites:pickPlatformHint')}</p>}
+                                </div>
+                            )}
 
-                        {/* Tags — 單一 tag well combobox(對齊 design AFTagPicker) */}
-                        <div>
-                            <div className="flex items-center justify-between mb-2.5">
-                                <label className="text-[11px] font-bold uppercase tracking-[0.06em] text-muted-foreground">{t('tags:addTag')}</label>
-                                <span className="text-[11px] text-muted-foreground">{t('favorites:multiSelect')}</span>
+                            <div className={FIELD}>
+                                <label htmlFor="fav-name" className={LABEL}>{isEdit ? t('favorites:displayName') : t('favorites:customName')}</label>
+                                <Input
+                                    id="fav-name"
+                                    {...register('name')}
+                                    placeholder={isEdit ? t('favorites:displayNamePlaceholder') : t('favorites:customNamePlaceholder')}
+                                    className="border-border bg-background"
+                                />
                             </div>
-                            <Controller
-                                name="tagIds"
-                                control={control}
-                                render={({ field }) => (
-                                    <TagWellSelector
-                                        allTags={allTags}
-                                        selectedTagIds={field.value}
-                                        onChange={field.onChange}
-                                    />
-                                )}
-                            />
+
+                            <div className={FIELD}>
+                                <span className={LABEL}>{t('favorites:category')}{optional}</span>
+                                <Controller
+                                    name="categoryId"
+                                    control={control}
+                                    render={({ field }) => (
+                                        <div className="flex flex-wrap gap-2">
+                                            {categories.map((c) => {
+                                                const active = field.value === c.id;
+                                                return (
+                                                    <button
+                                                        key={c.id}
+                                                        type="button"
+                                                        onClick={() => field.onChange(active ? 'uncategorized' : c.id)}
+                                                        aria-pressed={active}
+                                                        className={cn(
+                                                            'inline-flex h-7 max-w-full items-center gap-1.5 rounded-md border px-2.5 text-[13px] text-foreground transition-colors',
+                                                            active ? 'border-primary bg-purple-500/20' : 'border-border bg-background hover:bg-muted',
+                                                        )}
+                                                    >
+                                                        <Folder className="size-3.5 shrink-0" />
+                                                        <span className="min-w-0 truncate">{c.name}</span>
+                                                    </button>
+                                                );
+                                            })}
+                                            {categories.length === 0 && <span className="text-xs text-muted-foreground">{t('favorites:noCategories')}</span>}
+                                        </div>
+                                    )}
+                                />
+                            </div>
+
+                            <div className={FIELD}>
+                                <span className={LABEL}>{t('tags:addTag')}<span className="ml-2 text-xs font-normal text-muted-foreground">{t('favorites:multiSelect')}</span></span>
+                                <Controller
+                                    name="tagIds"
+                                    control={control}
+                                    render={({ field }) => (
+                                        <TagWellSelector allTags={allTags} selectedTagIds={field.value} onChange={field.onChange} />
+                                    )}
+                                />
+                            </div>
+
+                            {!isEdit && showAutoLoad && (
+                                <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-border bg-background px-3 py-2.5">
+                                    <span className="min-w-0 flex-1">
+                                        <span className="block text-sm text-foreground">{t('favorites:autoLoadTitle')}</span>
+                                        <span className="block text-xs text-muted-foreground">{t('favorites:autoLoadDesc')}</span>
+                                    </span>
+                                    <Switch aria-label={t('favorites:autoLoadTitle')} checked={autoLoad} onCheckedChange={setAutoLoad} />
+                                </label>
+                            )}
                         </div>
+                    </ScrollArea>
 
-                        {/* Auto-load toggle — add mode + 有畫布可載入時才顯示(接 favoritesLoader.load) */}
-                        {!isEdit && showAutoLoad && (
-                            <button
-                                type="button"
-                                onClick={() => setAutoLoad((v) => !v)}
-                                aria-pressed={autoLoad}
-                                className={`flex items-center gap-3 w-full text-left px-3.5 py-3 rounded-[12px] border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                                    autoLoad ? 'bg-primary/10 border-primary/35' : 'bg-muted/30 border-border'
-                                }`}
-                            >
-                                <span className="flex size-[34px] rounded-[9px] items-center justify-center bg-primary/15 text-primary shrink-0">
-                                    <Play className="size-4" />
-                                </span>
-                                <span className="flex-1">
-                                    <span className="block text-[13.5px] font-semibold text-foreground">{t('favorites:autoLoadTitle')}</span>
-                                    <span className="block text-[11.5px] text-muted-foreground mt-px">{t('favorites:autoLoadDesc')}</span>
-                                </span>
-                                <span className={`relative w-10 h-[22px] rounded-full shrink-0 transition-colors ${autoLoad ? 'bg-primary' : 'bg-muted-foreground/35'}`}>
-                                    <span className={`absolute top-0.5 size-[18px] rounded-full bg-white shadow transition-all ${autoLoad ? 'left-5' : 'left-0.5'}`} />
-                                </span>
-                            </button>
-                        )}
-                    </div>
-
-                    {/* Footer */}
-                    <div className="flex items-center justify-between gap-2.5 px-5 py-3.5 border-t border-border bg-muted/30">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-5 py-3">
                         <div>
                             {isEdit && onDelete && (
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    onClick={onDelete}
-                                    className="h-10 gap-1.5 border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                                >
-                                    <Trash2 className="size-[15px]" />
+                                <Button type="button" variant="outline" onClick={onDelete} className="text-red-400 hover:bg-red-500/10 hover:text-red-400">
+                                    <Trash2 className="size-4" />
                                     {t('common:common.delete')}
                                 </Button>
                             )}
                         </div>
-                        <div className="flex items-center gap-2.5">
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => onOpenChange(false)}
-                                className="h-10 border-border hover:bg-accent"
-                            >
-                                {t('common:common.cancel')}
-                            </Button>
-                            <Button
-                                type="submit"
-                                disabled={blockSubmitForPlatform}
-                                className="h-10 gap-1.5 bg-primary hover:bg-primary/90 text-primary-foreground"
-                            >
-                                {isEdit
-                                    ? <><Check className="size-[15px]" />{t('common:common.save')}</>
-                                    : autoLoad
-                                        ? <><Play className="size-[15px]" />{t('favorites:addAndLoad')}</>
-                                        : <><Plus className="size-[15px]" />{t('favorites:addFavorite')}</>}
+                        <div className="ml-auto flex items-center gap-2">
+                            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>{t('common:common.cancel')}</Button>
+                            <Button type="submit" disabled={blockSubmitForPlatform}>
+                                {isEdit ? t('common:common.save') : autoLoad ? t('favorites:addAndLoad') : t('favorites:addFavorite')}
                             </Button>
                         </div>
                     </div>

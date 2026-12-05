@@ -18,6 +18,7 @@ import { useAppInitialization } from './hooks/useAppInitialization';
 import { useThemeSystem } from './hooks/useThemeSystem';
 import { useRouter } from './hooks/useRouter';
 import { RETURN_PAGE_KEY } from './hooks/useTwitchAuth';
+import { takeTwitchImportResume } from './features/favorites/twitchImportResume';
 import { initGA, logPageView, logEvent } from './utils/analytics';
 import { parseShare } from './utils/shareLink';
 import { applyShareLink } from './utils/applyShareLink';
@@ -210,6 +211,11 @@ export default function App() {
     // 登入狀態：沒登入過的訪客不載 Supabase（App 對手機也會先跑這裡，MobileApp 不用另外初始化）
     void initAuth();
     const stopCloudSync = startCloudSync();
+
+    // 為了匯入追蹤清單重新授權 Twitch 回來：把匯入畫面打開（/settings 頁本身就有，不用開視窗）
+    if (takeTwitchImportResume() && useUIStore.getState().page !== 'settings') {
+      useUIStore.getState().openModal('favorites', 'twitch_import');
+    }
 
     // Check for Twitch OAuth redirect
     if (window.location.hash && window.location.hash.includes('access_token')) {

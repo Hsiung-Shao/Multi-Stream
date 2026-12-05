@@ -75,7 +75,7 @@ describe('U14 綁定帶正確的 provider 與 scopes', () => {
         await waitFor(() => expect(client.auth.linkIdentity).toHaveBeenCalledTimes(1));
         const arg = client.auth.linkIdentity.mock.calls[0][0] as { provider: string; options?: { redirectTo?: string; scopes?: string } };
         expect(arg.provider).toBe('twitch');
-        expect(arg.options?.scopes).toBe('chat:read chat:edit user:read:emotes');
+        expect(arg.options?.scopes).toBe('chat:read chat:edit user:read:emotes user:read:follows');
         expect(arg.options?.redirectTo).toBeTruthy();
     });
 

@@ -2,7 +2,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import i18n from '../../../src/i18n/i18n';
-import { BackupSection } from '../../../src/features/favorites/components/BackupSection';
+
+const { success } = vi.hoisted(() => ({ success: vi.fn() }));
+vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { success, error: vi.fn(), info: vi.fn() }) }));
+
+import { DataPane } from '../../../src/features/settings/DataPane';
 
 const tr = (key: string) => i18n.t(key, { ns: 'favorites' });
 // 文字若含插值，只取 {{ 之前的固定字樣比對
@@ -19,16 +23,15 @@ beforeEach(async () => {
 });
 
 describe('備份頁還原卡片', () => {
-    it('R6 看得到卡片與按鈕，按下後備份併入本機並回呼 onSuccess', async () => {
+    it('R6 看得到卡片與按鈕，按下後備份併入本機並提示成功', async () => {
         localStorage.setItem('backup_cloud_switch_1700000000000', JSON.stringify({ favorites: [fav('X')], categories: [], tags: [] }));
         localStorage.setItem('favoriteStreams', JSON.stringify([fav('A')]));
-        const onSuccess = vi.fn();
-        render(<BackupSection onSuccess={onSuccess} onError={vi.fn()} />);
+        render(<DataPane source="file" onSource={vi.fn()} autoLoadFollows={false} />);
 
         expect(screen.getByText(tr('backup.switch_title'))).toBeTruthy();
         fireEvent.click(screen.getByRole('button', { name: new RegExp(prefix('backup.switch_merge')) }));
 
-        await waitFor(() => expect(onSuccess).toHaveBeenCalled());
+        await waitFor(() => expect(success).toHaveBeenCalled());
         const saved = (JSON.parse(localStorage.getItem('favoriteStreams') ?? '[]') as { id: string }[]).map(f => f.id).sort();
         expect(saved).toEqual(['A', 'X']);
     });

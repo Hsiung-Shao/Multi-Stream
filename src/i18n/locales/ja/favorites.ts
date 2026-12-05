@@ -31,8 +31,6 @@ export default {
   // Navigation
   favoritesManager: 'お気に入り管理',
   favoritesManagerDesc: 'お気に入りの配信、タグ、設定を管理します',
-  myFavorites: 'お気に入り',
-  batchImport: '一括インポート',
   settings: '設定',
   categoryManagement: 'お気に入りリスト',
   manageCategories: 'リスト管理',
@@ -59,7 +57,6 @@ export default {
   streamName: '名前 (任意)',
   category: 'カテゴリ',
   categories: 'カテゴリ',
-  'navigation': 'ナビゲーション',
   'confirmDeleteTagDesc': 'タグを削除すると、すべてのお気に入りから削除されます。',
   uncategorized: '未分類',
   cancel: 'キャンセル',
@@ -83,7 +80,6 @@ export default {
   noCategories: 'カテゴリがありません',
 
   // Backup
-  backup: 'バックアップ',
   backupTitle: 'バックアップと復元',
   backupDesc: 'データのエクスポートまたはインポート',
   export: 'バックアップをエクスポート',
@@ -102,13 +98,11 @@ export default {
   'backup.switch_merge': '今のお気に入りに統合',
   'backup.switch_merged': '{{count}} 件のお気に入りを統合しました',
   'settingsPage.version': 'バージョン',
-  'settingsPage.backup_desc': 'お気に入り、レイアウト、設定をダウンロードまたはインポートします。インポートするとこの端末のデータは置き換わりますが、クラウドのお気に入りは削除されません',
-  'settingsPage.backup_file': 'バックアップファイル',
   'settingsPage.back_to_canvas': 'キャンバスに戻る',
   'settingsPage.open_page': '単独ページで開く',
   'settingsPage.open_page_hint': 'キャンバスから移動します。戻ると配信は再読み込みされます',
   'settingsPage.nav_about': 'このサイトについて',
-  'settingsPage.nav_data': 'データとバックアップ',
+  'settingsPage.nav_data': 'インポートとバックアップ',
   'settingsPage.nav_playback': '再生',
   'settingsPage.nav_appearance': '外観',
   'settingsPage.nav_account': 'アカウント',
@@ -127,7 +121,7 @@ export default {
   'backup.export_helper': 'これは最も安全なバックアップ方法です。このファイルを外部ドライブやクラウドに保存して、他のPCで設定を復元できます。',
   'backup.export_btn': 'バックアップをダウンロード (.json)',
   'backup.import_desc': '以前にバックアップしたJSONファイルからデータを復元します。',
-  'backup.import_warning_detail': '警告：インポートすると、お気に入り、タグ、レイアウトを含むブラウザ内のすべての現在のデータが「完全に上書き」されます。インポート後、ページは自動的に再読み込みされます。',
+  'backup.import_warning_detail': 'インポートすると、この端末のお気に入り、タグ、レイアウト設定が置き換わります。クラウドのお気に入りは削除されません。完了後、ページは自動的に再読み込みされます。',
   'backup.processing': '処理中、更新準備中...',
   'backup.select_file': 'ファイルを選択して復元',
 
@@ -146,7 +140,7 @@ export default {
   'settings.clear_all_data_desc': 'このブラウザに保存されたお気に入り、レイアウト、設定、自動バックアップを削除します',
   'settings.clear_all_data_button': '削除',
   'settings.clear_all_data_confirm_title': 'すべてのデータを削除しますか?',
-  'settings.clear_all_data_confirm_desc': 'お気に入り、カテゴリ、タグ、カスタムレイアウト、設定、自動バックアップ(localStorage と IndexedDB)を削除し、ページを再読み込みします。元に戻せないため、先に「バックアップ」からファイルをエクスポートすることをおすすめします。本サイトの他のタブも閉じてください。',
+  'settings.clear_all_data_confirm_desc': 'お気に入り、カテゴリ、タグ、カスタムレイアウト、設定、自動バックアップ(localStorage と IndexedDB)を削除し、ページを再読み込みします。元に戻せないため、先に「インポートとバックアップ」からファイルをエクスポートすることをおすすめします。本サイトの他のタブも閉じてください。',
   'group.ungrouped': '未分類',
 
   // Placeholders
@@ -158,7 +152,6 @@ export default {
   'batchImportPlaceholder': 'TwitchチャンネルのURLを1行に1つずつ入力してください。\n例：\nhttps://www.twitch.tv/shroud\nhttps://www.twitch.tv/ninja',
 
   // Twitch
-  twitchIntegration: 'Twitch インポート',
   connectTwitch: 'Twitchと連携',
   disconnectTwitch: '連携解除',
   twitchConnectDescription: 'Twitchアカウントを連携してフォロー中のチャンネルをインポートします。',
@@ -200,7 +193,6 @@ export default {
   'layout_manager.confirm_update': '「{{name}}」を現在のレイアウトで上書きしてもよろしいですか？',
   'layout_manager.no_layouts': 'カスタムレイアウトがありません',
   'layout_manager.no_layouts_desc': 'ウィンドウの位置を調整して、テンプレートとして保存できます。',
-  'sidebar.version_history': '更新履歴',
 
   // Add/Edit Favorite Dialog (Phase 3 redesign)
   addFavoriteDesc: 'チャンネルURLを貼り付けると、プラットフォームを自動判別します',
@@ -264,5 +256,38 @@ export default {
   'refreshDoneChanged': '配信状況を更新しました。{{count}} 件のチャンネルに変化がありました。',
   'refreshDoneNoChange': '配信状況は最新です。',
   'refreshDeferred': 'ほかに {{count}} 件の YouTube チャンネルは次の回に確認します。',
+  // 收藏管理與設定改版
+  'allFavorites': 'すべてのお気に入り',
+  'settingsNav.playback_sub': 'オンの項目：{{count}}',
+  'settingsNav.data_sub': 'Twitch・URL・バックアップ',
+  'settingsNav.about_sub': 'v{{version}} · 更新履歴',
+  'settingsNav.signed_out': '未ログイン',
+  'settingsNav.mfa': '認証コードの入力待ち',
+  'io.import_title': 'お気に入りをインポート',
+  'io.export_title': 'エクスポートと復元',
+  'io.device_title': 'この端末のデータ',
+  'io.source': 'インポート元',
+  'io.src_twitch': 'Twitch のフォロー一覧',
+  'io.src_url': 'URL を貼り付け',
+  'io.src_file': 'バックアップファイル',
+  'batchImportProcessing': '処理中です。お待ちください...',
+  'twitchImport.search': 'チャンネルを検索',
+  'twitchImport.selected': '{{count}} 件選択中',
+  'twitchImport.use_account': 'このサイトのログインに使った Twitch アカウントを使用',
+  'twitchImport.no_relogin': '{{login}} · 再ログインは不要',
+  'twitchImport.upgrade_title': '現在の Twitch ログインではフォロー一覧をまだ読み取れません',
+  'twitchImport.upgrade_desc': '一度許可すれば、以後のインポートで再ログインは不要です。',
+  'twitchImport.upgrade_btn': 'フォロー一覧の読み取りを許可',
+  'twitchImport.auth_failed': 'Twitch の認可を開始できませんでした。もう一度お試しください。',
+  'twitchImport.load_failed': 'フォロー一覧を読み込めませんでした。',
+  'twitchImport.retry': '再試行',
+  'selectedCount': '{{count}} 件選択中',
+  'batchUpdated': '{{count}} 件のお気に入りを更新しました',
+  'selectItem': '{{name}} を選択',
+  'live': '配信中',
+  'offline': 'オフライン',
+  'addToCanvas': 'キャンバスに追加',
+  'urlPlaceholder': 'twitch.tv/shroud または youtube.com/@...',
+  'layout_manager.more': '{{name}} のその他の操作',
 };
 

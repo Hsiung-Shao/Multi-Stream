@@ -3,7 +3,7 @@ import { useForm, Controller } from 'react-hook-form';
 import { Textarea } from '../../../components/ui/textarea';
 import { Button } from '../../../components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../components/ui/select';
-import { Loader2, Folder, AlertCircle } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { favoritesService } from '../FavoritesService';
 import { twitchService } from '../../twitch/TwitchService';
@@ -21,6 +21,7 @@ interface BatchImportFormValues {
     categoryId: string;
 }
 
+/** 匯入收藏的「貼上網址」來源 */
 export function BatchImportSection({ categories, onSuccess }: BatchImportSectionProps) {
     const { t } = useTranslation(['favorites', 'common']);
     const [isImporting, setIsImporting] = useState(false);
@@ -83,71 +84,44 @@ export function BatchImportSection({ categories, onSuccess }: BatchImportSection
     };
 
     return (
-        <div className="p-6 rounded-2xl border border-border bg-muted/40">
-            <div className="flex items-center gap-3 mb-6">
-                <div className="p-2 rounded-xl bg-blue-500/10 text-blue-500">
-                    <Folder className="size-5" />
-                </div>
-                <div>
-                    <h3 className="text-lg font-bold text-foreground">{t('batchImport')}</h3>
-                    <p className="text-sm text-muted-foreground">{t('favorites:batchImportPlaceholder')?.split('\n')[0]}</p>
-                </div>
+        <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
+            <Textarea
+                {...register('urls', { required: true })}
+                aria-label={t('favorites:batchImportTitle')}
+                placeholder={t('favorites:batchImportPlaceholder')}
+                className="min-h-36 resize-none border-border bg-background text-sm"
+                disabled={isImporting}
+            />
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <Controller
+                    name="categoryId"
+                    control={control}
+                    render={({ field }) => (
+                        <Select value={field.value} onValueChange={field.onChange} disabled={isImporting}>
+                            <SelectTrigger className="w-48 border-border bg-background" aria-label={t('favorites:category')}>
+                                <SelectValue placeholder={t('favorites:category')} />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="uncategorized">{t('favorites:uncategorized')}</SelectItem>
+                                {categories.map(cat => (
+                                    <SelectItem key={cat.id} value={cat.id}>{cat.name}</SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    )}
+                />
+                <Button type="submit" size="sm" disabled={isImporting} className="min-w-28">
+                    {isImporting ? (
+                        <>
+                            <Loader2 className="size-4 animate-spin" />
+                            <span className="tabular-nums">{progress.current} / {progress.total}</span>
+                        </>
+                    ) : (
+                        t('favorites:startImport')
+                    )}
+                </Button>
             </div>
-
-            <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
-                <div className="space-y-2">
-                    <Textarea
-                        {...register('urls', { required: true })}
-                        placeholder={t('favorites:batchImportPlaceholder')}
-                        className="min-h-[200px] text-sm resize-none bg-background border-border"
-                        disabled={isImporting}
-                    />
-                </div>
-
-                <div className="flex flex-wrap items-center gap-4">
-                    <div className="flex-1 min-w-[200px]">
-                        <Controller
-                            name="categoryId"
-                            control={control}
-                            render={({ field }) => (
-                                <Select value={field.value} onValueChange={field.onChange} disabled={isImporting}>
-                                    <SelectTrigger className="bg-background border-border">
-                                        <SelectValue placeholder={t('favorites:category')} />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="uncategorized">{t('favorites:uncategorized')}</SelectItem>
-                                        {categories.map(cat => (
-                                            <SelectItem key={cat.id} value={cat.id}>{cat.name}</SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                            )}
-                        />
-                    </div>
-
-                    <Button
-                        type="submit"
-                        disabled={isImporting}
-                        className="bg-purple-600 hover:bg-purple-700 text-white min-w-[140px]"
-                    >
-                        {isImporting ? (
-                            <>
-                                <Loader2 className="size-4 mr-2 animate-spin" />
-                                {progress.current} / {progress.total}
-                            </>
-                        ) : (
-                            t('favorites:startImport')
-                        )}
-                    </Button>
-                </div>
-
-                {isImporting && (
-                    <div className="pt-4 flex items-center gap-2 text-sm text-blue-500 animate-pulse">
-                        <AlertCircle className="size-4" />
-                        正在處理中，請稍候...
-                    </div>
-                )}
-            </form>
-        </div>
+            {isImporting && <p role="status" className="text-xs text-muted-foreground">{t('favorites:batchImportProcessing')}</p>}
+        </form>
     );
 }

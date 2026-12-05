@@ -1,37 +1,38 @@
-import { Search, Trash2, CheckSquare, Square, Play, Plus } from 'lucide-react';
+import { Search, Trash2, Play } from 'lucide-react';
 import { Input } from '../../../components/ui/input';
 import { Button } from '../../../components/ui/button';
+import { Checkbox } from '../../../components/ui/checkbox';
 import { toast } from 'sonner';
 import { BulkFavoritesActions } from './BulkFavoritesActions';
 import type { FavoriteCategory, Tag, FavoriteStream } from '../types';
 import { useTranslation } from 'react-i18next';
 
 interface FavoritesToolbarProps {
-    theme: 'light' | 'dark';
     searchQuery: string;
     onSearchChange: (query: string) => void;
     selectedIds: string[];
+    /** 目前清單裡的項目是否全部勾選 */
+    allSelected: boolean;
     onSelectAll: () => void;
     onDeselectAll: () => void;
     onBatchDelete: () => void;
     onBatchLoad: () => void;
-    onAddNew: () => void;
     categories: FavoriteCategory[];
     tags: Tag[];
     favorites: FavoriteStream[];
     onRefresh: () => void;
 }
 
+/** 搜尋框＋選取列（全選／取消全選；有選取時出現批次操作） */
 export function FavoritesToolbar({
-    theme,
     searchQuery,
     onSearchChange,
     selectedIds,
+    allSelected,
     onSelectAll,
     onDeselectAll,
     onBatchDelete,
     onBatchLoad,
-    onAddNew,
     categories,
     tags,
     favorites,
@@ -41,82 +42,53 @@ export function FavoritesToolbar({
     const selectedCount = selectedIds.length;
 
     return (
-        <div className="flex flex-col gap-4 mb-6">
-            <div className="flex items-center justify-between gap-4">
-                <div className="relative flex-1 max-w-md">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-                    <Input
-                        value={searchQuery}
-                        onChange={(e) => onSearchChange(e.target.value)}
-                        placeholder={t('favorites:placeholder.search_url')}
-                        className="pl-10 bg-muted/50 border-border"
-                    />
-                </div>
-                <Button
-                    onClick={onAddNew}
-                    className="bg-purple-600 hover:bg-purple-700 text-white shadow-lg shadow-purple-500/20"
-                >
-                    <Plus className="size-4 mr-2" />
-                    {t('addFavorite')}
-                </Button>
+        <div className="flex shrink-0 flex-col gap-3">
+            <div className="relative">
+                <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                    value={searchQuery}
+                    onChange={(e) => onSearchChange(e.target.value)}
+                    aria-label={t('favorites:placeholder.search_url')}
+                    placeholder={t('favorites:placeholder.search_url')}
+                    className="border-border bg-background pl-9"
+                />
             </div>
 
-            <div className="flex items-center justify-between pb-2 border-b border-border">
-                <div className="flex items-center gap-2">
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={selectedCount > 0 ? onDeselectAll : onSelectAll}
-                        className="text-xs text-muted-foreground hover:text-foreground"
-                    >
-                        {selectedCount > 0 ? (
-                            <><Square className="size-3 mr-1.5" />{t('deselectAll')}</>
-                        ) : (
-                            <><CheckSquare className="size-3 mr-1.5" />{t('selectAll')}</>
-                        )}
-                    </Button>
-
-                    {selectedCount > 0 && (
-                        <span className="text-xs font-medium text-purple-400">
-                            已選擇 {selectedCount} 項
-                        </span>
-                    )}
-                </div>
+            <div className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-2 border-b border-border pb-1 pl-3">
+                <label className="flex cursor-pointer select-none items-center gap-2.5 text-[13px] text-foreground">
+                    <Checkbox
+                        checked={allSelected ? true : selectedCount > 0 ? 'indeterminate' : false}
+                        onCheckedChange={() => (selectedCount > 0 ? onDeselectAll() : onSelectAll())}
+                    />
+                    {selectedCount > 0 ? t('deselectAll') : t('selectAll')}
+                </label>
 
                 {selectedCount > 0 && (
-                    <div className="flex items-center gap-2">
-                        <BulkFavoritesActions
-                            selectedIds={selectedIds}
-                            theme={theme}
-                            categories={categories}
-                            tags={tags}
-                            favorites={favorites}
-                            onClearSelection={onDeselectAll}
-                            onRefresh={onRefresh}
-                            showMessage={(type, text) => {
-                                if (type === 'success') toast.success(text);
-                                else toast.error(text);
-                            }}
-                        />
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={onBatchLoad}
-                            className="h-8 text-xs border-border text-foreground hover:bg-accent"
-                        >
-                            <Play className="size-3 mr-1.5" />
-                            {t('loadSelected')}
-                        </Button>
-                        <Button
-                            variant="destructive"
-                            size="sm"
-                            onClick={onBatchDelete}
-                            className="h-8 text-xs"
-                        >
-                            <Trash2 className="size-3 mr-1.5" />
-                            {t('delete')}
-                        </Button>
-                    </div>
+                    <>
+                        <span className="text-[13px] tabular-nums text-primary-text">{t('selectedCount', { count: selectedCount })}</span>
+                        <div className="ml-auto flex flex-wrap items-center gap-2">
+                            <BulkFavoritesActions
+                                selectedIds={selectedIds}
+                                categories={categories}
+                                tags={tags}
+                                favorites={favorites}
+                                onClearSelection={onDeselectAll}
+                                onRefresh={onRefresh}
+                                showMessage={(type, text) => {
+                                    if (type === 'success') toast.success(text);
+                                    else toast.error(text);
+                                }}
+                            />
+                            <Button variant="outline" size="sm" onClick={onBatchLoad}>
+                                <Play className="size-3.5" />
+                                {t('loadSelected')}
+                            </Button>
+                            <Button variant="outline" size="sm" onClick={onBatchDelete} className="text-red-400 hover:bg-red-500/10 hover:text-red-400">
+                                <Trash2 className="size-3.5" />
+                                {t('delete')}
+                            </Button>
+                        </div>
+                    </>
                 )}
             </div>
         </div>
