@@ -6,15 +6,56 @@
  * 使用 Tailwind 調色盤的 400 系即可,不會有淺色底對比問題。
  */
 
-import { Bug, Lightbulb, Palette, HelpCircle } from 'lucide-react';
-import type { FeedbackStatus, SelectableFeedbackStatus } from '../types';
+import { Bug, Lightbulb, Palette, HelpCircle, Smile } from 'lucide-react';
+import { feedbackPageGroup, parseCanvasSummary, type FeedbackPageGroup } from '../../feedback/feedbackContext';
+import type { FeedbackFrequency } from '../../feedback/feedbackFields';
+import { ISSUE_AREA_LABEL } from '../hooks/useAdminKnownIssues';
+import type { IssueArea } from '../../status/api';
+import type { FeedbackRecord, FeedbackStatus, FeedbackType, SelectableFeedbackStatus } from '../types';
 
-export const TYPE_CONFIG: Record<string, { label: string; icon: typeof Bug; color: string; dotColor: string }> = {
-    bug: { label: 'Bug', icon: Bug, color: 'text-red-400', dotColor: 'bg-red-400' },
-    feature: { label: '功能建議', icon: Lightbulb, color: 'text-amber-400', dotColor: 'bg-amber-400' },
-    ui: { label: 'UI/UX', icon: Palette, color: 'text-violet-400', dotColor: 'bg-violet-400' },
-    other: { label: '其他', icon: HelpCircle, color: 'text-muted-foreground', dotColor: 'bg-muted-foreground' },
+export const TYPE_CONFIG: Record<FeedbackType, { label: string; icon: typeof Bug; color: string }> = {
+    bug: { label: '回報問題', icon: Bug, color: 'text-red-400' },
+    feature: { label: '建議功能', icon: Lightbulb, color: 'text-amber-400' },
+    experience: { label: '使用體驗', icon: Smile, color: 'text-primary-text' },
+    other: { label: '其他意見', icon: HelpCircle, color: 'text-muted-foreground' },
+    ui: { label: 'UI/UX（舊表單）', icon: Palette, color: 'text-violet-400' },
 };
+
+/**
+ * 查對照表，查不到回原字串。回饋欄位是匿名使用者送來的：直接 map[key] 時，
+ * '__proto__' 這類字串會查到原型上的物件，React 畫它會丟例外、整個後台白頁。
+ */
+export const labelOf = (map: Record<string, string>, key: string) => (Object.prototype.hasOwnProperty.call(map, key) ? map[key] : key);
+
+/** 回饋的地方與已知問題的影響範圍是同一組名稱 */
+export const areaLabel = (area: string) => labelOf(ISSUE_AREA_LABEL as Record<IssueArea, string>, area);
+
+export const FREQUENCY_LABEL: Record<FeedbackFrequency, string> = {
+    always: '每次都會',
+    sometimes: '偶爾',
+    once: '只發生過一次',
+};
+
+export const SOURCE_LABEL: Record<string, string> = {
+    discord: 'Discord', google: 'Google', friends: '朋友推薦',
+    bahamut: '巴哈姆特', instagram: 'Instagram', threads: 'Threads', other: '其他',
+};
+
+const PAGE_LABEL: Record<FeedbackPageGroup, string> = {
+    home: '首頁', canvas: '畫布', schedule: '開台週表', songs: '歌單',
+    status: '服務狀態', settings: '設定', instructions: '教學', other: '其他頁面',
+};
+
+export const pageLabel = (page: string) => PAGE_LABEL[feedbackPageGroup(page)];
+
+/** 送出時畫布上的直播；沒有 page（舊資料）時回 null */
+export function canvasText(record: Pick<FeedbackRecord, 'page' | 'canvas_summary'>): string | null {
+    const canvas = parseCanvasSummary(record.canvas_summary);
+    if (canvas) return `${canvas.total} 路直播（${canvas.parts.join('、')}）`;
+    return record.page ? '沒有直播' : null;
+}
+
+export const NO_TEXT_LABEL = '（只給分數，沒寫文字）';
 
 type StatusConf = { label: string; bg: string; text: string; dot: string };
 const FIXED_CONF: StatusConf = { label: '已修正', bg: 'bg-emerald-500/10', text: 'text-emerald-400', dot: 'bg-emerald-400' };
@@ -36,6 +77,9 @@ export const STATUS_OPTIONS: SelectableFeedbackStatus[] = ['unread', 'read', 'pr
 export function normalizeFeedbackStatus(s: FeedbackStatus): SelectableFeedbackStatus {
     return s === 'processed' ? 'fixed' : s;
 }
+
+/** 滿意度星號 */
+export const stars = (rating: number) => `${'★'.repeat(rating)}${'☆'.repeat(Math.max(0, 5 - rating))}`;
 
 export function timeAgo(dateStr: string): string {
     const now = Date.now();

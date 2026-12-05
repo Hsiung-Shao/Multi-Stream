@@ -427,6 +427,7 @@ const common = {
   'hotkeys.window_fullscreen': '視窗全螢幕',
   'hotkeys.window_theater': '劇院模式（最大化）',
   'hotkeys.replay_tour': '重看畫布導覽',
+  'hotkeys.report': '回報問題',
   // Layout Templates
   'layout.templates_landscape': '基本布局（橫向）',
   'layout.templates_vertical': '直立模式',

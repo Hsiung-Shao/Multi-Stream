@@ -33,9 +33,11 @@ interface Props {
     onOpenChange: (open: boolean) => void;
     /** 編輯對象；null＝新增 */
     target: KnownIssueRecord | null;
+    /** 新增時預先勾好的影響範圍（從回饋開啟時帶入） */
+    initialAreas?: IssueArea[];
 }
 
-export function KnownIssueEditDialog({ open, onOpenChange, target }: Props) {
+export function KnownIssueEditDialog({ open, onOpenChange, target, initialAreas }: Props) {
     const save = useSaveKnownIssue();
     const [form, setForm] = useState<KnownIssueWriteInput>(EMPTY);
     // 開啟序號：每次開啟（或換對象）＋1。卡住的儲存在取消後才完成時，只能關掉「送出當下那一次」的對話框，
@@ -49,7 +51,7 @@ export function KnownIssueEditDialog({ open, onOpenChange, target }: Props) {
         if (!open) return;
         setForm(target
             ? { title: target.title, body: target.body ?? '', status: target.status, severity: target.severity, areas: target.areas, is_public: target.is_public }
-            : EMPTY);
+            : { ...EMPTY, areas: initialAreas ?? [] });
         // eslint-disable-next-line react-hooks/exhaustive-deps -- 只在開關或換對象時重設
     }, [open, target]);
 
@@ -135,6 +137,9 @@ export function KnownIssueEditDialog({ open, onOpenChange, target }: Props) {
                                 );
                             })}
                         </div>
+                        <p className="text-[11.5px] leading-relaxed text-muted-foreground">
+                            回報表單選到相同地方時，會先提示這則已知問題；表單的「播放器」也比對 YouTube、Twitch。只提示公開且未解決的。
+                        </p>
                     </fieldset>
 
                     <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2.5">

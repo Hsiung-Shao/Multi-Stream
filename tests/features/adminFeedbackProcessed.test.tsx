@@ -11,7 +11,7 @@ let rows: Array<Record<string, unknown>> = [];
 /** 假的 PostgREST builder：記錄呼叫的方法，await 時回 rows */
 function builder() {
     const b: Record<string, unknown> = {};
-    for (const op of ['select', 'order', 'eq', 'in', 'gte', 'lte', 'ilike', 'or', 'range']) {
+    for (const op of ['select', 'order', 'eq', 'neq', 'in', 'gte', 'lte', 'ilike', 'or', 'range']) {
         b[op] = (...args: unknown[]) => { ops.push({ op, args }); return b; };
     }
     b.then = (resolve: (v: unknown) => void) => resolve({ data: rows, error: null, count: rows.length });

@@ -2,6 +2,10 @@ import { create } from 'zustand';
 import { pathToPage } from '../config/routes';
 import type { GuidePage } from '../config/guides';
 import type { SchedulePersonPage } from '../config/schedulePerson';
+import type { FeedbackArea, FeedbackKind } from '../features/feedback/feedbackFields';
+
+/** 從特定入口打開意見回饋時預選的類型與區域 */
+export interface FeedbackPreset { kind: FeedbackKind; area?: FeedbackArea }
 
 interface ModalState {
     history: boolean;
@@ -29,6 +33,9 @@ interface UIState {
     setTheme: (theme: 'light' | 'dark' | 'system') => void;
     toggleTheme: () => void;
     openModal: (name: keyof ModalState, tab?: string) => void;
+    feedbackPreset: FeedbackPreset | null;
+    /** 打開意見回饋並預選類型（狀態頁、歌單頁、操作說明的「回報」） */
+    openFeedback: (preset: FeedbackPreset) => void;
     closeModal: (name: keyof ModalState) => void;
     toggleModal: (name: keyof ModalState) => void;
     setFavoritesTab: (tab: string) => void;
@@ -154,7 +161,12 @@ export const useUIStore = create<UIState>((set, get) => ({
         modals: { ...state.modals, [name]: true },
         favoritesTab: (name === 'favorites' && tab) ? tab : state.favoritesTab
     })),
-    closeModal: (name) => set((state) => ({ modals: { ...state.modals, [name]: false } })),
+    feedbackPreset: null,
+    openFeedback: (preset) => set((state) => ({ modals: { ...state.modals, feedback: true }, feedbackPreset: preset })),
+    closeModal: (name) => set((state) => ({
+        modals: { ...state.modals, [name]: false },
+        feedbackPreset: name === 'feedback' ? null : state.feedbackPreset,
+    })),
     toggleModal: (name) => set((state) => ({ modals: { ...state.modals, [name]: !state.modals[name] } })),
     setFavoritesTab: (tab) => set({ favoritesTab: tab }),
 

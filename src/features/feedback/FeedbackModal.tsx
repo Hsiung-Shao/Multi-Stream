@@ -1,49 +1,100 @@
 import { useEffect, useRef, useState } from 'react';
-import { useForm, Controller } from 'react-hook-form';
-import { AlertTriangle, Loader2, Star } from 'lucide-react';
+import { AlertTriangle, Check, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 import { Dialog } from '../../components/ui/dialog';
 import { AppDialogBody, AppDialogContent, AppDialogFooter, AppDialogHeader } from '../../components/ui/app-dialog';
-import { ChipCheckbox, fieldClass, fieldLabelClass, focusBodyOnOpen, NoteBox } from '../../components/ui/app-form';
+import { fieldClass, NoteBox } from '../../components/ui/app-form';
 import { Button } from '../../components/ui/button';
-import { Slider } from '../../components/ui/slider';
-import { Textarea } from '../../components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
-import { cn } from '../../components/ui/utils';
+import { RouteLink } from '../../components/Navigation/RouteLink';
 import { SegmentedControl } from '../settings/settingsUi';
+import { useUIStore } from '../../store/useUIStore';
+import { useStreamStore } from '../../store/useStreamStore';
 
-import { FeedbackFormData } from './FeedbackTypes';
-import { FeedbackService, FeedbackPayload } from './FeedbackService';
+import type { FeedbackPayload } from './FeedbackTypes';
+import { FeedbackError, FeedbackService } from './FeedbackService';
+import {
+    CONTENT_MAX_LEN, DEFAULT_PUBLISH, FEEDBACK_FREQUENCIES, FEEDBACK_KINDS, FEEDBACK_SOURCES, USE_CASE_MAX_LEN,
+    type FeedbackArea, type FeedbackFrequency, type FeedbackKind,
+} from './feedbackFields';
+import { changeKind, clearSentDraft, emptyDraft, loadDraft, saveDraft, type FeedbackDraft } from './feedbackDraft';
+import { canvasSummary, feedbackPageKind } from './feedbackContext';
+import {
+    AreaChips, ContextList, Disclosure, Field, KnownIssueHint, PublishRow, RatingPicker, TextField,
+    type FeedbackContextInfo,
+} from './feedbackFormParts';
 import packageJson from '../../../package.json';
 import { logEvent } from '../../utils/analytics';
 
 interface FeedbackModalProps {
-    theme: 'light' | 'dark';
+    theme: 'light' | 'dark' | 'system';
     onClose: () => void;
 }
 
-const FEEDBACK_TYPES = ['bug', 'feature', 'ui', 'other'] as const;
-const SOURCES = ['discord', 'google', 'friends', 'bahamut', 'instagram', 'threads', 'other'] as const;
-const USAGE_DURATIONS = ['firstTime', 'oneWeek', 'oneMonth', 'halfYear', 'yearPlus'] as const;
-const USAGE_TIMES = ['morning', 'afternoon', 'evening', 'lateNight'] as const;
-const STARS = [1, 2, 3, 4, 5] as const;
-const SUCCESS_CLOSE_MS = 2000;
-
-const fieldWrapClass = 'flex min-w-0 flex-col gap-1.5';
-const sectionTitleClass = cn(fieldLabelClass, 'border-t border-border pt-4');
+type Failure = 'error' | 'limit' | null;
 
 /** 點外面不關：填到一半的內容不能因為點偏了就消失 */
 const keepOpen = (e: Event) => e.preventDefault();
 
+/** 開啟時焦點放在目前的類型上（內容區第一顆按鈕可能是「清除草稿」，按一下 Enter 就清掉了） */
+function focusKind(event: Event) {
+    const current = (event.target as HTMLElement | null)?.querySelector<HTMLElement>('[data-feedback-kinds] button[aria-pressed="true"]');
+    if (!current) return;
+    event.preventDefault();
+    current.focus();
+}
+
+function collectContext(theme: string): FeedbackContextInfo {
+    return {
+        userAgent: navigator.userAgent,
+        screenResolution: `${window.screen.width}x${window.screen.height}`,
+        windowSize: `${window.innerWidth}x${window.innerHeight}`,
+        theme,
+        version: packageJson.version,
+        page: feedbackPageKind(useUIStore.getState().page),
+        canvasSummary: canvasSummary(useStreamStore.getState().streams),
+    };
+}
+
+/** 能不能送出：使用體驗給了分數就行，其他類型要有文字 */
+const canSend = (d: FeedbackDraft) => (d.kind === 'experience' ? d.rating > 0 : !!d.content.trim());
+
+function toPayload(d: FeedbackDraft, publish: boolean, context: FeedbackContextInfo): FeedbackPayload {
+    const content = d.content.trim();
+    const base: FeedbackPayload = { feedbackType: d.kind, content, publicNotice: publish && !!content, ...context };
+    if (d.kind === 'bug') return { ...base, area: d.area || undefined, frequency: d.frequency || undefined };
+    if (d.kind === 'feature') return { ...base, useCase: d.useCase.trim() || undefined };
+    if (d.kind === 'experience') {
+        return { ...base, rating: d.rating, likedAreas: d.liked, stuckAreas: d.stuck, source: d.source || undefined };
+    }
+    return base;
+}
+
+const toggle = (list: FeedbackArea[], area: FeedbackArea) => (list.includes(area) ? list.filter((a) => a !== area) : [...list, area]);
+
 export function FeedbackModal({ theme, onClose }: FeedbackModalProps) {
-    const { t } = useTranslation(['feedback', 'navbar']);
-    const [isSubmitting, setIsSubmitting] = useState(false);
-    const [isSuccess, setIsSuccess] = useState(false);
-    const [submitFailed, setSubmitFailed] = useState(false);
+    const { t } = useTranslation('feedback');
+    // 開啟時讀一次：上次沒送出的草稿，再套上入口指定的類型／區域
+    const [initial] = useState(() => {
+        const stored = loadDraft();
+        const preset = useUIStore.getState().feedbackPreset;
+        const draft = stored ?? emptyDraft();
+        return {
+            restored: !!stored,
+            draft: preset ? { ...changeKind(draft, preset.kind), area: preset.area ?? draft.area } : draft,
+        };
+    });
+    const [draft, setDraft] = useState<FeedbackDraft>(initial.draft);
+    const [restored, setRestored] = useState(initial.restored);
+    const [submitting, setSubmitting] = useState(false);
+    const [sent, setSent] = useState<{ published: boolean } | null>(null);
+    const [failure, setFailure] = useState<Failure>(null);
+    const [context] = useState(() => collectContext(
+        theme === 'system' ? (document.documentElement.classList.contains('dark') ? 'dark' : 'light') : theme,
+    ));
     const mounted = useRef(true);
-    const onCloseRef = useRef(onClose);
-    onCloseRef.current = onClose;
+    const sending = useRef(false);
 
     useEffect(() => {
         logEvent('Feedback', 'open_modal');
@@ -56,267 +107,220 @@ export function FeedbackModal({ theme, onClose }: FeedbackModalProps) {
         };
     }, []);
 
-    // 送出成功 2 秒後自動關閉；先按了關閉鈕就一併取消，免得計時器把之後重開的視窗關掉
     useEffect(() => {
-        if (!isSuccess) return;
-        const id = setTimeout(() => onCloseRef.current(), SUCCESS_CLOSE_MS);
-        return () => clearTimeout(id);
-    }, [isSuccess]);
+        if (!sent) saveDraft(draft);
+    }, [draft, sent]);
 
-    const { control, handleSubmit, formState: { errors } } = useForm<FeedbackFormData>({
-        defaultValues: {
-            source: '',
-            usageTime: [],
-            usageDuration: '',
-            rating: 5,
-            feedbackType: 'bug',
-            content: '',
-            npsScore: undefined,
-        }
-    });
+    const update = (patch: Partial<FeedbackDraft>) => {
+        setDraft((d) => ({ ...d, ...patch }));
+        // 改了內容就收起「送出失敗」；超過每小時上限要留著
+        setFailure((f) => (f === 'error' ? null : f));
+    };
 
-    const onSubmit = async (data: FeedbackFormData) => {
-        setIsSubmitting(true);
-        setSubmitFailed(false);
+    const switchKind = (next: FeedbackDraft['kind']) => {
+        setDraft((d) => changeKind(d, next));
+        setFailure((f) => (f === 'error' ? null : f));
+    };
 
-        // Auto capture system info
-        const systemInfo = {
-            userAgent: navigator.userAgent,
-            screenResolution: `${window.screen.width}x${window.screen.height}`,
-            windowSize: `${window.innerWidth}x${window.innerHeight}`,
-            theme: theme,
-            version: packageJson.version,
-        };
+    const { kind } = draft;
+    const isExperience = kind === 'experience';
+    const publishLocked = isExperience && !draft.content.trim();
+    const publish = !publishLocked && (draft.publish[kind] ?? DEFAULT_PUBLISH[kind]);
+    const publishDescription = publishLocked
+        ? t('publish.locked')
+        : t(`publish.${publish ? 'on' : 'off'}${isExperience ? 'Experience' : ''}`);
 
-        const finalData: FeedbackPayload = {
-            ...data,
-            ...systemInfo,
-            // 內容欄下方已顯示公開告知（publicNotice 文案），送出即代表知情
-            publicNotice: true,
-        };
-
+    const send = async () => {
+        if (sending.current || failure === 'limit' || !canSend(draft)) return;
+        sending.current = true;
+        setSubmitting(true);
+        setFailure(null);
+        const snapshot = draft;
+        const payload = toPayload(snapshot, publish, context);
         try {
-            await FeedbackService.sendFeedback(finalData);
-            setIsSuccess(true);
-            logEvent('Feedback', 'submit_success', finalData.feedbackType);
+            await FeedbackService.sendFeedback(payload);
+            clearSentDraft(snapshot);
+            setSent({ published: payload.publicNotice });
+            logEvent('Feedback', 'submit_success', payload.feedbackType);
         } catch (error) {
             console.error('Submission error');
-            // 送出中就把視窗關掉的話，改用 toast 告知失敗
-            if (mounted.current) setSubmitFailed(true);
-            else toast.error(t('error'));
+            const reason: Failure = error instanceof FeedbackError && error.status === 429 ? 'limit' : 'error';
+            // 送出中就把視窗關掉的話，改用 toast 告知失敗（內容在草稿裡）
+            if (mounted.current) setFailure(reason);
+            else toast.error(t(reason === 'limit' ? 'errorLimit' : 'error'));
             logEvent('Feedback', 'submit_error', error instanceof Error ? error.message : 'unknown');
         } finally {
-            setIsSubmitting(false);
+            sending.current = false;
+            setSubmitting(false);
         }
+    };
+
+    const clear = () => {
+        const preset = useUIStore.getState().feedbackPreset;
+        setDraft({ ...emptyDraft(), kind: preset?.kind ?? draft.kind, area: preset?.area ?? '' });
+        setRestored(false);
+        setFailure((f) => (f === 'limit' ? f : null));
     };
 
     return (
         <Dialog open onOpenChange={(open) => !open && onClose()}>
-            {isSuccess ? (
-                <AppDialogContent className="sm:max-w-[400px]" onInteractOutside={keepOpen}>
-                    <AppDialogHeader title={t('successTitle')} description={t('successMessage')} />
+            {sent ? (
+                <AppDialogContent className="sm:max-w-[520px]" onInteractOutside={keepOpen}>
+                    <AppDialogHeader
+                        icon={<Check className="size-5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />}
+                        title={t('successTitle')}
+                        description={t(sent.published ? 'successPublic' : 'successPrivate')}
+                    />
+                    <AppDialogFooter>
+                        <Button variant="outline" size="sm" className="text-[13px]" onClick={onClose}>{t('close')}</Button>
+                        {sent.published && (
+                            <Button asChild size="sm" className="text-[13px]">
+                                <RouteLink to="status" onClick={onClose}>{t('viewStatus')}</RouteLink>
+                            </Button>
+                        )}
+                    </AppDialogFooter>
                 </AppDialogContent>
             ) : (
                 // 填表中只有「關閉」與「取消」能關（Esc、點外面都不關）
                 <AppDialogContent
-                    className="sm:max-w-[640px]"
-                    aria-describedby={undefined}
-                    onOpenAutoFocus={focusBodyOnOpen}
+                    className="sm:max-w-[520px]"
+                    onOpenAutoFocus={focusKind}
                     onEscapeKeyDown={(e) => e.preventDefault()}
                     onInteractOutside={keepOpen}
                 >
-                    <AppDialogHeader title={t('title')} />
+                    <AppDialogHeader title={t('title')} description={t('description')} />
 
                     <AppDialogBody>
-                        <form id="feedback-form" onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4">
-                            {/* Part 1: Core Feedback (Moved to Top) */}
-                            <h3 className={fieldLabelClass}>{t('coreFeedback')}</h3>
-
-                            <div className={fieldWrapClass}>
-                                <span className={fieldLabelClass} aria-hidden="true">{t('feedbackTypeLabel')}</span>
-                                <Controller
-                                    name="feedbackType"
-                                    control={control}
-                                    rules={{ required: true }}
-                                    render={({ field }) => (
-                                        <SegmentedControl
-                                            fill
-                                            label={t('feedbackTypeLabel')}
-                                            value={field.value}
-                                            onChange={field.onChange}
-                                            options={FEEDBACK_TYPES.map((id) => ({ id, label: t(`type.${id}`) }))}
-                                        />
-                                    )}
-                                />
+                        {/* 送出中整組停用：改了內容會和送出的那份對不上 */}
+                        <fieldset disabled={submitting} className="contents">
+                        {restored && (
+                            <div className="flex items-center gap-3 rounded-lg border border-border bg-muted/40 py-1.5 pl-3 pr-1.5 text-[13px]">
+                                <span className="min-w-0 flex-1">{t('restored')}</span>
+                                <Button variant="ghost" size="sm" className="text-[13px]" onClick={clear}>{t('clear')}</Button>
                             </div>
+                        )}
 
-                            <div className={fieldWrapClass}>
-                                <label htmlFor="feedback-content" className={fieldLabelClass}>{t('contentLabel')}</label>
-                                <Controller
-                                    name="content"
-                                    control={control}
-                                    rules={{ required: t('required') }}
-                                    render={({ field }) => (
-                                        <Textarea
-                                            {...field}
-                                            id="feedback-content"
-                                            aria-invalid={!!errors.content}
-                                            placeholder={t('contentPlaceholder')}
-                                            className={cn(fieldClass, 'min-h-24')}
-                                        />
-                                    )}
-                                />
-                                {errors.content && <span role="alert" className="text-xs text-red-600 dark:text-red-400">{errors.content.message}</span>}
-                                <p className="text-xs leading-relaxed text-muted-foreground">{t('publicNotice')}</p>
-                            </div>
+                        <div data-feedback-kinds>
+                            <SegmentedControl<FeedbackKind>
+                                fill
+                                label={t('kindLabel')}
+                                value={kind}
+                                onChange={(next) => switchKind(next)}
+                                options={FEEDBACK_KINDS.map((id) => ({ id, label: t(`type.${id}`) }))}
+                            />
+                        </div>
 
-                            {/* Part 2: Basic Survey (Optional) */}
-                            <h3 className={sectionTitleClass}>{t('basicSurvey')}</h3>
-
-                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                                {/* Source */}
-                                <div className={fieldWrapClass}>
-                                    <label htmlFor="feedback-source" className={fieldLabelClass}>{t('sourceLabel')}</label>
-                                    <Controller
-                                        name="source"
-                                        control={control}
-                                        render={({ field }) => (
-                                            <Select value={field.value} onValueChange={field.onChange}>
-                                                <SelectTrigger id="feedback-source" className={fieldClass}>
-                                                    <SelectValue placeholder={t('select')} />
-                                                </SelectTrigger>
-                                                <SelectContent>
-                                                    {SOURCES.map((opt) => (
-                                                        <SelectItem key={opt} value={opt}>{t(`source.${opt}`)}</SelectItem>
-                                                    ))}
-                                                </SelectContent>
-                                            </Select>
-                                        )}
+                        {kind === 'bug' && (
+                            <>
+                                <Field label={t('areaLabel')} labelId="feedback-area">
+                                    <AreaChips
+                                        selected={draft.area ? [draft.area] : []}
+                                        onToggle={(area) => update({ area: draft.area === area ? '' : area })}
                                     />
-                                </div>
+                                </Field>
+                                {draft.area && <KnownIssueHint area={draft.area} onFollow={onClose} />}
+                            </>
+                        )}
 
-                                {/* Usage Duration */}
-                                <div className={fieldWrapClass}>
-                                    <label htmlFor="feedback-duration" className={fieldLabelClass}>{t('usageDurationLabel')}</label>
-                                    <Controller
-                                        name="usageDuration"
-                                        control={control}
-                                        render={({ field }) => (
-                                            <Select value={field.value} onValueChange={field.onChange}>
-                                                <SelectTrigger id="feedback-duration" className={fieldClass}>
-                                                    <SelectValue placeholder={t('select')} />
-                                                </SelectTrigger>
-                                                <SelectContent>
-                                                    {USAGE_DURATIONS.map((val) => (
-                                                        <SelectItem key={val} value={val}>{t(`usageDuration.${val}`)}</SelectItem>
-                                                    ))}
-                                                </SelectContent>
-                                            </Select>
-                                        )}
-                                    />
-                                </div>
-                            </div>
+                        {isExperience && (
+                            <>
+                                <Field label={t('ratingLabel')} labelId="feedback-rating">
+                                    <RatingPicker value={draft.rating} onChange={(rating) => update({ rating })} />
+                                </Field>
+                                <Field label={t('likedLabel')} hint={t('optionalMulti')} labelId="feedback-liked">
+                                    <AreaChips selected={draft.liked} onToggle={(a) => update({ liked: toggle(draft.liked, a) })} />
+                                </Field>
+                                <Field label={t('stuckLabel')} hint={t('optionalMulti')} labelId="feedback-stuck">
+                                    <AreaChips selected={draft.stuck} onToggle={(a) => update({ stuck: toggle(draft.stuck, a) })} />
+                                </Field>
+                            </>
+                        )}
 
-                            {/* Usage Time (Multi-select) */}
-                            <div className={fieldWrapClass} role="group" aria-labelledby="feedback-usage-time">
-                                <span id="feedback-usage-time" className={fieldLabelClass}>{t('usageTimeLabel')}</span>
-                                <Controller
-                                    name="usageTime"
-                                    control={control}
-                                    render={({ field }) => (
-                                        <div className="flex flex-wrap gap-2">
-                                            {USAGE_TIMES.map((val) => (
-                                                <ChipCheckbox
-                                                    key={val}
-                                                    checked={(field.value || []).includes(val)}
-                                                    onCheckedChange={(checked) => field.onChange(
-                                                        checked ? [...(field.value || []), val] : (field.value || []).filter((v) => v !== val),
-                                                    )}
-                                                >
-                                                    {t(`usageTime.${val}`)}
-                                                </ChipCheckbox>
-                                            ))}
-                                        </div>
-                                    )}
+                        <TextField
+                            id="feedback-content"
+                            label={t(`contentLabel.${kind}`)}
+                            hint={isExperience ? t('optional') : undefined}
+                            placeholder={kind === 'other' ? undefined : t(`contentPlaceholder.${kind}`)}
+                            value={draft.content}
+                            onChange={(content) => update({ content })}
+                            maxLength={CONTENT_MAX_LEN}
+                            rows={isExperience ? 3 : 4}
+                            counter
+                        />
+
+                        {kind === 'feature' && (
+                            <TextField
+                                id="feedback-use-case"
+                                label={t('useCaseLabel')}
+                                hint={t('optional')}
+                                placeholder={t('useCasePlaceholder')}
+                                value={draft.useCase}
+                                onChange={(useCase) => update({ useCase })}
+                                maxLength={USE_CASE_MAX_LEN}
+                                rows={2}
+                            />
+                        )}
+
+                        {/* SegmentedControl 自己就是有名稱的 group，Field 不再包一層 */}
+                        {kind === 'bug' && (
+                            <Field label={t('frequencyLabel')} hint={t('optional')}>
+                                <SegmentedControl<FeedbackFrequency | ''>
+                                    fill
+                                    label={t('frequencyLabel')}
+                                    value={draft.frequency}
+                                    onChange={(f) => update({ frequency: draft.frequency === f ? '' : f })}
+                                    options={FEEDBACK_FREQUENCIES.map((id) => ({ id, label: t(`frequency.${id}`) }))}
                                 />
-                            </div>
+                            </Field>
+                        )}
 
-                            {/* Rating */}
-                            <div className={fieldWrapClass} role="group" aria-labelledby="feedback-rating">
-                                <span id="feedback-rating" className={fieldLabelClass}>{t('ratingLabel')}</span>
-                                <Controller
-                                    name="rating"
-                                    control={control}
-                                    render={({ field }) => (
-                                        <div className="flex gap-1">
-                                            {STARS.map((star) => (
-                                                <button
-                                                    key={star}
-                                                    type="button"
-                                                    onClick={() => field.onChange(star)}
-                                                    aria-label={t('ratingStar', { n: star })}
-                                                    aria-pressed={field.value === star}
-                                                    className={cn(
-                                                        'flex size-8 items-center justify-center rounded-lg transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                                                        star <= (field.value || 0) ? 'text-primary-text' : 'text-muted-foreground/40',
-                                                    )}
-                                                >
-                                                    <Star className="size-5 fill-current" aria-hidden="true" />
-                                                </button>
-                                            ))}
-                                        </div>
-                                    )}
-                                />
-                            </div>
+                        <PublishRow
+                            checked={publish}
+                            locked={publishLocked}
+                            description={publishDescription}
+                            onChange={(v) => update({ publish: { ...draft.publish, [kind]: v } })}
+                        />
 
-                            {/* Part 3: Promotion (Optional) */}
-                            <h3 className={sectionTitleClass}>{t('promotion')}</h3>
-
-                            <div className={fieldWrapClass}>
-                                <span className={fieldLabelClass}>{t('npsLabel')}</span>
-                                <Controller
-                                    name="npsScore"
-                                    control={control}
-                                    render={({ field }) => (
-                                        <div className="px-2">
-                                            <Slider
-                                                thumbLabel={t('npsLabel')}
-                                                value={[typeof field.value === 'number' ? field.value : 0]}
-                                                onValueChange={(vals) => field.onChange(vals[0])}
-                                                step={1}
-                                                min={0}
-                                                max={10}
-                                                className="py-3"
-                                            />
-                                        </div>
-                                    )}
-                                />
-                                <div className="flex justify-between gap-3 text-xs text-muted-foreground">
-                                    <span>0 {t('npsLow')}</span>
-                                    <span>10 {t('npsHigh')}</span>
-                                </div>
-                            </div>
-                        </form>
+                        <div className="flex flex-col border-t border-border pt-2">
+                            <Disclosure title={t('context.title')} hint={t('context.private')}>
+                                <ContextList info={context} />
+                            </Disclosure>
+                            {isExperience && (
+                                <Disclosure title={t('moreTitle')} hint={t('optional')}>
+                                    <Field label={t('sourceLabel')} htmlFor="feedback-source">
+                                        <Select value={draft.source} onValueChange={(source: string) => update({ source })}>
+                                            <SelectTrigger id="feedback-source" className={fieldClass}>
+                                                <SelectValue placeholder={t('select')} />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                {FEEDBACK_SOURCES.map((opt) => (
+                                                    <SelectItem key={opt} value={opt}>{t(`source.${opt}`)}</SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                    </Field>
+                                </Disclosure>
+                            )}
+                        </div>
+                        </fieldset>
                     </AppDialogBody>
 
                     {/* 失敗訊息放在按鈕列上方（捲動區外一定看得到），填好的內容保留可直接重送 */}
-                    {submitFailed && (
+                    {failure && (
                         <div className="shrink-0 px-5 pt-3">
-                            <NoteBox tone="red" role="alert" icon={<AlertTriangle aria-hidden="true" />}>{t('error')}</NoteBox>
+                            <NoteBox tone={failure === 'limit' ? 'amber' : 'red'} role="alert" icon={<AlertTriangle aria-hidden="true" />}>
+                                {t(failure === 'limit' ? 'errorLimit' : 'error')}
+                            </NoteBox>
                         </div>
                     )}
 
                     <AppDialogFooter>
-                        <Button onClick={onClose} variant="outline" size="sm" className="text-[13px]" disabled={isSubmitting}>
+                        <Button onClick={onClose} variant="ghost" size="sm" className="text-[13px]">
                             {t('cancel')}
                         </Button>
-                        <Button onClick={handleSubmit(onSubmit)} size="sm" className="text-[13px]" disabled={isSubmitting}>
-                            {isSubmitting ? (
-                                <>
-                                    <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                                    {t('submitting')}
-                                </>
-                            ) : t('submit')}
+                        <Button onClick={send} size="sm" className="text-[13px]" disabled={submitting || failure === 'limit' || !canSend(draft)}>
+                            {submitting && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
+                            {submitting ? t('submitting') : failure === 'error' ? t('retry') : t(`submit.${kind}`)}
                         </Button>
                     </AppDialogFooter>
                 </AppDialogContent>

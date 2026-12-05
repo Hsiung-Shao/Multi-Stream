@@ -37,14 +37,17 @@ afterEach(() => {
 const tick = () => act(() => new Promise<void>((r) => setTimeout(r, 0)));
 
 describe('FeedbackModal', () => {
-    const typeContent = (v: string) => fireEvent.change(screen.getByPlaceholderText('請詳細描述您的問題或建議...'), { target: { value: v } });
+    const textBox = () => screen.getByLabelText('發生了什麼？');
+    const typeContent = (v: string) => fireEvent.change(textBox(), { target: { value: v } });
+
+    beforeEach(() => sessionStorage.clear());
 
     it('Esc 與點外面都不會關；關閉鈕與取消才會', async () => {
         const onClose = vi.fn();
         render(<FeedbackModal theme="dark" onClose={onClose} />);
         await tick();
         typeContent('打到一半');
-        fireEvent.keyDown(screen.getByPlaceholderText('請詳細描述您的問題或建議...'), { key: 'Escape' });
+        fireEvent.keyDown(textBox(), { key: 'Escape' });
         fireEvent.pointerDown(document.body);
         await tick();
         expect(onClose).not.toHaveBeenCalled();
@@ -53,48 +56,44 @@ describe('FeedbackModal', () => {
         expect(onClose).toHaveBeenCalledTimes(2);
     });
 
-    it('送出失敗：站內錯誤訊息（不用 alert）、內容保留、可重送；類型與時段照選的送出', async () => {
+    it('送出失敗：站內錯誤訊息（不用 alert）、內容保留、可再試一次；成功後不自動關', async () => {
         const alertSpy = vi.fn();
         vi.stubGlobal('alert', alertSpy);
         const fetchMock = vi.fn()
             .mockResolvedValueOnce(new Response('{}', { status: 500 }))
             .mockResolvedValueOnce(new Response('{"success":true}', { status: 200 }));
         vi.stubGlobal('fetch', fetchMock);
-        render(<FeedbackModal theme="dark" onClose={() => {}} />);
-
-        fireEvent.click(screen.getByRole('button', { name: /功能許願/ }));
-        fireEvent.click(screen.getByRole('checkbox', { name: /晚上/ }));
-        fireEvent.click(screen.getByRole('button', { name: '3 星' }));
-        typeContent('想要新功能');
-        fireEvent.click(screen.getByRole('button', { name: '送出回饋' }));
-
-        expect(await screen.findByRole('alert')).toHaveTextContent('回饋送出失敗，請稍後再試。');
-        expect(alertSpy).not.toHaveBeenCalled();
-        expect(screen.getByPlaceholderText('請詳細描述您的問題或建議...')).toHaveValue('想要新功能');
-        expect(JSON.parse(String(fetchMock.mock.calls[0][1].body))).toMatchObject({
-            feedbackType: 'feature', usageTime: ['evening'], rating: 3, content: '想要新功能', source: '', usageDuration: '',
-        });
-
-        fireEvent.click(screen.getByRole('button', { name: '送出回饋' }));
-        expect(await screen.findByText('感謝您的回饋！')).toBeInTheDocument();
-    });
-
-    it('送出成功 2 秒後自動關；先按關閉就取消計時器', async () => {
-        vi.stubGlobal('fetch', vi.fn(async () => new Response('{"success":true}', { status: 200 })));
         const onClose = vi.fn();
-        const { unmount } = render(<FeedbackModal theme="dark" onClose={onClose} />);
-        typeContent('x');
+        render(<FeedbackModal theme="dark" onClose={onClose} />);
+
+        typeContent('聊天室一片空白');
+        fireEvent.click(screen.getByRole('button', { name: '送出回報' }));
+
+        expect(await screen.findByRole('alert')).toHaveTextContent('送出失敗。內容還在，可以直接再試一次。');
+        expect(alertSpy).not.toHaveBeenCalled();
+        expect(textBox()).toHaveValue('聊天室一片空白');
+
         vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
         await act(async () => {
-            fireEvent.click(screen.getByRole('button', { name: '送出回饋' }));
+            fireEvent.click(screen.getByRole('button', { name: '再試一次' }));
             await vi.advanceTimersByTimeAsync(0);
         });
-        await vi.waitFor(() => expect(screen.getByText('感謝您的回饋！')).toBeInTheDocument());
-        await act(() => vi.advanceTimersByTimeAsync(1_000));
+        await vi.waitFor(() => expect(screen.getByText('收到了，謝謝你')).toBeInTheDocument());
+        await act(() => vi.advanceTimersByTimeAsync(10_000));
         expect(onClose).not.toHaveBeenCalled();
-        unmount();
-        await vi.advanceTimersByTimeAsync(5_000);
-        expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it('超過每小時上限：提示並停用送出，內容保留', async () => {
+        vi.stubGlobal('fetch', vi.fn(async () => new Response('{"error":"limit"}', { status: 429 })));
+        render(<FeedbackModal theme="dark" onClose={() => {}} />);
+        typeContent('x');
+        fireEvent.click(screen.getByRole('button', { name: '送出回報' }));
+        expect(await screen.findByRole('alert')).toHaveTextContent('這個小時已經送了 5 則');
+        expect(screen.getByRole('button', { name: '送出回報' })).toBeDisabled();
+        // 改內容不解除
+        typeContent('xy');
+        expect(screen.getByRole('button', { name: '送出回報' })).toBeDisabled();
+        expect(textBox()).toHaveValue('xy');
     });
 });
 

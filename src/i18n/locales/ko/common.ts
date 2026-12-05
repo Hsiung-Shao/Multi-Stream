@@ -433,6 +433,7 @@ const common = {
   'hotkeys.window_fullscreen': '창 전체 화면',
   'hotkeys.window_theater': '극장 모드 (최대화)',
   'hotkeys.replay_tour': '캔버스 안내 다시 보기',
+  'hotkeys.report': '문제 신고',
 
   // Layout Templates
   'layout.templates_landscape': '기본 레이아웃 (가로)',

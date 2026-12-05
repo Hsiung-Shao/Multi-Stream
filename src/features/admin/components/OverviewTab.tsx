@@ -1,24 +1,26 @@
 /**
- * 總覽儀表板:統計卡片 + 近 30 日回饋趨勢 + 類型/狀態分布。
+ * 總覽儀表板:統計卡片 + 近 30 日回饋趨勢 + 類型/狀態分布 + 還沒修好的問題集中在哪。
  * 資料來源:useFeedbackStats(全表統計,前端聚合)。
  */
 
-import { MessageSquare, Inbox, CalendarDays, Star, TrendingUp } from 'lucide-react';
+import { MessageSquare, Inbox, CalendarDays, Star, Bug } from 'lucide-react';
 import {
     BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
     PieChart, Pie, Cell,
 } from 'recharts';
 import { Skeleton } from '../../../components/ui/skeleton';
 import { useFeedbackStats } from '../hooks/useFeedbacks';
-import { TYPE_CONFIG, STATUS_CONFIG, STATUS_OPTIONS } from './feedbackConfig';
+import { TYPE_CONFIG, STATUS_CONFIG, STATUS_OPTIONS, areaLabel } from './feedbackConfig';
+import { BarList } from './BarList';
+import type { FeedbackFilter, FeedbackType } from '../types';
 import { CHART_COLORS, TOOLTIP_STYLE, AXIS_TICK } from './chartTheme';
 
-export function OverviewTab() {
+export function OverviewTab({ onOpenFeedback }: { onOpenFeedback?: (filter: Partial<FeedbackFilter>) => void }) {
     const { data: stats, isLoading, dataUpdatedAt } = useFeedbackStats();
 
     const typeChartData = stats
         ? Object.entries(stats.byType).map(([key, value]) => ({
-            name: TYPE_CONFIG[key]?.label || key,
+            name: TYPE_CONFIG[key as FeedbackType]?.label || key,
             value,
         }))
         : [];
@@ -31,6 +33,8 @@ export function OverviewTab() {
             count: (stats.byStatus[key] || 0) + (key === 'fixed' ? stats.byStatus.processed || 0 : 0),
         }))
         : [];
+
+    const unclassifiedBugs = stats ? stats.openBugs - stats.openBugsByArea.reduce((n, x) => n + x.count, 0) : 0;
 
     const lastUpdated = dataUpdatedAt
         ? new Date(dataUpdatedAt).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' })
@@ -60,17 +64,16 @@ export function OverviewTab() {
                     loading={isLoading}
                 />
                 <StatCard
-                    label="平均評分"
+                    label="平均滿意度"
                     value={stats?.avgRating != null ? `${stats.avgRating}` : '—'}
                     suffix="/5"
                     icon={<Star className="size-3.5" />}
                     loading={isLoading}
                 />
                 <StatCard
-                    label="NPS 分數"
-                    value={stats?.npsScore != null ? `${stats.npsScore}` : '—'}
-                    suffix="(-100~100)"
-                    icon={<TrendingUp className="size-3.5" />}
+                    label="未解決的問題回報"
+                    value={stats?.openBugs}
+                    icon={<Bug className="size-3.5" />}
                     loading={isLoading}
                 />
             </div>
@@ -193,6 +196,20 @@ export function OverviewTab() {
                     )}
                 </section>
             </div>
+
+            {stats && stats.openBugs > 0 && (
+                <section className="rounded-xl border border-border bg-card p-4">
+                    <h3 className="text-[13px] font-medium mb-3">問題集中在哪</h3>
+                    <BarList
+                        items={stats.openBugsByArea.map((x) => ({ key: x.area, label: areaLabel(x.area), count: x.count }))}
+                        onPick={onOpenFeedback && ((area) => onOpenFeedback({ feedbackType: 'bug', status: 'open', area: area as FeedbackFilter['area'] }))}
+                    />
+                    <p className="mt-2 text-[11px] text-muted-foreground">
+                        只算還沒修好的問題回報；點一列跳到回饋分頁並帶好篩選。
+                        {unclassifiedBugs > 0 && `另有 ${unclassifiedBugs} 筆沒有選地方。`}
+                    </p>
+                </section>
+            )}
         </div>
     );
 }

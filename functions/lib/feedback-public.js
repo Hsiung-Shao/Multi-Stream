@@ -43,6 +43,8 @@ export function publicFeedbackQuery(nowMs) {
     const statuses = [...PUBLIC_FEEDBACK_STATUSES, ...Object.keys(LEGACY_STATUS)];
     return 'feedbacks?select=id,content,status,created_at'
         + '&public_notice=eq.true'
+        // 只給分數的使用體驗沒有文字，不列出空卡片（寫入端也會壓成不公開）
+        + '&content=neq.'
         + `&status=in.(${statuses.join(',')})`
         + `&created_at=gte.${encodeURIComponent(since)}`
         + `&order=created_at.desc&limit=${FEEDBACK_PUBLIC_LIMIT}`;

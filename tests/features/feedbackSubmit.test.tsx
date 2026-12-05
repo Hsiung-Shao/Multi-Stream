@@ -29,22 +29,24 @@ afterEach(() => {
 const sentBody = (i = 0) => JSON.parse(String((fetchMock.mock.calls[i][1] as RequestInit).body));
 
 describe('FeedbackModal', () => {
-    it('內容欄下方顯示公開告知（非保證語氣），送出時帶 publicNotice:true', async () => {
+    it('公開開關旁有告知（非保證語氣），開著送出時帶 publicNotice:true', async () => {
+        sessionStorage.clear();
         render(<FeedbackModal theme="dark" onClose={() => {}} />);
         expect(screen.getByText(/會盡量自動隱藏/)).toBeInTheDocument();
+        expect(screen.getByRole('switch', { name: '公開在服務狀態頁' })).toBeChecked();
 
-        fireEvent.change(screen.getByPlaceholderText('請詳細描述您的問題或建議...'), { target: { value: '切換版型後聲音不見' } });
-        fireEvent.click(screen.getByRole('button', { name: /送出回饋/ }));
+        fireEvent.change(screen.getByLabelText('發生了什麼？'), { target: { value: '切換版型後聲音不見' } });
+        fireEvent.click(screen.getByRole('button', { name: '送出回報' }));
 
         await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
         expect(fetchMock.mock.calls[0][0]).toBe('/api/feedback/submit');
         expect(sentBody()).toMatchObject({ content: '切換版型後聲音不見', feedbackType: 'bug', publicNotice: true });
-        expect(await screen.findByText('感謝您的回饋！')).toBeInTheDocument();
+        expect(await screen.findByText('收到了，謝謝你')).toBeInTheDocument();
     });
 });
 
 describe('FeedbackService.sendFeedback', () => {
-    const payload = { feedbackType: 'bug', content: 'x', userAgent: 'ua', screenResolution: '1x1', windowSize: '1x1', theme: 'dark', version: '0', publicNotice: true } as FeedbackPayload;
+    const payload: FeedbackPayload = { feedbackType: 'bug', content: 'x', userAgent: 'ua', screenResolution: '1x1', windowSize: '1x1', theme: 'dark', version: '0', page: 'canvas', publicNotice: true };
     const SESSION_KEY = 'sb-testref-auth-token';
     const headersOf = (i = 0) => (fetchMock.mock.calls[i][1] as RequestInit).headers;
 

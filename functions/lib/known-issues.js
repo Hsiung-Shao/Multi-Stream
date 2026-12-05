@@ -1,10 +1,10 @@
 // 已知問題（known_issues）共用工具：常數、後台寫入驗證、公開欄位
 //
-// 表結構與 CHECK 見 supabase/migrations/20261008062601_known_issues.sql，常數要與 CHECK 對齊。
+// 表結構與 CHECK 見 supabase/migrations/20261008062601_known_issues.sql（影響範圍的 CHECK 由 20261205150000 更新），常數要與 CHECK 對齊。
 
 export const ISSUE_STATUSES = new Set(['investigating', 'identified', 'fixing', 'monitoring', 'resolved']);
 export const ISSUE_SEVERITIES = new Set(['minor', 'major']);
-export const ISSUE_AREAS = new Set(['canvas', 'youtube', 'twitch', 'chat', 'schedule', 'favorites', 'other']);
+export const ISSUE_AREAS = new Set(['canvas', 'player', 'youtube', 'twitch', 'chat', 'schedule', 'favorites', 'songs', 'account', 'other']);
 
 export const ISSUE_TITLE_MAX_LEN = 120;
 export const ISSUE_BODY_MAX_LEN = 4000;

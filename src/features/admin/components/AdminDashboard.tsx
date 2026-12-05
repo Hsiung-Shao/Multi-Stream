@@ -1,7 +1,7 @@
 /**
  * Admin 後台主框架:頂部 header(標題 + Tabs + 動作鈕)+ 八個分頁。
  *
- * 分頁:總覽(統計儀表板)/ 回饋(列表+篩選)/ 評分(rating/NPS 分布)/ 公告(CRUD+預覽)/
+ * 分頁:總覽(統計儀表板)/ 回饋(列表+篩選)/ 體驗(滿意度、好用與卡住、舊 NPS)/ 公告(CRUD+預覽)/
  * 投稿(使用者推薦的新 VTuber 審核)/ 回報(VTuber、場次、名冊資料錯誤)/ 已知問題(公開狀態頁 /status 的條目)/
  * 歌回(公開頁 /songs 的歌回影片與時間軸)。
  * 各分頁自行管理自己的資料與篩選 state;這裡只負責佈局與全域動作(重新整理/登出)。
@@ -13,7 +13,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../../../components/ui/tabs';
 import { Button } from '../../../components/ui/button';
 import { OverviewTab } from './OverviewTab';
-import { FeedbackTab } from './FeedbackTab';
+import { FeedbackTab, type FeedbackJump } from './FeedbackTab';
+import type { FeedbackFilter } from '../types';
 import { RatingsTab } from './RatingsTab';
 import { AnnouncementsTab } from './AnnouncementsTab';
 import { ContributionsTab } from './ContributionsTab';
@@ -27,6 +28,12 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
     useRefetchOnAdminTokenChange();
     // 受控：歌回分頁要知道自己是否顯示中（forceMount 下 YouTube 播放器只能在顯示時掛載）
     const [tab, setTab] = useState('overview');
+    const [jump, setJump] = useState<FeedbackJump | null>(null);
+
+    const openFeedback = (filter: Partial<FeedbackFilter>) => {
+        setJump((prev) => ({ seq: (prev?.seq ?? 0) + 1, filter }));
+        setTab('feedback');
+    };
 
     const handleRefresh = () => {
         queryClient.invalidateQueries();
@@ -52,7 +59,7 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                             </TabsTrigger>
                             <TabsTrigger value="ratings" className="px-2.5 text-[13px]">
                                 <Star className="size-3.5" />
-                                <span className="hidden sm:inline">評分</span>
+                                <span className="hidden sm:inline">體驗</span>
                             </TabsTrigger>
                             <TabsTrigger value="announcements" className="px-2.5 text-[13px]">
                                 <Megaphone className="size-3.5" />
@@ -102,10 +109,10 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                     保留各分頁的篩選/分頁/詳情等 local state(對齊舊版行為) */}
                 <main className="max-w-6xl mx-auto w-full px-4 sm:px-5 py-5">
                     <TabsContent value="overview" forceMount className="data-[state=inactive]:hidden">
-                        <OverviewTab />
+                        <OverviewTab onOpenFeedback={openFeedback} />
                     </TabsContent>
                     <TabsContent value="feedback" forceMount className="data-[state=inactive]:hidden">
-                        <FeedbackTab />
+                        <FeedbackTab jump={jump} />
                     </TabsContent>
                     <TabsContent value="ratings" forceMount className="data-[state=inactive]:hidden">
                         <RatingsTab />

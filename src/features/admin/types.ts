@@ -3,10 +3,16 @@
 export type SelectableFeedbackStatus = 'unread' | 'read' | 'processing' | 'fixed' | 'archived';
 export type FeedbackStatus = SelectableFeedbackStatus | 'processed';
 
+import type { FeedbackArea, FeedbackFrequency } from '../feedback/feedbackFields';
+
+export type FeedbackType = 'bug' | 'feature' | 'experience' | 'other' | 'ui';
+
 export interface FeedbackRecord {
     id: string;
     created_at: string;
-    feedback_type: 'bug' | 'feature' | 'ui' | 'other';
+    /** 'ui' 只有舊表單會送 */
+    feedback_type: FeedbackType;
+    /** 使用體驗可以是空字串（只給分數） */
     content: string;
     source: string | null;
     usage_time: string[] | null;
@@ -22,11 +28,29 @@ export interface FeedbackRecord {
     admin_notes: string | null;
     /** 送出時表單已告知會公開：true 且未封存的回報會出現在 /status */
     public_notice?: boolean;
+    /** 登入後送出才有；後台只顯示已登入／匿名 */
+    user_id?: string | null;
+    // 以下欄位由 migration 20261205150000 加入，舊資料是 null
+    area?: FeedbackArea | null;
+    frequency?: FeedbackFrequency | null;
+    use_case?: string | null;
+    liked_areas?: FeedbackArea[] | null;
+    stuck_areas?: FeedbackArea[] | null;
+    /** 送出時的頁面種類（feedbackPageKind） */
+    page?: string | null;
+    /** 畫布各平台路數，如 'twitch:2,youtube:1' */
+    canvas_summary?: string | null;
 }
 
 export interface FeedbackFilter {
     feedbackType?: string;
+    /** 資料庫狀態；另有 'open'＝未解決（未讀、已讀、處理中） */
     status?: string;
+    /** 問題發生的地方；使用體驗勾在好用／卡住的也算 */
+    area?: FeedbackArea;
+    frequency?: FeedbackFrequency;
+    /** 送出時有沒有開公開 */
+    publicNotice?: boolean;
     dateFrom?: string;
     dateTo?: string;
     /** 內容關鍵字(ilike 模糊比對) */
@@ -54,4 +78,14 @@ export interface FeedbackStats {
     ratingDist: number[];
     /** NPS 分布,index 0~10 對應 0~10 分 */
     npsDist: number[];
+    /** 使用體驗類型的筆數、其中有寫文字的筆數 */
+    experienceCount: number;
+    experienceWithText: number;
+    /** 怎麼知道本站（多到少） */
+    sourceDist: { source: string; count: number }[];
+    /** 使用體驗勾的「好用」「卡住」次數，每個地方一列 */
+    areaSentiment: { area: FeedbackArea; liked: number; stuck: number }[];
+    /** 還沒修好的問題回報 */
+    openBugs: number;
+    openBugsByArea: { area: FeedbackArea; count: number }[];
 }

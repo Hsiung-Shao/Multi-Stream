@@ -27,11 +27,10 @@ export function FeedbackFAB() {
                 'hover:scale-105 hover:shadow-xl hover:shadow-primary/40',
                 'active:scale-95',
                 'transition-all duration-200',
-                'group',
             ].join(' ')}
         >
             <MessageSquareHeart className="w-5 h-5 shrink-0" />
-            <span className="hidden sm:inline text-sm font-medium overflow-hidden max-w-0 group-hover:max-w-[120px] transition-[max-width] duration-300 whitespace-nowrap">
+            <span className="hidden sm:inline text-sm font-medium whitespace-nowrap">
                 {t('feedback', '意見回饋')}
             </span>
         </button>

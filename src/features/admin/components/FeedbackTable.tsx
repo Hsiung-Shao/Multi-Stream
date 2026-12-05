@@ -1,5 +1,5 @@
 /**
- * 回饋列表:篩選列(類型/狀態/日期/內容關鍵字)+ 列表 + 分頁。
+ * 回饋列表:篩選列(類型/狀態/地方/頻率/公開/日期/內容關鍵字)+ 列表 + 分頁。
  * 樣式全走語意 token(admin 恆深色由 useAppliedTheme 保證)。
  * hasScore 由呼叫端(RatingsTab)鎖定,本元件的清除篩選不會動它。
  */
@@ -8,9 +8,11 @@ import { useEffect, useState } from 'react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../components/ui/select';
 import { Input } from '../../../components/ui/input';
 import { Skeleton } from '../../../components/ui/skeleton';
-import { ChevronLeft, ChevronRight, Clock, Star, MessageSquare, Search } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Clock, MessageSquare, Search } from 'lucide-react';
 import type { FeedbackRecord, FeedbackFilter } from '../types';
-import { TYPE_CONFIG, STATUS_CONFIG, STATUS_OPTIONS, timeAgo } from './feedbackConfig';
+import { FEEDBACK_AREAS, FEEDBACK_FREQUENCIES, type FeedbackArea, type FeedbackFrequency } from '../../feedback/feedbackFields';
+import { TYPE_CONFIG, STATUS_CONFIG, STATUS_OPTIONS, FREQUENCY_LABEL, NO_TEXT_LABEL, areaLabel, pageLabel, timeAgo } from './feedbackConfig';
+import { FeedbackTags, Tag } from './FeedbackTags';
 
 interface FeedbackTableProps {
     data: FeedbackRecord[];
@@ -26,7 +28,8 @@ const SEARCH_DEBOUNCE_MS = 400;
 
 export function FeedbackTable({ data, count, filter, isLoading, onFilterChange, onSelect }: FeedbackTableProps) {
     const totalPages = Math.ceil(count / filter.pageSize);
-    const hasActiveFilter = !!(filter.feedbackType || filter.status || filter.dateFrom || filter.dateTo || filter.search);
+    const hasActiveFilter = !!(filter.feedbackType || filter.status || filter.area || filter.frequency
+        || filter.publicNotice !== undefined || filter.dateFrom || filter.dateTo || filter.search);
 
     const [searchInput, setSearchInput] = useState(filter.search ?? '');
 
@@ -47,6 +50,9 @@ export function FeedbackTable({ data, count, filter, isLoading, onFilterChange, 
         onFilterChange({
             feedbackType: undefined,
             status: undefined,
+            area: undefined,
+            frequency: undefined,
+            publicNotice: undefined,
             dateFrom: undefined,
             dateTo: undefined,
             search: undefined,
@@ -58,37 +64,42 @@ export function FeedbackTable({ data, count, filter, isLoading, onFilterChange, 
         <div className="space-y-3">
             {/* Filter bar */}
             <div className="flex flex-wrap items-center gap-2">
-                <Select
-                    value={filter.feedbackType || 'all'}
-                    onValueChange={(v: string) => onFilterChange({ feedbackType: v === 'all' ? undefined : v, page: 1 })}
-                >
-                    <SelectTrigger className="w-[120px] h-8 text-[12px] rounded-md">
-                        <SelectValue placeholder="類型" />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value="all" className="text-[12px]">全部類型</SelectItem>
-                        <SelectItem value="bug" className="text-[12px]">Bug</SelectItem>
-                        <SelectItem value="feature" className="text-[12px]">功能建議</SelectItem>
-                        <SelectItem value="ui" className="text-[12px]">UI/UX</SelectItem>
-                        <SelectItem value="other" className="text-[12px]">其他</SelectItem>
-                    </SelectContent>
-                </Select>
-
-                <Select
-                    value={filter.status || 'all'}
-                    onValueChange={(v: string) => onFilterChange({ status: v === 'all' ? undefined : v, page: 1 })}
-                >
-                    <SelectTrigger className="w-[120px] h-8 text-[12px] rounded-md">
-                        <SelectValue placeholder="狀態" />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value="all" className="text-[12px]">全部狀態</SelectItem>
-                        {/* 只列可選狀態（舊值 processed 不另列，避免出現兩個「已修正」） */}
-                        {STATUS_OPTIONS.map((value) => (
-                            <SelectItem key={value} value={value} className="text-[12px]">{STATUS_CONFIG[value].label}</SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
+                <FilterSelect
+                    label="類型"
+                    allLabel="全部類型"
+                    value={filter.feedbackType}
+                    options={Object.entries(TYPE_CONFIG).map(([value, c]) => [value, value === 'ui' ? 'UI/UX（舊）' : c.label])}
+                    onChange={(v) => onFilterChange({ feedbackType: v, page: 1 })}
+                />
+                {/* 只列可選狀態（舊值 processed 不另列，避免出現兩個「已修正」） */}
+                <FilterSelect
+                    label="狀態"
+                    allLabel="全部狀態"
+                    value={filter.status}
+                    options={[['open', '未解決'], ...STATUS_OPTIONS.map((value) => [value, STATUS_CONFIG[value].label])]}
+                    onChange={(v) => onFilterChange({ status: v, page: 1 })}
+                />
+                <FilterSelect
+                    label="地方"
+                    allLabel="全部地方"
+                    value={filter.area}
+                    options={FEEDBACK_AREAS.map((a) => [a, areaLabel(a)])}
+                    onChange={(v) => onFilterChange({ area: v as FeedbackArea | undefined, page: 1 })}
+                />
+                <FilterSelect
+                    label="多常發生"
+                    allLabel="多常發生：全部"
+                    value={filter.frequency}
+                    options={FEEDBACK_FREQUENCIES.map((f) => [f, FREQUENCY_LABEL[f]])}
+                    onChange={(v) => onFilterChange({ frequency: v as FeedbackFrequency | undefined, page: 1 })}
+                />
+                <FilterSelect
+                    label="公開"
+                    allLabel="公開：全部"
+                    value={filter.publicNotice === undefined ? undefined : filter.publicNotice ? 'yes' : 'no'}
+                    options={[['yes', '公開'], ['no', '不公開']]}
+                    onChange={(v) => onFilterChange({ publicNotice: v === undefined ? undefined : v === 'yes', page: 1 })}
+                />
 
                 <div className="flex items-center gap-1.5">
                     <input
@@ -155,6 +166,7 @@ export function FeedbackTable({ data, count, filter, isLoading, onFilterChange, 
                 ) : (
                     data.map((record, i) => {
                         const typeConf = TYPE_CONFIG[record.feedback_type] || TYPE_CONFIG.other;
+                        const hasText = !!record.content?.trim();
                         const statusConf = STATUS_CONFIG[record.status] || STATUS_CONFIG.unread;
                         const TypeIcon = typeConf.icon;
                         const isUnread = record.status === 'unread';
@@ -177,37 +189,26 @@ export function FeedbackTable({ data, count, filter, isLoading, onFilterChange, 
 
                                 {/* Content */}
                                 <div className="flex-1 min-w-0">
-                                    <div className="flex items-center gap-2 mb-0.5">
+                                    <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
                                         <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium ${statusConf.bg} ${statusConf.text}`}>
                                             <span className={`w-1 h-1 rounded-full ${statusConf.dot}`} />
                                             {statusConf.label}
                                         </span>
-                                        <span className={`text-[11px] ${typeConf.color}`}>{typeConf.label}</span>
-                                        {record.admin_notes && (
-                                            <span className="text-[10px] text-muted-foreground bg-muted px-1.5 py-0.5 rounded">
-                                                有備註
-                                            </span>
-                                        )}
+                                        <span className={`text-[11px] font-medium ${typeConf.color}`}>{typeConf.label}</span>
+                                        <FeedbackTags record={record} />
+                                        {record.public_notice && <Tag tone="public" title="送出時開了公開；目前有沒有出現在 /status 看詳情的提示">公開</Tag>}
                                     </div>
-                                    <p className={`text-[13px] leading-relaxed line-clamp-2 ${isUnread ? 'text-foreground' : 'text-muted-foreground'}`}>
-                                        {record.content}
+                                    <p className={`text-[13px] leading-relaxed line-clamp-2 break-words ${isUnread && hasText ? 'text-foreground' : 'text-muted-foreground'}`}>
+                                        {hasText ? record.content : NO_TEXT_LABEL}
                                     </p>
-                                    <div className="flex items-center gap-3 mt-1.5">
-                                        <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1.5 text-[11px] text-muted-foreground">
+                                        <span className="flex items-center gap-1">
                                             <Clock className="w-3 h-3" />
                                             {timeAgo(record.created_at)}
                                         </span>
-                                        {record.rating != null && (
-                                            <span className="flex items-center gap-0.5 text-[11px] text-muted-foreground">
-                                                <Star className="w-3 h-3 text-amber-500/60" />
-                                                {record.rating}
-                                            </span>
-                                        )}
-                                        {record.nps_score != null && (
-                                            <span className="text-[11px] text-muted-foreground">
-                                                NPS {record.nps_score}
-                                            </span>
-                                        )}
+                                        {record.page && <span>{pageLabel(record.page)}</span>}
+                                        {record.app_version && <span>v{record.app_version}</span>}
+                                        {record.admin_notes && <span>有備註</span>}
                                     </div>
                                 </div>
 
@@ -244,5 +245,24 @@ export function FeedbackTable({ data, count, filter, isLoading, onFilterChange, 
                 </div>
             )}
         </div>
+    );
+}
+
+/** 篩選下拉：第一個選項是「全部」，選到時回 undefined */
+function FilterSelect({ label, allLabel, value, options, onChange }: {
+    label: string; allLabel: string; value: string | undefined; options: string[][]; onChange: (v: string | undefined) => void;
+}) {
+    return (
+        <Select value={value ?? 'all'} onValueChange={(v: string) => onChange(v === 'all' ? undefined : v)}>
+            <SelectTrigger aria-label={label} className="w-auto min-w-[112px] h-8 text-[12px] rounded-md">
+                <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+                <SelectItem value="all" className="text-[12px]">{allLabel}</SelectItem>
+                {options.map(([v, text]) => (
+                    <SelectItem key={v} value={v} className="text-[12px]">{text}</SelectItem>
+                ))}
+            </SelectContent>
+        </Select>
     );
 }

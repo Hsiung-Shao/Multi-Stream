@@ -9,7 +9,7 @@ export function AiSourceNotice() {
             {t('aiNotice.text')}
             <button
                 type="button"
-                onClick={() => useUIStore.getState().openModal('feedback')}
+                onClick={() => useUIStore.getState().openFeedback({ kind: 'bug', area: 'songs' })}
                 className="ml-1 font-bold text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
                 {t('aiNotice.report')}

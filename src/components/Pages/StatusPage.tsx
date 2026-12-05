@@ -441,6 +441,7 @@ export function StatusPage() {
     const tx = t as unknown as TFn;
     const locale = i18n.language || 'zh-TW';
     const openModal = useUIStore((s) => s.openModal);
+    const openFeedback = useUIStore((s) => s.openFeedback);
     const query = useStatus();
     const data = query.data;
     const now = Date.now();
@@ -498,7 +499,7 @@ export function StatusPage() {
                     <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 sm:mb-5">
                         <h2 id="status-issues-h" className={h2}>{t('status:issues.title')}</h2>
                         <span className="hidden text-[13px] text-muted-foreground md:inline">{t('status:issues.subtitle')}</span>
-                        <Button variant="outline" className="ml-auto min-h-11 sm:min-h-10" onClick={() => openModal('feedback')}>
+                        <Button variant="outline" className="ml-auto min-h-11 sm:min-h-10" onClick={() => openFeedback({ kind: 'bug' })}>
                             <MessageSquareWarning size={14} aria-hidden="true" />
                             {t('status:issues.report')}
                         </Button>

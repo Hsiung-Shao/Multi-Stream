@@ -431,6 +431,7 @@ const common = {
   'hotkeys.window_fullscreen': 'Window Fullscreen',
   'hotkeys.window_theater': 'Theater Mode (Maximize)',
   'hotkeys.replay_tour': 'Replay canvas tour',
+  'hotkeys.report': 'Report a problem',
 
   // Layout Templates
   'layout.templates_landscape': 'Basic Layouts (Landscape)',

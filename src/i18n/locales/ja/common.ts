@@ -433,6 +433,7 @@ const common = {
   'hotkeys.window_fullscreen': 'フルスクリーン',
   'hotkeys.window_theater': 'シアターモード (最大化)',
   'hotkeys.replay_tour': 'キャンバスのガイドをもう一度見る',
+  'hotkeys.report': '不具合を報告',
 
   // Layout Templates
   'layout.templates_landscape': '基本レイアウト (横向き)',

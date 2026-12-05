@@ -7,7 +7,7 @@ import { useQuery } from '@tanstack/react-query';
 
 export type Health = 'operational' | 'degraded' | 'down' | 'unknown';
 export type IssueStatus = 'investigating' | 'identified' | 'fixing' | 'monitoring' | 'resolved';
-export type IssueArea = 'canvas' | 'youtube' | 'twitch' | 'chat' | 'schedule' | 'favorites' | 'other';
+export type IssueArea = 'canvas' | 'player' | 'youtube' | 'twitch' | 'chat' | 'schedule' | 'favorites' | 'songs' | 'account' | 'other';
 
 export interface JobHealth {
     key: 'live' | 'light' | 'heavy' | 'twitchSchedule';

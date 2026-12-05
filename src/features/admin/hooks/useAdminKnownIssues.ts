@@ -30,13 +30,17 @@ export const ISSUE_STATUS_LABEL: Record<IssueStatus, string> = {
     resolved: '已修復',
 };
 
+/** 順序就是影響範圍小籤的順序；除了 youtube／twitch，其餘和回饋表單的地方是同一組 */
 export const ISSUE_AREA_LABEL: Record<IssueArea, string> = {
-    canvas: '畫布',
-    youtube: 'YouTube',
-    twitch: 'Twitch',
+    canvas: '畫布與版面',
+    player: '播放器',
     chat: '聊天室',
     schedule: '開台週表',
-    favorites: '收藏',
+    favorites: '收藏與備份',
+    songs: '歌單',
+    account: '帳號登入',
+    youtube: 'YouTube',
+    twitch: 'Twitch',
     other: '其他',
 };
 

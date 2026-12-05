@@ -1,15 +1,15 @@
-import { FeedbackFormData } from './FeedbackTypes';
+import type { FeedbackPayload } from './FeedbackTypes';
 import { hasStoredSession } from '../../lib/hasStoredSession';
 import { useAuthStore } from '../auth/authStore';
 
-export interface FeedbackPayload extends FeedbackFormData {
-    userAgent: string;
-    screenResolution: string;
-    windowSize: string;
-    theme: string;
-    version: string;
-    /** 表單已告知「內容會公開在 /status」：後端只公開帶這個旗標的回報 */
-    publicNotice: true;
+export type { FeedbackPayload };
+
+/** 送出失敗；status 讓表單分辨「超過每小時上限」（429） */
+export class FeedbackError extends Error {
+    constructor(message: string, readonly status: number) {
+        super(message);
+        this.name = 'FeedbackError';
+    }
 }
 
 /**
@@ -76,7 +76,7 @@ export const FeedbackService = {
         if (!res.ok) {
             let payload: { error?: string } = {};
             try { payload = await res.json(); } catch { /* non-JSON */ }
-            throw new Error(payload.error || `提交失敗 (HTTP ${res.status})`);
+            throw new FeedbackError(payload.error || `提交失敗 (HTTP ${res.status})`, res.status);
         }
     }
 };

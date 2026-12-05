@@ -40,6 +40,10 @@ export const HotkeyHelpDialog = () => {
         setOpen(false);
         useUIStore.getState().setCanvasTourOpen(true);
     };
+    const reportProblem = () => {
+        setOpen(false);
+        useUIStore.getState().openFeedback({ kind: 'bug' });
+    };
 
     const globalHotkeys: Hotkey[] = [
         { keys: "Ctrl /", description: t('hotkeys.help', "Show this help") },
@@ -79,13 +83,16 @@ export const HotkeyHelpDialog = () => {
                         />
                     </div>
                 </AppDialogBody>
-                {canReplayTour && (
-                    <AppDialogFooter>
+                <AppDialogFooter>
+                    <Button variant="outline" size="sm" className="text-[13px]" onClick={reportProblem}>
+                        {t('hotkeys.report')}
+                    </Button>
+                    {canReplayTour && (
                         <Button variant="outline" size="sm" className="text-[13px]" onClick={replayTour}>
                             {t('hotkeys.replay_tour')}
                         </Button>
-                    </AppDialogFooter>
-                )}
+                    )}
+                </AppDialogFooter>
             </AppDialogContent>
         </Dialog>
     );

@@ -433,6 +433,7 @@ const common = {
   'hotkeys.window_fullscreen': '视窗全屏幕',
   'hotkeys.window_theater': '剧院模式 (最大化)',
   'hotkeys.replay_tour': '重看画布导览',
+  'hotkeys.report': '反馈问题',
 
   // Layout Templates
   'layout.templates_landscape': '基本布局 (横向)',

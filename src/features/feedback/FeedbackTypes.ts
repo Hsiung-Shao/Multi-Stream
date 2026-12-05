@@ -1,26 +1,30 @@
-export interface FeedbackFormData {
-    // Part 1: Basic Survey
-    source?: string;
-    usageTime?: string[]; // Checkbox (Morning, Afternoon, Evening, LateNight)
-    usageDuration?: string; // Select
-    rating?: number; // 1-5
+import type { FeedbackArea, FeedbackFrequency, FeedbackKind } from './feedbackFields';
 
-    // Part 2: Core Feedback
-    feedbackType: 'bug' | 'feature' | 'ui' | 'other';
+/** 送到 /api/feedback/submit 的內容；各類型只帶自己的欄位 */
+export interface FeedbackPayload {
+    feedbackType: FeedbackKind;
+    /** 使用體驗可以是空字串 */
     content: string;
+    /** 公開開關開著且有文字：後端只公開帶這個旗標的回報 */
+    publicNotice: boolean;
 
-    // Part 3: Promotion
-    npsScore?: number; // 0-10
+    // 回報問題
+    area?: FeedbackArea;
+    frequency?: FeedbackFrequency;
+    // 建議功能
+    useCase?: string;
+    // 使用體驗
+    rating?: number;
+    likedAreas?: FeedbackArea[];
+    stuckAreas?: FeedbackArea[];
+    source?: string;
 
-    // System Info (Auto captured)
-    userAgent?: string;
-    screenResolution?: string;
-    windowSize?: string;
-    theme?: string;
-    version?: string;
+    // 一起送出的資訊（表單上看得到，不公開）
+    userAgent: string;
+    screenResolution: string;
+    windowSize: string;
+    theme: string;
+    version: string;
+    page: string;
+    canvasSummary?: string;
 }
-
-export type UsageTimeOption = 'morning' | 'afternoon' | 'evening' | 'lateNight';
-export type UsageDurationOption = 'firstTime' | 'oneWeek' | 'oneMonth' | 'halfYear' | 'yearPlus';
-export type SourceOption = 'discord' | 'google' | 'friends' | 'bahamut' | 'instagram' | 'threads' | 'other';
-export type FeedbackTypeOption = 'bug' | 'feature' | 'ui' | 'other';
