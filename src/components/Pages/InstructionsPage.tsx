@@ -18,6 +18,8 @@ import { RelatedLinks, type RelatedLink } from '../RelatedLinks';
 import { guidePage, guideSlugOf, isGuidePage, type GuideSlug } from '../../config/guides';
 import type { RoutePage } from '../../config/routes';
 import { StaticPageHeader } from '../StaticPageHeader';
+import { TutorialFigure } from '../Tutorial/TutorialFigure';
+import { resolveTutorialImage, tutorialImageLang, type TutorialImageLang } from '../Tutorial/tutorialImage';
 import {
     Search, SearchX, LayoutTemplate, LayoutGrid, List as ListIcon,
     Sparkles, Clock, ArrowRight, ArrowLeft, ChevronRight, ShieldCheck,
@@ -32,16 +34,17 @@ type Block =
     | { type: 'p'; text: string }
     | { type: 'steps'; items: string[] }
     | { type: 'callout'; title: string; text: string }
-    | { type: 'img'; src: string; alt: string; caption?: string; w: number; h: number }
+    // file＝public/docs/tutorial/ 下的檔名；w/h 為繁中原圖的實際像素（在地化版本的寬高見 tutorialImageManifest）
+    | { type: 'img'; file: string; alt: string; caption?: string; w: number; h: number }
     // 段落尾端接一條連結:to = 站內頁(RouteLink,SPA 導頁);href = 帶 query 的站內網址(分享連結要整頁載入才會套用,
     // 且套用時會清空畫布 → 一律開新分頁,不動讀者現有的組合)。href 限站內路徑,只放常數。
     | { type: 'link'; text: string; label: string; to: RoutePage; href?: never }
     | { type: 'link'; text: string; label: string; href: `/${string}`; to?: never };
 
-// 教學截圖(由 scripts/convert-tutorial-images.mjs 轉出);w/h 為實際像素,防 CLS
-const TUT_IMG_DIR = '/docs/tutorial/';
+// 教學截圖(繁中原圖由 scripts/convert-tutorial-images.mjs／capture-tutorial.mjs 產出);w/h 為實際像素,防 CLS。
+// 依介面語言換成 /docs/tutorial/<lang>/ 的版本(有才換,見 components/Tutorial/tutorialImage.ts)
 const img = (file: string, w: number, h: number, alt: string, caption?: string): Block =>
-    ({ type: 'img', src: TUT_IMG_DIR + file, w, h, alt, caption });
+    ({ type: 'img', file, w, h, alt, caption });
 
 interface Section { id: string; heading: string; blocks: Block[]; }
 
@@ -86,7 +89,7 @@ function Meta({ readLabel }: { readLabel: string }) {
     );
 }
 
-function Block({ block, accent }: { block: Block; accent: string }) {
+function Block({ block, accent, imageLang }: { block: Block; accent: string; imageLang: TutorialImageLang | null }) {
     if (block.type === 'p') return <p className="tut-p">{block.text}</p>;
     if (block.type === 'steps') {
         return (
@@ -101,20 +104,8 @@ function Block({ block, accent }: { block: Block; accent: string }) {
         );
     }
     if (block.type === 'img') {
-        return (
-            <figure className="tut-fig">
-                <img
-                    className="tut-img"
-                    src={block.src}
-                    alt={block.alt}
-                    width={block.w}
-                    height={block.h}
-                    loading="lazy"
-                    decoding="async"
-                />
-                {block.caption && <figcaption className="tut-fig-cap">{block.caption}</figcaption>}
-            </figure>
-        );
+        const { src, w, h } = resolveTutorialImage(block.file, block.w, block.h, imageLang);
+        return <TutorialFigure src={src} alt={block.alt} caption={block.caption} w={w} h={h} />;
     }
     if (block.type === 'link') {
         return (
@@ -205,9 +196,11 @@ function ListRow({ article, first }: { article: Article; first: boolean }) {
 // =============================================================================
 // 文章閱讀頁(目錄 scrollspy + 內容區塊 + 相關文章)
 // =============================================================================
-function BlogArticle({ article, allArticles, labels, featureLinks }: {
+function BlogArticle({ article, allArticles, labels, featureLinks, imageLang }: {
     article: Article;
     allArticles: Article[];
+    /** 截圖語言(null＝繁中原圖) */
+    imageLang: TutorialImageLang | null;
     labels: { allArticles: string; toc: string; related: string; team: string; crumbHome: string; crumbHub: string };
     /** 文章底部「相關頁面」：連到文章介紹的功能頁 */
     featureLinks: RelatedLink[];
@@ -289,7 +282,7 @@ function BlogArticle({ article, allArticles, labels, featureLinks }: {
                     {article.sections.map((s) => (
                         <section key={s.id} id={'sec-' + s.id} data-sid={s.id} className="tut-section">
                             <h2 className="tut-section-h">{s.heading}</h2>
-                            {s.blocks.map((b, i) => <Block key={i} block={b} accent={article.accent} />)}
+                            {s.blocks.map((b, i) => <Block key={i} block={b} accent={article.accent} imageLang={imageLang} />)}
                         </section>
                     ))}
                 </div>
@@ -459,7 +452,7 @@ export function InstructionsPage() {
                             ],
                         },
                         img('island-overview.webp', 1440, 900, tx('img.islandOverview.alt'), tx('img.islandOverview.cap')),
-                        img('island-search-bar.webp', 1403, 994, tx('img.islandSearchBar.alt'), tx('img.islandSearchBar.cap')),
+                        img('island-search-bar.webp', 1440, 900, tx('img.islandSearchBar.alt'), tx('img.islandSearchBar.cap')),
                         img('search-twitch-results.webp', 743, 320, tx('img.searchTwitchResults.alt'), tx('img.searchTwitchResults.cap')),
                     ],
                 },
@@ -487,18 +480,18 @@ export function InstructionsPage() {
                 {
                     id: 'add-window', heading: tx('features.canvas.addWindow'), blocks: [
                         { type: 'p', text: tx('features.canvas.addWindow.desc') },
-                        img('island-add-window.webp', 1403, 994, tx('img.islandAddWindow.alt'), tx('img.islandAddWindow.cap')),
+                        img('island-add-window.webp', 1440, 900, tx('img.islandAddWindow.alt'), tx('img.islandAddWindow.cap')),
                         img('island-add-menu.webp', 1440, 900, tx('img.islandAddMenu.alt'), tx('img.islandAddMenu.cap')),
                         img('empty-window-picker.webp', 1440, 900, tx('img.emptyWindowPicker.alt'), tx('img.emptyWindowPicker.cap')),
-                        img('add-window-combo.webp', 1600, 1229, tx('img.addWindowCombo.alt'), tx('img.addWindowCombo.cap')),
-                        img('add-window-stream.webp', 1600, 1228, tx('img.addWindowStream.alt'), tx('img.addWindowStream.cap')),
-                        img('add-window-chat.webp', 1600, 1240, tx('img.addWindowChat.alt'), tx('img.addWindowChat.cap')),
+                        img('add-window-combo.webp', 1440, 900, tx('img.addWindowCombo.alt'), tx('img.addWindowCombo.cap')),
+                        img('add-window-stream.webp', 1440, 900, tx('img.addWindowStream.alt'), tx('img.addWindowStream.cap')),
+                        img('add-window-chat.webp', 1440, 900, tx('img.addWindowChat.alt'), tx('img.addWindowChat.cap')),
                     ],
                 },
                 {
                     id: 'auto-layout', heading: tx('features.canvas.autoLayout'), blocks: [
                         { type: 'p', text: tx('features.canvas.autoLayout.desc') },
-                        img('island-layout-picker.webp', 1403, 994, tx('img.islandLayoutPicker.alt'), tx('img.islandLayoutPicker.cap')),
+                        img('island-layout-picker.webp', 1440, 900, tx('img.islandLayoutPicker.alt'), tx('img.islandLayoutPicker.cap')),
                         img('layout-picker-panel.webp', 1440, 900, tx('img.layoutPickerPanel.alt'), tx('img.layoutPickerPanel.cap')),
                     ],
                 },
@@ -512,9 +505,9 @@ export function InstructionsPage() {
                 {
                     id: 'custom-layout', heading: tx('features.canvas.customLayout'), blocks: [
                         { type: 'p', text: tx('features.canvas.customLayout.desc') },
-                        img('island-save-canvas.webp', 1403, 994, tx('img.islandSaveCanvas.alt'), tx('img.islandSaveCanvas.cap')),
-                        img('custom-layout-save.webp', 1600, 791, tx('img.customLayoutSave.alt'), tx('img.customLayoutSave.cap')),
-                        img('custom-layout-saved.webp', 1600, 791, tx('img.customLayoutSaved.alt'), tx('img.customLayoutSaved.cap')),
+                        img('island-save-canvas.webp', 1440, 900, tx('img.islandSaveCanvas.alt'), tx('img.islandSaveCanvas.cap')),
+                        img('custom-layout-save.webp', 1440, 900, tx('img.customLayoutSave.alt'), tx('img.customLayoutSave.cap')),
+                        img('custom-layout-saved.webp', 1440, 900, tx('img.customLayoutSaved.alt'), tx('img.customLayoutSaved.cap')),
                         img('layout-manager.webp', 1024, 720, tx('img.layoutManager.alt'), tx('img.layoutManager.cap')),
                     ],
                 },
@@ -565,7 +558,7 @@ export function InstructionsPage() {
                 {
                     id: 'twitch', heading: tx('features.search.twitch'), blocks: [
                         { type: 'p', text: tx('features.search.twitch.desc') },
-                        img('island-search-bar.webp', 1403, 994, tx('img.islandSearchBar.alt'), tx('img.islandSearchBar.cap')),
+                        img('island-search-bar.webp', 1440, 900, tx('img.islandSearchBar.alt'), tx('img.islandSearchBar.cap')),
                         img('search-twitch-results.webp', 743, 320, tx('img.searchTwitchResults.alt'), tx('img.searchTwitchResults.cap')),
                     ],
                 },
@@ -610,9 +603,9 @@ export function InstructionsPage() {
                 {
                     id: 'buttons', heading: tx('features.island.buttons'), blocks: [
                         { type: 'p', text: tx('features.island.buttons.desc') },
-                        img('island-fullscreen.webp', 1403, 994, tx('img.islandFullscreen.alt'), tx('img.islandFullscreen.cap')),
-                        img('island-clear-canvas.webp', 1403, 994, tx('img.islandClearCanvas.alt'), tx('img.islandClearCanvas.cap')),
-                        img('island-home.webp', 1403, 994, tx('img.islandHome.alt'), tx('img.islandHome.cap')),
+                        img('island-fullscreen.webp', 1440, 900, tx('img.islandFullscreen.alt'), tx('img.islandFullscreen.cap')),
+                        img('island-clear-canvas.webp', 1440, 900, tx('img.islandClearCanvas.alt'), tx('img.islandClearCanvas.cap')),
+                        img('island-home.webp', 1440, 900, tx('img.islandHome.alt'), tx('img.islandHome.cap')),
                     ],
                 },
                 {
@@ -646,17 +639,17 @@ export function InstructionsPage() {
                 {
                     id: 'quick-list', heading: tx('features.favorites.quickList'), blocks: [
                         { type: 'p', text: tx('features.favorites.quickList.desc') },
-                        img('island-favorites-list.webp', 1403, 994, tx('img.islandFavoritesList.alt'), tx('img.islandFavoritesList.cap')),
+                        img('island-favorites-list.webp', 1440, 900, tx('img.islandFavoritesList.alt'), tx('img.islandFavoritesList.cap')),
                         img('favorites-panel.webp', 1440, 900, tx('img.favoritesPanel.alt'), tx('img.favoritesPanel.cap')),
-                        img('favorites-live-list.webp', 400, 388, tx('img.favoritesLiveList.alt'), tx('img.favoritesLiveList.cap')),
-                        img('favorites-filter-category.webp', 313, 247, tx('img.favoritesFilterCategory.alt'), tx('img.favoritesFilterCategory.cap')),
-                        img('favorites-filter-tags.webp', 332, 251, tx('img.favoritesFilterTags.alt'), tx('img.favoritesFilterTags.cap')),
+                        img('favorites-live-list.webp', 400, 392, tx('img.favoritesLiveList.alt'), tx('img.favoritesLiveList.cap')),
+                        img('favorites-filter-category.webp', 424, 211, tx('img.favoritesFilterCategory.alt'), tx('img.favoritesFilterCategory.cap')),
+                        img('favorites-filter-tags.webp', 424, 175, tx('img.favoritesFilterTags.alt'), tx('img.favoritesFilterTags.cap')),
                     ],
                 },
                 {
                     id: 'add', heading: tx('features.favorites.add'), blocks: [
                         { type: 'p', text: tx('features.favorites.add.desc') },
-                        img('favorites-add-dialog.webp', 520, 558, tx('img.favoritesAddDialog.alt'), tx('img.favoritesAddDialog.cap')),
+                        img('favorites-add-dialog.webp', 480, 533, tx('img.favoritesAddDialog.alt'), tx('img.favoritesAddDialog.cap')),
                     ],
                 },
                 { id: 'import', heading: tx('features.favorites.import'), blocks: [{ type: 'callout', title: tx('features.favorites.proTip'), text: tx('features.favorites.import.desc') }] },
@@ -695,7 +688,7 @@ export function InstructionsPage() {
                 {
                     id: 'master', heading: tx('features.media.global'), blocks: [
                         { type: 'p', text: tx('features.media.global.desc') },
-                        img('island-media-control.webp', 1403, 994, tx('img.islandMediaControl.alt'), tx('img.islandMediaControl.cap')),
+                        img('island-media-control.webp', 1440, 900, tx('img.islandMediaControl.alt'), tx('img.islandMediaControl.cap')),
                     ],
                 },
                 {
@@ -729,7 +722,7 @@ export function InstructionsPage() {
                 {
                     id: 'general', heading: tx('features.settings.general'), blocks: [
                         { type: 'p', text: tx('features.settings.general.desc') },
-                        img('island-settings.webp', 1403, 994, tx('img.islandSettings.alt'), tx('img.islandSettings.cap')),
+                        img('island-settings.webp', 1440, 900, tx('img.islandSettings.alt'), tx('img.islandSettings.cap')),
                         img('settings-global.webp', 1440, 900, tx('img.settingsGlobal.alt'), tx('img.settingsGlobal.cap')),
                     ],
                 },
@@ -895,7 +888,7 @@ export function InstructionsPage() {
                 {
                     id: 'steps', heading: tx('twitchGuide.steps'), blocks: [
                         { type: 'steps', items: [tx('twitchGuide.steps.1'), tx('twitchGuide.steps.2'), tx('twitchGuide.steps.3')] },
-                        img('island-search-bar.webp', 1403, 994, tx('img.islandSearchBar.alt'), tx('img.islandSearchBar.cap')),
+                        img('island-search-bar.webp', 1440, 900, tx('img.islandSearchBar.alt'), tx('img.islandSearchBar.cap')),
                     ],
                 },
                 {
@@ -936,7 +929,7 @@ export function InstructionsPage() {
                 {
                     id: 'steps', heading: tx('ytGuide.steps'), blocks: [
                         { type: 'steps', items: [tx('ytGuide.steps.1'), tx('ytGuide.steps.2'), tx('ytGuide.steps.3')] },
-                        img('island-search-bar.webp', 1403, 994, tx('img.islandSearchBar.alt'), tx('img.islandSearchBar.cap')),
+                        img('island-search-bar.webp', 1440, 900, tx('img.islandSearchBar.alt'), tx('img.islandSearchBar.cap')),
                     ],
                 },
                 {
@@ -970,11 +963,14 @@ export function InstructionsPage() {
                     id: 'what', heading: tx('embedGuide.what'), blocks: [
                         { type: 'p', text: tx('embedGuide.what.p1') },
                         { type: 'p', text: tx('embedGuide.what.p2') },
+                        img('embed-widget.webp', 480, 420, tx('img.embedWidget.alt'), tx('img.embedWidget.cap')),
                     ],
                 },
                 {
                     id: 'how', heading: tx('embedGuide.how'), blocks: [
                         { type: 'steps', items: [tx('embedGuide.how.1'), tx('embedGuide.how.2'), tx('embedGuide.how.3'), tx('embedGuide.how.4')] },
+                        img('embed-person-entry.webp', 1072, 570, tx('img.embedPersonEntry.alt'), tx('img.embedPersonEntry.cap')),
+                        img('embed-dialog.webp', 560, 874, tx('img.embedDialog.alt'), tx('img.embedDialog.cap')),
                     ],
                 },
                 {
@@ -992,6 +988,7 @@ export function InstructionsPage() {
                     id: 'linktree', heading: tx('embedGuide.linktree'), blocks: [
                         { type: 'p', text: tx('embedGuide.linktree.p1') },
                         { type: 'steps', items: [tx('embedGuide.linktree.1'), tx('embedGuide.linktree.2'), tx('embedGuide.linktree.3')] },
+                        img('embed-card.webp', 1200, 675, tx('img.embedCard.alt'), tx('img.embedCard.cap')),
                         { type: 'callout', title: tx('embedGuide.linktree.noteTitle'), text: tx('embedGuide.linktree.note') },
                     ],
                 },
@@ -1076,6 +1073,8 @@ export function InstructionsPage() {
                 {
                     id: 'signin', heading: tx('accountGuide.signin'), blocks: [
                         { type: 'steps', items: [tx('accountGuide.signin.1'), tx('accountGuide.signin.2'), tx('accountGuide.signin.3')] },
+                        img('account-signed-out.webp', 836, 198, tx('img.accountSignedOut.alt'), tx('img.accountSignedOut.cap')),
+                        img('account-login-page.webp', 384, 308, tx('img.accountLoginPage.alt'), tx('img.accountLoginPage.cap')),
                     ],
                 },
                 {
@@ -1083,11 +1082,13 @@ export function InstructionsPage() {
                         { type: 'p', text: tx('accountGuide.sync.p1') },
                         { type: 'p', text: tx('accountGuide.sync.p2') },
                         { type: 'p', text: tx('accountGuide.sync.p3') },
+                        img('account-signed-in.webp', 1112, 690, tx('img.accountSignedIn.alt'), tx('img.accountSignedIn.cap')),
                     ],
                 },
                 {
                     id: 'switch', heading: tx('accountGuide.switch'), blocks: [
                         { type: 'steps', items: [tx('accountGuide.switch.1'), tx('accountGuide.switch.2'), tx('accountGuide.switch.3')] },
+                        img('account-switch-prompt.webp', 820, 211, tx('img.accountSwitchPrompt.alt'), tx('img.accountSwitchPrompt.cap')),
                     ],
                 },
                 { id: 'single', heading: tx('accountGuide.single'), blocks: [{ type: 'p', text: tx('accountGuide.single.p1') }] },
@@ -1237,6 +1238,11 @@ export function InstructionsPage() {
                 .tut-step-text { font-size: 16px; color: var(--foreground); opacity: 0.92; line-height: 1.6; padding-top: 2px; }
                 .tut-fig { margin: 4px 0 22px; }
                 .tut-img { display: block; max-width: 100%; height: auto; border: 1px solid var(--border); border-radius: 14px; background: var(--card); }
+                /* 點圖放大(TutorialFigure):整張圖是按鈕,右上角放大鏡提示 */
+                .tut-img-btn { position: relative; display: block; max-width: 100%; padding: 0; margin: 0; border: 0; background: none; border-radius: 14px; cursor: zoom-in; }
+                .tut-img-zoom { position: absolute; top: 10px; right: 10px; display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 9999px; background: rgba(0,0,0,0.55); color: #fff; opacity: 0; transition: opacity 0.15s; pointer-events: none; }
+                .tut-img-btn:hover .tut-img-zoom, .tut-img-btn:focus-visible .tut-img-zoom { opacity: 1; }
+                @media (hover: none) { .tut-img-zoom { opacity: 0.85; } }
                 .tut-fig-cap { margin-top: 8px; font-size: 13px; color: var(--muted-foreground); line-height: 1.5; }
 
                 .tut-callout { padding: 18px 20px; margin: 0 0 20px; border-radius: 14px; }
@@ -1278,6 +1284,7 @@ export function InstructionsPage() {
                         crumbHub: tx('title'),
                     }}
                     featureLinks={featureLinksFor(article.slug, tx)}
+                    imageLang={tutorialImageLang(i18n.language)}
                 />
                 : <BlogList
                     articles={articles}

@@ -63,11 +63,12 @@ export const GUIDE_META: Record<GuideSlug, { category: 'basics' | 'advanced'; da
     'schedule': { category: 'basics', datePublished: '2026-10-02', image: '/docs/tutorial/schedule-selected.webp' },
     // 2026-10-02 新增（GSC：Twitch 多開類查詢有曝光沒點擊）。image 借用搜尋框截圖
     'watch-multiple-twitch-streams': { category: 'basics', datePublished: '2026-10-02', image: '/docs/tutorial/island-search-bar.webp' },
-    // 2026-11-05 新增（嵌入小工具教學）。image 先借用既有截圖，待補拍後換掉
-    'embed-schedule': { category: 'advanced', datePublished: '2026-11-04', image: '/docs/tutorial/island-search-bar.webp' },
+    // 2026-11-05 新增（嵌入小工具教學）。image＝下載的週表圖（1200×675，示範資料；scripts/capture-tutorial.mjs）
+    'embed-schedule': { category: 'advanced', datePublished: '2026-11-04', image: '/docs/tutorial/embed-card.webp' },
     // 2026-11-25 新增（GSC：youtube multistream 系列字沒有專屬頁）
     'watch-multiple-youtube-streams': { category: 'basics', datePublished: '2026-11-25', image: '/docs/tutorial/island-search-bar.webp' },
     // 2026-12-02 新增（房間模式、帳號）。image 先借用既有截圖，待補拍後換掉（見 TODO-tutorial-screenshots.md）
     'room-mode': { category: 'advanced', datePublished: '2026-12-02', image: '/docs/tutorial/island-fullscreen.webp' },
-    'account': { category: 'advanced', datePublished: '2026-12-02', image: '/docs/tutorial/island-settings.webp' },
+    // account 的 image＝登入後的帳號區（示範帳號；scripts/capture-tutorial.mjs）
+    'account': { category: 'advanced', datePublished: '2026-12-02', image: '/docs/tutorial/account-signed-in.webp' },
 };
