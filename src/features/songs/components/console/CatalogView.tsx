@@ -1,24 +1,25 @@
 /**
- * 中欄列表畫面：歌曲目錄（排序、搜尋、歌回卡片、顯示更多）。
- * 搜尋字、排序與顯示筆數由頁面保存：進單場詳細再返回時不會被清掉。
+ * 中欄列表畫面：歌曲目錄（排序、搜尋、歌回卡片、分頁）。
+ * 搜尋字、排序、頁碼與類型篩選由頁面保存：進單場詳細再返回時不會被清掉。
  * 不傳 search＝嵌入模式（VTuber 個人頁的「歌回」分頁）：不輸出「歌曲目錄」標題、搜尋框與提醒，只有排序、類型篩選與卡片。
- * 類型篩選「全部／歌回／單曲」（依 SongVideo.kind）狀態放在元件內、不進網址；兩種模式共用。
+ * 類型篩選「全部／歌回／單曲」（依 SongVideo.kind）不進網址；兩種模式共用。
  */
-import { useState } from 'react';
+import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Search } from 'lucide-react';
 import { Button } from '../../../../components/ui/button';
 import { Input } from '../../../../components/ui/input';
 import { cn } from '../../../../components/ui/utils';
-import type { SongSegment, SongVideo, SongVideoKind } from '../../songsSource';
+import type { SongSegment, SongVideo } from '../../songsSource';
 import type { Playlist } from '../../store/usePlaylistStore';
 import type { CatalogSort } from '../../lib/catalogView';
+import { paginate, VIDEO_PAGE_SIZE, type KindFilter, type ListPaging } from '../../lib/pagination';
+import { Pager } from '../Pager';
 import { VideoCard } from './VideoCard';
 import { AiSourceNotice } from './AiSourceNotice';
 import { CatalogPending } from './CatalogPending';
 
 const CATALOG_SORTS: CatalogSort[] = ['latest', 'popular'];
-type KindFilter = 'all' | SongVideoKind;
 const KIND_FILTERS: KindFilter[] = ['all', 'stream', 'single'];
 
 export interface CatalogStatus {
@@ -37,13 +38,13 @@ export interface CatalogSearch {
 }
 
 export function CatalogView({
-    status, videos, visible, onShowMore, search, sort, onSortChange, playlists, locale, onPlaySong, onPlayAll, onQueue, onOpen,
+    status, videos, paging, onPagingChange, search, sort, onSortChange, playlists, locale, onPlaySong, onPlayAll, onQueue, onOpen,
 }: {
     status: CatalogStatus;
     /** 已排序、搜尋、篩選後的歌回 */
     videos: SongVideo[];
-    visible: number;
-    onShowMore: () => void;
+    paging: ListPaging;
+    onPagingChange: (patch: Partial<ListPaging>) => void;
     /** 搜尋框；不傳＝嵌入模式 */
     search?: CatalogSearch;
     sort: CatalogSort;
@@ -56,8 +57,13 @@ export function CatalogView({
     onOpen: (video: SongVideo) => void;
 }) {
     const { t } = useTranslation('songs');
-    const [kind, setKind] = useState<KindFilter>('all');
+    const topRef = useRef<HTMLElement | null>(null);
+    const setTop = (el: HTMLElement | null) => {
+        topRef.current = el;
+    };
+    const kind = paging.kind;
     const shown = kind === 'all' ? videos : videos.filter((v) => v.kind === kind);
+    const current = paginate(shown, paging.videos, VIDEO_PAGE_SIZE);
     const emptyBox = 'rounded-xl border border-dashed border-input px-4 py-12 text-center text-sm text-muted-foreground';
 
     const sortGroup = (
@@ -88,7 +94,7 @@ export function CatalogView({
                     variant="ghost"
                     className={cn('h-8 rounded-full px-3.5', kind === key ? 'bg-foreground text-background hover:bg-foreground/90 hover:text-background' : 'text-foreground/80')}
                     aria-pressed={kind === key}
-                    onClick={() => setKind(key)}
+                    onClick={() => onPagingChange({ kind: key, videos: 1 })}
                 >
                     {t(`catalog.kind.${key}`)}
                 </Button>
@@ -106,7 +112,7 @@ export function CatalogView({
         ) : (
             <>
                 <ul className="flex flex-col gap-3">
-                    {shown.slice(0, visible).map((video) => (
+                    {current.items.map((video) => (
                         <VideoCard
                             key={video.videoId}
                             video={video}
@@ -119,11 +125,7 @@ export function CatalogView({
                         />
                     ))}
                 </ul>
-                {shown.length > visible && (
-                    <div className="flex justify-center">
-                        <Button variant="outline" className="rounded-full bg-transparent" onClick={onShowMore}>{t('catalog.showMore')}</Button>
-                    </div>
-                )}
+                <Pager page={current.page} pageCount={current.pageCount} onPageChange={(page) => onPagingChange({ videos: page })} anchorRef={topRef} />
             </>
         )
     ) : (
@@ -132,7 +134,7 @@ export function CatalogView({
 
     if (!search) {
         return (
-            <div className="@container flex flex-col gap-4">
+            <div ref={setTop} className="@container flex flex-col gap-4">
                 <div className="flex flex-wrap items-center gap-3">
                     {sortGroup}
                     {kindGroup}
@@ -143,7 +145,7 @@ export function CatalogView({
     }
 
     return (
-        <section aria-labelledby="songs-catalog-h" className="@container flex flex-col gap-4">
+        <section ref={setTop} aria-labelledby="songs-catalog-h" className="@container flex flex-col gap-4">
             <div className="flex flex-wrap items-center gap-3">
                 <h2 id="songs-catalog-h" tabIndex={-1} className="text-[22px] font-black focus:outline-none">{t('catalog.title')}</h2>
                 {sortGroup}

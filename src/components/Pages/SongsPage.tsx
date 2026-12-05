@@ -37,6 +37,7 @@ import { deriveVtubers, filterByVtuber, filterCatalog, sortCatalog, type Catalog
 import {
     LIST_VIEW, isBrowseView, parseSongsView, sameSongsView, serializeSongsView, type SongsView, type VtuberTab,
 } from '../../features/songs/lib/songsView';
+import { FIRST_PAGING, type ListPaging } from '../../features/songs/lib/pagination';
 import { collabsOfVtuber, type SongListSort } from '../../features/songs/lib/songIndex';
 import { PAGE_PATHS, pageToPath } from '../../config/routes';
 import { urlLangOf } from '../../../functions/lib/locale.js';
@@ -52,8 +53,6 @@ import { MobileNowTabs, type MobileTab } from '../../features/songs/components/c
 import { PlayerBar } from '../../features/songs/components/console/PlayerBar';
 import { ShareNotice, type ShareNoticeState } from '../../features/songs/components/console/ShareNotice';
 
-/** 目錄一次先顯示幾支歌回（其餘按「顯示更多」），避免上千首歌一次渲染 */
-const CATALOG_PAGE_SIZE = 20;
 const EMPTY_PLAYLISTS: Playlist[] = [];
 /**
  * 斷點與 Tailwind v4 的 lg（64rem）／xl（80rem）用同一種範圍語法：`width < 64rem` 與 CSS 的 `width >= 64rem` 剛好互補，
@@ -83,7 +82,7 @@ const isSongsHistoryState = (state: unknown): state is SongsHistoryState =>
 
 /** 離開瀏覽型畫面時保存的狀態（key＝該畫面網址）：瀏覽器返回或 history.back() 回到同一個畫面時一起還原 */
 interface ListSnapshot {
-    visible: number;
+    paging: ListPaging;
     scrollTop: number;
     /** 個人頁歌單的排序（其他畫面也照記，不影響） */
     songSort: SongListSort;
@@ -151,7 +150,8 @@ export function SongsPage({ shareCodes = null, onShareConsumed }: SongsPageProps
     const [songSort, setSongSort] = useState<SongListSort>('latest');
     const [query, setQuery] = useState('');
     const deferredQuery = useDeferredValue(query);
-    const [visible, setVisible] = useState(CATALOG_PAGE_SIZE);
+    /** 各清單的頁碼與歌回類型篩選：放在頁面才能跟著捲動快照還原 */
+    const [paging, setPaging] = useState<ListPaging>(FIRST_PAGING);
     const [shareNotice, setShareNotice] = useState<ShareNoticeState | null>(null);
     const [sort, setSort] = useState<CatalogSort>('latest');
     const scrollRef = useRef<HTMLDivElement>(null);
@@ -173,10 +173,10 @@ export function SongsPage({ shareCodes = null, onShareConsumed }: SongsPageProps
     useEffect(() => {
         viewRef.current = view;
     }, [view]);
-    const visibleRef = useRef(visible);
+    const pagingRef = useRef(paging);
     useEffect(() => {
-        visibleRef.current = visible;
-    }, [visible]);
+        pagingRef.current = paging;
+    }, [paging]);
     const songSortRef = useRef(songSort);
     useEffect(() => {
         songSortRef.current = songSort;
@@ -202,11 +202,11 @@ export function SongsPage({ shareCodes = null, onShareConsumed }: SongsPageProps
         if (!isBrowseView(cur)) return;
         const viewport = viewportOf(scrollRef.current);
         const scrollTop = mobileTabRef.current === 'browse' ? (viewport?.scrollTop ?? 0) : tabScrollRef.current.browse;
-        listSnapshotsRef.current.set(serializeSongsView(cur), { visible: visibleRef.current, scrollTop, songSort: songSortRef.current });
+        listSnapshotsRef.current.set(serializeSongsView(cur), { paging: pagingRef.current, scrollTop, songSort: songSortRef.current });
     }, []);
 
     // 網址 → 畫面：mount 時讀一次（?list= 已由 App 清掉），之後跟著瀏覽器上一頁／下一頁。
-    // 回到記過的列表時，顯示筆數與捲動位置一起還原；分頁切回「瀏覽」
+    // 回到記過的列表時，頁碼與捲動位置一起還原；分頁切回「瀏覽」
     useEffect(() => {
         const sync = () => {
             rememberList();
@@ -215,8 +215,10 @@ export function SongsPage({ shareCodes = null, onShareConsumed }: SongsPageProps
             const snapshot = isBrowseView(next) ? listSnapshotsRef.current.get(serializeSongsView(next)) : undefined;
             restoreScrollRef.current = snapshot?.scrollTop ?? null;
             if (snapshot) {
-                setVisible(snapshot.visible);
+                setPaging(snapshot.paging);
                 setSongSort(snapshot.songSort);
+            } else if (isBrowseView(next)) {
+                setPaging(FIRST_PAGING);
             }
             setView(next);
         };
@@ -230,10 +232,12 @@ export function SongsPage({ shareCodes = null, onShareConsumed }: SongsPageProps
         const prev = viewRef.current;
         if (!sameSongsView(prev, next)) {
             rememberList();
-            if (isBrowseView(next)) setVisible(CATALOG_PAGE_SIZE);
-            // 明確切換到別的畫面時歌單排序回到「最新」；同一位的個人頁切分頁不算
+            // 明確切換到別的畫面時歌單排序回到「最新」、清單回到第 1 頁；同一位的個人頁切分頁不算
             const sameProfile = prev.kind === 'vtuber' && next.kind === 'vtuber' && prev.vtuber === next.vtuber;
-            if (!sameProfile) setSongSort('latest');
+            if (!sameProfile) {
+                setSongSort('latest');
+                if (isBrowseView(next)) setPaging(FIRST_PAGING);
+            }
         }
         restoreScrollRef.current = null;
         setView((cur) => (sameSongsView(cur, next) ? cur : next));
@@ -319,8 +323,8 @@ export function SongsPage({ shareCodes = null, onShareConsumed }: SongsPageProps
         () => (catalog ? sortCatalog(filterCatalog(catalog.videos, deferredQuery), sort) : []),
         [catalog, deferredQuery, sort],
     );
-    // 改搜尋字從頭顯示；換畫面由 navigate／popstate 決定（明確切換從頭、返回還原）
-    useEffect(() => setVisible(CATALOG_PAGE_SIZE), [deferredQuery]);
+    // 改搜尋字回到第 1 頁；換畫面由 navigate／popstate 決定（明確切換從頭、返回還原）
+    useEffect(() => setPaging((p) => (p.videos === 1 ? p : { ...p, videos: 1 })), [deferredQuery]);
     // 個人頁：這位的歌回（目錄排序，不套列表的搜尋字）與左欄清單裡的摘要
     const profileKey = view.kind === 'vtuber' ? view.vtuber : null;
     const profileVideos = useMemo(
@@ -397,7 +401,16 @@ export function SongsPage({ shareCodes = null, onShareConsumed }: SongsPageProps
         const cur = viewRef.current;
         if (cur.kind === 'vtuber') navigate({ kind: 'vtuber', vtuber: cur.vtuber, tab }, { replace: true });
     }, [navigate]);
-    const handleShowMore = useCallback(() => setVisible((v) => v + CATALOG_PAGE_SIZE), []);
+    const handlePagingChange = useCallback((patch: Partial<ListPaging>) => setPaging((p) => ({ ...p, ...patch })), []);
+    // 換排序回到第 1 頁（寫在 handler：返回時還原排序與頁碼不能被清掉）
+    const handleSortChange = useCallback((next: CatalogSort) => {
+        setSort(next);
+        handlePagingChange({ videos: 1 });
+    }, [handlePagingChange]);
+    const handleSongSortChange = useCallback((next: SongListSort) => {
+        setSongSort(next);
+        handlePagingChange({ songs: 1 });
+    }, [handlePagingChange]);
     const { refetch: refetchCatalog } = catalogQuery;
     const handleRetryCatalog = useCallback(() => void refetchCatalog(), [refetchCatalog]);
     const handleSelectVtuber = useCallback((key: string) => navigate({ kind: 'vtuber', vtuber: key, tab: 'songs' }), [navigate]);
@@ -499,15 +512,15 @@ export function SongsPage({ shareCodes = null, onShareConsumed }: SongsPageProps
                 songIndex={songIndex}
                 status={catalogStatus}
                 videos={profileVideos}
-                visible={visible}
-                onShowMore={handleShowMore}
+                paging={paging}
+                onPagingChange={handlePagingChange}
                 sort={sort}
-                onSortChange={setSort}
+                onSortChange={handleSortChange}
                 playlists={playlists}
                 locale={locale}
                 currentCode={currentCode}
                 songSort={songSort}
-                onSongSortChange={setSongSort}
+                onSongSortChange={handleSongSortChange}
                 onPanelMount={handleProfilePanelMount}
                 onTabChange={handleVtuberTab}
                 onGoList={handleGoList}
@@ -561,11 +574,11 @@ export function SongsPage({ shareCodes = null, onShareConsumed }: SongsPageProps
                 <CatalogView
                     status={catalogStatus}
                     videos={filtered}
-                    visible={visible}
-                    onShowMore={handleShowMore}
+                    paging={paging}
+                    onPagingChange={handlePagingChange}
                     search={{ query, onQueryChange: setQuery, deferredQuery }}
                     sort={sort}
-                    onSortChange={setSort}
+                    onSortChange={handleSortChange}
                     playlists={playlists}
                     locale={locale}
                     onPlaySong={handlePlaySong}

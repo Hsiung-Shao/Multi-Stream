@@ -3,14 +3,15 @@
  *
  * - 歌單：這位唱過的每首歌一列（songsOfVtuber），可依「最新」「最常唱」排序；播放、加入佇列都用這位最新的版本，
  *   「播放：歌名」從這首開始接著播整份歌單（每首各取最新版本）。
+ * - 歌單、合唱、歌回都分頁；分頁只決定畫面上列哪幾筆，佇列一律是整份清單。頁碼由頁面保存（返回時還原）。
  * - 歌回：既有目錄卡片的嵌入模式，只列這位的歌回。
  * - 舊格式目錄（沒有歌曲字典）沒有歌單，只顯示歌回、不輸出分頁列。
  * - 合唱（2026-11）：這位以合唱者身分參與的片段；只當合唱者的人只有這一個分頁。
  * - 這組 Tabs 和手機版「瀏覽／正在播放」是兩組獨立的 Radix Tabs，播放器不在任何一組裡。
  */
-import { memo, useLayoutEffect, useMemo } from 'react';
+import { memo, useLayoutEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ListPlus, Music2, Play } from 'lucide-react';
+import { Music2, Play } from 'lucide-react';
 import { Button } from '../../../../components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../../../components/ui/tabs';
 import { cn } from '../../../../components/ui/utils';
@@ -19,6 +20,9 @@ import type { Playlist } from '../../store/usePlaylistStore';
 import type { CatalogSort, VtuberSummary } from '../../lib/catalogView';
 import { songsOfVtuber, type SongIndex, type SongListSort } from '../../lib/songIndex';
 import type { VtuberTab } from '../../lib/songsView';
+import { paginate, SONG_ROWS_PAGE_SIZE, type ListPaging } from '../../lib/pagination';
+import { Pager } from '../Pager';
+import { PlayQueueButtons } from './RowActions';
 import { AddToPlaylistMenu } from './AddToPlaylistMenu';
 import { CatalogView, type CatalogStatus } from './CatalogView';
 import { CatalogPending } from './CatalogPending';
@@ -38,7 +42,7 @@ function PanelMounted({ onMount }: { onMount: () => void }) {
 }
 
 export const VtuberView = memo(function VtuberView({
-    vtuberKey, tab, summary, songIndex, status, videos, visible, onShowMore, sort, onSortChange, playlists, locale, currentCode,
+    vtuberKey, tab, summary, songIndex, status, videos, paging, onPagingChange, sort, onSortChange, playlists, locale, currentCode,
     songSort, onSongSortChange, onPanelMount, onTabChange, onGoList, onPlayEntries, onQueue, onOpenSong, onPlaySong, onPlayAll, onOpenVideo,
     collabs = EMPTY_ENTRIES, onOpenVtuber,
 }: {
@@ -51,8 +55,9 @@ export const VtuberView = memo(function VtuberView({
     status: CatalogStatus;
     /** 這位的歌回（已依目錄排序） */
     videos: SongVideo[];
-    visible: number;
-    onShowMore: () => void;
+    /** 各分頁的頁碼與歌回類型篩選（由頁面保存） */
+    paging: ListPaging;
+    onPagingChange: (patch: Partial<ListPaging>) => void;
     sort: CatalogSort;
     onSortChange: (sort: CatalogSort) => void;
     playlists: Playlist[];
@@ -82,6 +87,8 @@ export const VtuberView = memo(function VtuberView({
         [songIndex, vtuberKey, songSort],
     );
     const latestEntries = useMemo(() => rows.map((r) => r.versions[0]).filter((e): e is SongEntry => !!e), [rows]);
+    const songsTopRef = useRef<HTMLDivElement>(null);
+    const collabsTopRef = useRef<HTMLDivElement>(null);
 
     if (!status.loaded) {
         return <CatalogPending isError={status.isError} retrying={status.isFetching} onRetry={status.refetch} />;
@@ -105,8 +112,11 @@ export const VtuberView = memo(function VtuberView({
     else if (tab === 'collabs' && !hasCollabs) activeTab = hasSongs ? 'songs' : 'videos';
     else if (tab === 'songs' && !hasSongs) activeTab = 'videos';
 
+    const songsPage = paginate(rows, paging.songs, SONG_ROWS_PAGE_SIZE);
+    const collabsPage = paginate(collabs, paging.collabs, SONG_ROWS_PAGE_SIZE);
+
     const collabsContent = (
-        <div className="flex flex-col gap-3">
+        <div ref={collabsTopRef} className="flex flex-col gap-3">
             <div className="flex items-center">
                 <Button size="sm" className="ml-auto h-8" onClick={() => onPlayEntries(collabs)} disabled={!hasCollabs}>
                     <Play className="size-3.5" aria-hidden="true" />
@@ -114,7 +124,7 @@ export const VtuberView = memo(function VtuberView({
                 </Button>
             </div>
             <ol className="flex flex-col">
-                {collabs.map((entry) => {
+                {collabsPage.items.map((entry) => {
                     const { segment, video } = entry;
                     const isCurrent = segment.code === currentCode;
                     const owner = video.vtuber;
@@ -141,17 +151,13 @@ export const VtuberView = memo(function VtuberView({
                                     onOpenVtuber={onOpenVtuber}
                                 />
                             </div>
-                            <Button variant="ghost" size="icon" className="size-8 shrink-0 rounded-full" onClick={() => onPlayEntries(collabs, segment.code)} aria-label={`${t('catalog.play')}：${segment.title}`} title={t('catalog.play')}>
-                                <Play className="size-3.5" aria-hidden="true" />
-                            </Button>
-                            <Button variant="ghost" size="icon" className="size-8 shrink-0 rounded-full" onClick={() => onQueue(segment)} aria-label={`${t('catalog.addToQueue')}：${segment.title}`} title={t('catalog.addToQueue')}>
-                                <ListPlus className="size-3.5" aria-hidden="true" />
-                            </Button>
-                            <AddToPlaylistMenu codes={[segment.code]} playlists={playlists} className="rounded-full" />
+                            <PlayQueueButtons songTitle={segment.title} onPlay={() => onPlayEntries(collabs, segment.code)} onQueue={() => onQueue(segment)} />
+                            <AddToPlaylistMenu codes={[segment.code]} playlists={playlists} row />
                         </li>
                     );
                 })}
             </ol>
+            <Pager page={collabsPage.page} pageCount={collabsPage.pageCount} onPageChange={(page) => onPagingChange({ collabs: page })} anchorRef={collabsTopRef} />
         </div>
     );
 
@@ -159,8 +165,8 @@ export const VtuberView = memo(function VtuberView({
         <CatalogView
             status={status}
             videos={videos}
-            visible={visible}
-            onShowMore={onShowMore}
+            paging={paging}
+            onPagingChange={onPagingChange}
             sort={sort}
             onSortChange={onSortChange}
             playlists={playlists}
@@ -173,7 +179,7 @@ export const VtuberView = memo(function VtuberView({
     );
 
     const songsContent = (
-        <div className="flex flex-col gap-3">
+        <div ref={songsTopRef} className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center gap-3">
                 <div role="group" aria-label={t('catalog.sort.label')} className="inline-flex w-fit rounded-full bg-muted p-0.5">
                     {SONG_SORTS.map((key) => (
@@ -196,7 +202,7 @@ export const VtuberView = memo(function VtuberView({
                 </Button>
             </div>
             <ol className="flex flex-col">
-                {rows.map((row) => {
+                {songsPage.items.map((row) => {
                     const latest = row.versions[0];
                     if (!latest) return null;
                     const isCurrent = row.versions.some((e) => e.segment.code === currentCode);
@@ -223,17 +229,13 @@ export const VtuberView = memo(function VtuberView({
                                     ].filter(Boolean).join('・')}
                                 </p>
                             </div>
-                            <Button variant="ghost" size="icon" className="size-8 shrink-0 rounded-full" onClick={() => onPlayEntries(latestEntries, latest.segment.code)} aria-label={`${t('catalog.play')}：${row.song.title}`} title={t('catalog.play')}>
-                                <Play className="size-3.5" aria-hidden="true" />
-                            </Button>
-                            <Button variant="ghost" size="icon" className="size-8 shrink-0 rounded-full" onClick={() => onQueue(latest.segment)} aria-label={`${t('catalog.addToQueue')}：${row.song.title}`} title={t('catalog.addToQueue')}>
-                                <ListPlus className="size-3.5" aria-hidden="true" />
-                            </Button>
-                            <AddToPlaylistMenu codes={[latest.segment.code]} playlists={playlists} className="rounded-full" />
+                            <PlayQueueButtons songTitle={row.song.title} onPlay={() => onPlayEntries(latestEntries, latest.segment.code)} onQueue={() => onQueue(latest.segment)} />
+                            <AddToPlaylistMenu codes={[latest.segment.code]} playlists={playlists} row />
                         </li>
                     );
                 })}
             </ol>
+            <Pager page={songsPage.page} pageCount={songsPage.pageCount} onPageChange={(page) => onPagingChange({ songs: page })} anchorRef={songsTopRef} />
         </div>
     );
 

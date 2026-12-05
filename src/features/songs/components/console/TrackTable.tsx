@@ -6,8 +6,7 @@
  */
 import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ListPlus, Music2, Play } from 'lucide-react';
-import { Button } from '../../../../components/ui/button';
+import { Music2 } from 'lucide-react';
 import { cn } from '../../../../components/ui/utils';
 import type { SongSegment, SongVideo } from '../../songsSource';
 import type { SongIndex } from '../../lib/songIndex';
@@ -15,6 +14,7 @@ import { vtuberKey } from '../../lib/catalogView';
 import type { Playlist } from '../../store/usePlaylistStore';
 import { formatTimecode } from '../../lib/timecode';
 import { AddToPlaylistMenu } from './AddToPlaylistMenu';
+import { PlayQueueButtons } from './RowActions';
 import { VersionNoteTag } from './VersionNoteTag';
 import { PerformersLine } from './Credits';
 
@@ -83,14 +83,9 @@ export const TrackTable = memo(function TrackTable({ video, currentCode, playlis
                             <td className={cn(td, 'font-mono text-xs text-muted-foreground max-sm:hidden')}>{formatTimecode(seg.start)}</td>
                             <td className={cn(td, 'font-mono text-xs text-muted-foreground')}>{formatTimecode(seg.end - seg.start)}</td>
                             <td className={cn(td, 'px-0')}>
-                                <div className="flex items-center justify-end gap-0.5">
-                                    <Button variant="ghost" size="icon" className="size-8 shrink-0 rounded-full" onClick={() => onPlaySong(video, seg)} aria-label={`${t('catalog.play')}：${seg.title}`} title={t('catalog.play')}>
-                                        <Play className="size-3.5" aria-hidden="true" />
-                                    </Button>
-                                    <Button variant="ghost" size="icon" className="size-8 shrink-0 rounded-full" onClick={() => onQueue(seg)} aria-label={`${t('catalog.addToQueue')}：${seg.title}`} title={t('catalog.addToQueue')}>
-                                        <ListPlus className="size-3.5" aria-hidden="true" />
-                                    </Button>
-                                    <AddToPlaylistMenu codes={[seg.code]} playlists={playlists} className="rounded-full" />
+                                <div className="flex items-center justify-end gap-1">
+                                    <PlayQueueButtons songTitle={seg.title} onPlay={() => onPlaySong(video, seg)} onQueue={() => onQueue(seg)} />
+                                    <AddToPlaylistMenu codes={[seg.code]} playlists={playlists} row />
                                 </div>
                             </td>
                         </tr>

@@ -160,6 +160,43 @@ describe('SchedulePersonPage 完整歌單連結（C5）', () => {
         expect(within(screen.getByRole('region', { name: /歌回/ })).getByRole('link', { name: /完整歌單/ })).toBe(link);
     });
 
+    const manyVideos = (count: number) => Array.from({ length: count }, (_, i) => ({
+        v: `song${String(i).padStart(7, '0')}`, t: `分頁歌回${i + 1}`, d: `2026-09-${String(28 - i).padStart(2, '0')}T12:00:00Z`,
+        vt: { i: 'v1', n: '某人', img: null },
+        s: [[`pg${String(i).padStart(6, '0')}`, 10, 200, `歌${i}`, '原唱', 0, null, null]],
+    }));
+    const songsRegion = () => screen.getByRole('region', { name: /歌回/ });
+
+    it('歌回超過一頁時分頁：一頁 12 支，換頁後捲動區回到頂端', async () => {
+        catalog = manyVideos(14);
+        renderPage();
+        expect(await screen.findByText('分頁歌回1')).toBeInTheDocument();
+        expect(within(songsRegion()).getAllByRole('link', { name: '全部播放' })).toHaveLength(12);
+        expect(screen.queryByText('分頁歌回13')).toBeNull();
+
+        const viewport = () => songsRegion().querySelector<HTMLElement>('[data-radix-scroll-area-viewport]')!;
+        viewport().scrollTop = 200;
+        const pager = within(songsRegion()).getByRole('navigation', { name: '分頁' });
+        fireEvent.click(within(pager).getByRole('button', { name: '下一頁' }));
+
+        expect(await screen.findByText('分頁歌回13')).toBeInTheDocument();
+        expect(within(songsRegion()).getAllByRole('link', { name: '全部播放' })).toHaveLength(2);
+        expect(screen.queryByText('分頁歌回1')).toBeNull();
+        expect(viewport().scrollTop).toBe(0);
+        expect(within(songsRegion()).getByRole('button', { name: '下一頁' })).toHaveAttribute('aria-disabled', 'true');
+    });
+
+    it('只有一頁時不顯示分頁列；展開鈕同時備有「查看歌曲」「收合歌曲」', async () => {
+        catalog = manyVideos(2);
+        renderPage();
+        expect(await screen.findByText('分頁歌回1')).toBeInTheDocument();
+        expect(within(songsRegion()).queryByRole('navigation', { name: '分頁' })).toBeNull();
+        const summaries = songsRegion().querySelectorAll('summary');
+        expect(summaries).toHaveLength(2);
+        expect(summaries[0]).toHaveTextContent('查看歌曲');
+        expect(summaries[0]).toHaveTextContent('收合歌曲');
+    });
+
     it('目錄是空的時不顯示連結', async () => {
         renderPage();
         await screen.findByRole('heading', { level: 1, name: '台一' });

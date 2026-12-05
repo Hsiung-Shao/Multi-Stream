@@ -365,6 +365,7 @@ export default {
     'person.songs.plays': 'Plays: {{count}}',
     'person.songs.playAll': 'Play all',
     'person.songs.showSongs': 'Show songs',
+    'person.songs.hideSongs': 'Hide songs',
     'person.songs.fullList': 'Full song list',
     'person.related.agency': 'More from {{name}}',
     'person.related.neighbors': 'VTubers who often stream at the same time',

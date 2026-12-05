@@ -5,7 +5,7 @@
  */
 import { memo, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ChevronLeft, ListPlus, Music2, Play } from 'lucide-react';
+import { ChevronLeft, Music2, Play } from 'lucide-react';
 import { Button } from '../../../../components/ui/button';
 import { cn } from '../../../../components/ui/utils';
 import type { SongEntry, SongSegment, SongVideo } from '../../songsSource';
@@ -13,6 +13,7 @@ import type { Playlist } from '../../store/usePlaylistStore';
 import { flattenVersions, versionsOfSong, type SongIndex } from '../../lib/songIndex';
 import { formatTimecode } from '../../lib/timecode';
 import { AddToPlaylistMenu } from './AddToPlaylistMenu';
+import { PlayQueueButtons } from './RowActions';
 import { CatalogPending } from './CatalogPending';
 import type { CatalogStatus } from './CatalogView';
 import { VersionNoteTag } from './VersionNoteTag';
@@ -109,13 +110,8 @@ export const SongView = memo(function SongView({
                                                 {seg.plays > 0 && <span>{t('catalog.plays', { count: seg.plays.toLocaleString(locale) })}</span>}
                                             </p>
                                         </div>
-                                        <Button variant="ghost" size="icon" className="size-8 shrink-0 rounded-full" onClick={() => onPlayEntries(flat, seg.code)} aria-label={t('song.playVersion')} title={t('song.playVersion')}>
-                                            <Play className="size-3.5" aria-hidden="true" />
-                                        </Button>
-                                        <Button variant="ghost" size="icon" className="size-8 shrink-0 rounded-full" onClick={() => onQueue(seg)} aria-label={t('catalog.addToQueue')} title={t('catalog.addToQueue')}>
-                                            <ListPlus className="size-3.5" aria-hidden="true" />
-                                        </Button>
-                                        <AddToPlaylistMenu codes={[seg.code]} playlists={playlists} className="rounded-full" />
+                                        <PlayQueueButtons playText={t('song.playVersion')} onPlay={() => onPlayEntries(flat, seg.code)} onQueue={() => onQueue(seg)} />
+                                        <AddToPlaylistMenu codes={[seg.code]} playlists={playlists} row />
                                     </li>
                                 );
                             })}

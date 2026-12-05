@@ -9,12 +9,14 @@ import {
 } from '../../../../components/ui/dropdown-menu';
 import { usePlaylistStore, type Playlist } from '../../store/usePlaylistStore';
 import { track } from '../../../../utils/analytics';
+import { RowActionButton } from './RowActions';
 
-/** 加入歌單選單：codes 可以是一首（目錄、曲目表、底部列）或整場（詳細畫面）；pill＝顯示文字的外框鈕 */
-export function AddToPlaylistMenu({ codes, playlists, pill = false, className }: {
+/** 加入歌單選單：codes 可以是一首（目錄、曲目表、底部列）或整場（詳細畫面）；pill＝顯示文字的外框鈕；row＝歌曲列的操作鈕外觀 */
+export function AddToPlaylistMenu({ codes, playlists, pill = false, row = false, className }: {
     codes: string[];
     playlists: Playlist[];
     pill?: boolean;
+    row?: boolean;
     className?: string;
 }) {
     const { t } = useTranslation('songs');
@@ -28,6 +30,10 @@ export function AddToPlaylistMenu({ codes, playlists, pill = false, className }:
                         <ListMusic className="size-3.5" aria-hidden="true" />
                         {t('catalog.addToPlaylist')}
                     </Button>
+                ) : row ? (
+                    <RowActionButton className={className} disabled={codes.length === 0} aria-label={t('catalog.addToPlaylist')} title={t('catalog.addToPlaylist')}>
+                        <ListMusic className="size-3.5" aria-hidden="true" />
+                    </RowActionButton>
                 ) : (
                     <Button variant="ghost" size="icon" className={cn('size-8 shrink-0', className)} disabled={codes.length === 0} aria-label={t('catalog.addToPlaylist')} title={t('catalog.addToPlaylist')}>
                         <ListMusic className="size-3.5" aria-hidden="true" />

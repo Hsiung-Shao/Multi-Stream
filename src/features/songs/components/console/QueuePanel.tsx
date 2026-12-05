@@ -3,6 +3,7 @@ import { ListPlus, Music2, X } from 'lucide-react';
 import { Button } from '../../../../components/ui/button';
 import { ScrollArea } from '../../../../components/ui/scroll-area';
 import { cn } from '../../../../components/ui/utils';
+import { RowActionButton } from './RowActions';
 import type { SongCatalog } from '../../songsSource';
 import type { SegmentPlayer } from '../../hooks/useSegmentPlayer';
 
@@ -59,9 +60,9 @@ export function QueuePanel({ player, catalog, onSaveQueue, fill = false }: {
                             </span>
                         </button>
                         {!isCurrent && (
-                            <Button variant="ghost" size="icon" className="size-8 shrink-0 text-muted-foreground" onClick={() => player.remove(pos)} aria-label={t('queue.remove')} title={t('queue.remove')}>
+                            <RowActionButton onClick={() => player.remove(pos)} aria-label={t('queue.remove')} title={t('queue.remove')}>
                                 <X className="size-3.5" aria-hidden="true" />
-                            </Button>
+                            </RowActionButton>
                         )}
                     </li>
                 );

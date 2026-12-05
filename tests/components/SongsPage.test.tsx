@@ -506,7 +506,7 @@ describe('SongsPage 手機版', () => {
 });
 
 // ---------- v1.3 回歸：返回鍵、載入失敗直開單場、顯示筆數還原 ----------
-// 30 支歌回：偶數編號屬於星川測試(v1)、奇數屬於月見測試(v2)，每頁顯示 20 筆時需要「顯示更多」
+// 30 支歌回：偶數編號屬於星川測試(v1)、奇數屬於月見測試(v2)，一頁 10 支所以列表有 3 頁、每位有 2 頁
 const BIG_CATALOG = Array.from({ length: 30 }, (_, i) => ({
     v: `video${String(i).padStart(6, '0')}`,
     t: `歌回${i}`,
@@ -583,12 +583,12 @@ describe('SongsPage 返回與載入回歸', () => {
             fetchMock.mockImplementation(async () => jsonRes(BIG_CATALOG_V2));
         });
 
-        const loadMoreAndCount = async () => {
-            await screen.findByRole('button', { name: /^顯示更多/ }, SLOW);
-            expect(cardCount()).toBe(20);
-            fireEvent.click(screen.getByRole('button', { name: /^顯示更多/ }));
-            await waitFor(() => expect(cardCount()).toBeGreaterThan(20), SLOW);
-            return cardCount();
+        const currentPage = () => within(screen.getByRole('navigation', { name: '分頁' })).getByRole('button', { current: 'page' }).textContent;
+        const goToPage = async (page: number) => {
+            const pager = await screen.findByRole('navigation', { name: '分頁' }, SLOW);
+            expect(cardCount()).toBe(10);
+            fireEvent.click(within(pager).getByRole('button', { name: `第 ${page} 頁` }));
+            await waitFor(() => expect(currentPage()).toBe(String(page)), SLOW);
         };
 
         const pickVtuber = async () => {
@@ -597,29 +597,34 @@ describe('SongsPage 返回與載入回歸', () => {
             fireEvent.click(await within(group).findByRole('button', { name: '星川測試' }, SLOW));
             // v1.3 改規格：點 VTuber 進個人頁，再切到「歌回」分頁才看得到歌回卡片
             activate(await screen.findByRole('tab', { name: '歌回' }, SLOW));
-            await waitFor(() => expect(cardCount()).toBe(15), SLOW);
+            await waitFor(() => expect(cardCount()).toBe(10), SLOW);
+            // 換到別的畫面一律從第 1 頁開始
+            expect(currentPage()).toBe('1');
             return nav;
         };
 
-        it('切換篩選後用返回鍵回到原列表，顯示筆數一起還原', async () => {
+        it('切換篩選後用返回鍵回到原列表，頁碼一起還原', async () => {
             renderPage();
-            const expanded = await loadMoreAndCount();
-            expect(expanded).toBe(30);
+            await goToPage(3);
+            expect(screen.getByText('歌回0')).toBeInTheDocument();
 
             await pickVtuber();
             window.history.replaceState(null, '', '/songs');
             window.dispatchEvent(new PopStateEvent('popstate'));
 
-            await waitFor(() => expect(cardCount()).toBe(expanded), SLOW);
+            await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: '歌曲目錄' })).toBeInTheDocument(), SLOW);
+            await waitFor(() => expect(currentPage()).toBe('3'), SLOW);
+            expect(screen.getByText('歌回0')).toBeInTheDocument();
         }, 15000);
 
-        it('點左欄「歌回」連結這種明確切換，回到未篩選列表時從頭開始只顯示 20 筆', async () => {
+        it('點左欄「歌回」連結這種明確切換，回到未篩選列表時從第 1 頁開始', async () => {
             renderPage();
-            await loadMoreAndCount();
+            await goToPage(2);
             const nav = await pickVtuber();
 
             fireEvent.click(within(nav).getByRole('link', { name: '歌回' }));
-            await waitFor(() => expect(cardCount()).toBe(20), SLOW);
+            await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: '歌曲目錄' })).toBeInTheDocument(), SLOW);
+            expect(currentPage()).toBe('1');
         }, 15000);
     });
 });
@@ -748,7 +753,7 @@ describe('SongsPage 手機分頁捲動還原（模擬瀏覽器夾值）', () => 
 
     it('T115-a 切回「瀏覽」時，捲動位置在內容掛上後還原', async () => {
         renderPage();
-        await waitFor(() => expect(cardCount()).toBe(20));
+        await waitFor(() => expect(cardCount()).toBe(10));
         const { browse, now } = tabs();
 
         activeViewport().scrollTop = 300;
@@ -766,7 +771,7 @@ describe('SongsPage 手機分頁捲動還原（模擬瀏覽器夾值）', () => 
 
     it('T115-b 停在「正在播放」時按返回到記過的列表，切回「瀏覽」並捲回原處', async () => {
         renderPage();
-        await waitFor(() => expect(cardCount()).toBe(20));
+        await waitFor(() => expect(cardCount()).toBe(10));
         const { now } = tabs();
 
         const listViewport = activeViewport();
@@ -872,7 +877,7 @@ describe('SongsPage 跨斷點捲動', () => {
 
     it('T116 進單場後旋轉跨過斷點再回手機版，不套用過期的瀏覽位置', async () => {
         renderPage();
-        await waitFor(() => expect(cardCount()).toBe(20));
+        await waitFor(() => expect(cardCount()).toBe(10));
 
         // 1. 在「瀏覽」把列表捲到 300
         const listViewport = currentViewport();
@@ -1242,15 +1247,15 @@ describe('SongsPage 個人頁與單曲頁回歸（排序、捲動、返回）', 
             return screen.findByRole('heading', { level: 2, name }, SLOW);
         };
         renderPage();
-        await screen.findByRole('button', { name: /^顯示更多/ }, SLOW);
+        await screen.findByRole('navigation', { name: '分頁' }, SLOW);
         const h2A = await pick('星川測試');
         activate(await screen.findByRole('tab', { name: '歌回' }, SLOW));
-        await waitFor(() => expect(cardCount()).toBe(15), SLOW);
+        await waitFor(() => expect(cardCount()).toBe(10), SLOW);
 
         const vp = viewportOf(h2A);
         vp.scrollTop = 300;
         fireEvent.scroll(vp);
-        // 守門：15 場歌回夠高，夾值模擬下 300 讀得回來
+        // 守門：一頁 10 場歌回夠高，夾值模擬下 300 讀得回來
         expect(vp.scrollTop).toBe(300);
 
         // 換到 B（歌單分頁），再模擬瀏覽器返回到 A 的歌回分頁
@@ -1259,7 +1264,7 @@ describe('SongsPage 個人頁與單曲頁回歸（排序、捲動、返回）', 
         window.dispatchEvent(new PopStateEvent('popstate'));
 
         const h2Back = await screen.findByRole('heading', { level: 2, name: '星川測試' }, SLOW);
-        await waitFor(() => expect(cardCount()).toBe(15), SLOW);
+        await waitFor(() => expect(cardCount()).toBe(10), SLOW);
         await waitFor(() => expect(viewportOf(h2Back).scrollTop).toBe(300), SLOW);
             } finally {
             window.matchMedia = originalMatchMedia;
@@ -1292,4 +1297,75 @@ describe('SongsPage 個人頁與單曲頁回歸（排序、捲動、返回）', 
             backSpy.mockRestore();
         }
     });
+});
+
+// ---------- 清單分頁：只切畫面上的列，播放仍是整份清單 ----------
+describe('SongsPage 個人頁歌單分頁', () => {
+    const SLOW = { timeout: 5000 };
+    // 星川 7 場 × 10 首＝70 首不同的歌（一頁 30 → 3 頁）；月見 1 場 40 首
+    const makeVideo = (id: string, vt: { i: string; n: string }, from: number, count: number, day: number) => ({
+        v: id, t: `場次${id}`, d: `2026-10-${String(day).padStart(2, '0')}T12:00:00Z`, vt: { ...vt, img: null },
+        s: Array.from({ length: count }, (_, i) => [`c${String(from + i).padStart(7, '0')}`, i * 100, i * 100 + 90, `曲目${from + i}`, null, 0, from + i, null]),
+    });
+    const A = { i: 'v1', n: '星川測試' };
+    const B = { i: 'v2', n: '月見測試' };
+    const videos = [
+        ...Array.from({ length: 7 }, (_, i) => makeVideo(`aaaaaaaaaa${i}`, A, 1 + i * 10, 10, 20 - i)),
+        makeVideo('bbbbbbbbbbb', B, 101, 40, 1),
+    ];
+    const PAGED_CATALOG = [...videos, { songs: videos.flatMap((v) => v.s.map((row) => [row[6], row[3], null])) }];
+
+    beforeEach(() => {
+        resetUrl();
+        fetchMock.mockImplementation(async () => jsonRes(PAGED_CATALOG));
+    });
+    afterEach(resetUrl);
+
+    const openVtuber = async (name: string) => {
+        const nav = screen.getByRole('navigation', { name: '歌單導覽' });
+        fireEvent.click(await within(within(nav).getByRole('group', { name: 'VTuber' })).findByRole('button', { name }, SLOW));
+        await screen.findByRole('heading', { level: 2, name }, SLOW);
+    };
+    const main = () => screen.getByRole('main');
+    const rowTitles = () => within(main()).queryAllByRole('button', { name: /^曲目\d+$/ }).map((b) => b.textContent);
+    const pager = () => within(main()).getByRole('navigation', { name: '分頁' });
+    const currentPage = () => within(pager()).getByRole('button', { current: 'page' }).textContent;
+    const toPage = (n: number) => fireEvent.click(within(pager()).getByRole('button', { name: `第 ${n} 頁` }));
+
+    it('一頁 30 首；在第 2 頁按播放，佇列仍是整份 70 首', async () => {
+        renderPage();
+        await screen.findByText('場次bbbbbbbbbbb', undefined, SLOW);
+        await openVtuber('星川測試');
+        expect(rowTitles()).toHaveLength(30);
+        toPage(2);
+        expect(rowTitles()).toHaveLength(30);
+        const first = rowTitles()[0]!;
+        fireEvent.click(within(main()).getByRole('button', { name: `播放：${first}` }));
+        expect(await screen.findByText('共 70 首', undefined, SLOW)).toBeInTheDocument();
+        expect(within(screen.getByRole('region', { name: '播放控制' })).getByText(first)).toBeInTheDocument();
+    }, 20000);
+
+    it('從歌曲頁返回還原頁碼；換排序、換實況主回第 1 頁', async () => {
+        renderPage();
+        await screen.findByText('場次bbbbbbbbbbb', undefined, SLOW);
+        await openVtuber('星川測試');
+        toPage(3);
+        expect(rowTitles()).toHaveLength(10);
+        fireEvent.click(within(main()).getByRole('button', { name: rowTitles()[0]! }));
+        await screen.findByRole('button', { name: '返回' }, SLOW);
+
+        window.history.replaceState(null, '', '/songs?vtuber=v1');
+        window.dispatchEvent(new PopStateEvent('popstate'));
+        await screen.findByRole('heading', { level: 2, name: '星川測試' }, SLOW);
+        expect(currentPage()).toBe('3');
+        expect(rowTitles()).toHaveLength(10);
+
+        fireEvent.click(within(main()).getByRole('button', { name: '最常唱' }));
+        await waitFor(() => expect(currentPage()).toBe('1'), SLOW);
+
+        toPage(2);
+        await openVtuber('月見測試');
+        expect(currentPage()).toBe('1');
+        expect(rowTitles()).toHaveLength(30);
+    }, 20000);
 });

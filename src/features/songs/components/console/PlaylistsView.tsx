@@ -12,6 +12,7 @@ import { cn } from '../../../../components/ui/utils';
 import type { SongCatalog } from '../../songsSource';
 import { usePlaylistStore, type Playlist } from '../../store/usePlaylistStore';
 import { shareSongCodes } from './shareLink';
+import { RowActionButton } from './RowActions';
 import { track } from '../../../../utils/analytics';
 
 /** 我的歌單：建立、展開、播放、改名、刪除、分享、排序。展開哪個歌單由頁面控制（左欄點歌單會直接展開它） */
@@ -107,14 +108,14 @@ export function PlaylistsPanel({ playlists, catalog, onPlay, openId, onOpenIdCha
                                             <ChevronDown className={cn('size-3.5 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')} aria-hidden="true" />
                                         </button>
                                     )}
-                                    <Button variant="ghost" size="icon" className="size-8 shrink-0" onClick={() => onPlay(pl)} disabled={pl.codes.length === 0} aria-label={t('playlists.play')} title={t('playlists.play')}>
-                                        <Play className="size-3.5" aria-hidden="true" />
-                                    </Button>
+                                    <RowActionButton tone="play" onClick={() => onPlay(pl)} disabled={pl.codes.length === 0} aria-label={t('playlists.play')} title={t('playlists.play')}>
+                                        <Play className="size-3.5 fill-current" aria-hidden="true" />
+                                    </RowActionButton>
                                     <DropdownMenu>
                                         <DropdownMenuTrigger asChild>
-                                            <Button variant="ghost" size="icon" className="size-8 shrink-0" aria-label={t('playlists.actions')} title={t('playlists.actions')}>
+                                            <RowActionButton aria-label={t('playlists.actions')} title={t('playlists.actions')}>
                                                 <MoreHorizontal className="size-3.5" aria-hidden="true" />
-                                            </Button>
+                                            </RowActionButton>
                                         </DropdownMenuTrigger>
                                         <DropdownMenuContent align="end" className={cn(appMenuClass, 'min-w-[200px]')}>
                                             <DropdownMenuItem className={appMenuItemClass} onSelect={() => void handleShare(pl)}>
@@ -160,15 +161,15 @@ export function PlaylistsPanel({ playlists, catalog, onPlay, openId, onOpenIdCha
                                                                 )}
                                                             </span>
                                                         </button>
-                                                        <Button variant="ghost" size="icon" className="size-7 shrink-0" disabled={i === 0} onClick={() => moveInPlaylist(pl.id, i, i - 1)} aria-label={t('playlists.moveUp')} title={t('playlists.moveUp')}>
+                                                        <RowActionButton className="size-7" disabled={i === 0} onClick={() => moveInPlaylist(pl.id, i, i - 1)} aria-label={t('playlists.moveUp')} title={t('playlists.moveUp')}>
                                                             <ChevronUp className="size-3.5" aria-hidden="true" />
-                                                        </Button>
-                                                        <Button variant="ghost" size="icon" className="size-7 shrink-0" disabled={i === pl.codes.length - 1} onClick={() => moveInPlaylist(pl.id, i, i + 1)} aria-label={t('playlists.moveDown')} title={t('playlists.moveDown')}>
+                                                        </RowActionButton>
+                                                        <RowActionButton className="size-7" disabled={i === pl.codes.length - 1} onClick={() => moveInPlaylist(pl.id, i, i + 1)} aria-label={t('playlists.moveDown')} title={t('playlists.moveDown')}>
                                                             <ChevronDown className="size-3.5" aria-hidden="true" />
-                                                        </Button>
-                                                        <Button variant="ghost" size="icon" className="size-7 shrink-0 text-muted-foreground" onClick={() => removeFromPlaylist(pl.id, code)} aria-label={t('playlists.removeItem')} title={t('playlists.removeItem')}>
+                                                        </RowActionButton>
+                                                        <RowActionButton className="size-7" onClick={() => removeFromPlaylist(pl.id, code)} aria-label={t('playlists.removeItem')} title={t('playlists.removeItem')}>
                                                             <X className="size-3.5" aria-hidden="true" />
-                                                        </Button>
+                                                        </RowActionButton>
                                                     </li>
                                                 );
                                             })}

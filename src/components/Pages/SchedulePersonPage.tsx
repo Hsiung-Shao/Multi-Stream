@@ -7,12 +7,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { AlertTriangle, CalendarPlus, ChevronRight, Code2, ExternalLink, Facebook, Flag, Heart, Instagram, ListMusic, MonitorPlay, Music2, Play, RefreshCw, SearchX } from 'lucide-react';
+import { AlertTriangle, CalendarPlus, ChevronDown, ChevronRight, Code2, ExternalLink, Facebook, Flag, Heart, Instagram, ListMusic, MonitorPlay, Music2, Play, RefreshCw, SearchX } from 'lucide-react';
 import { StaticPageHeader } from '../StaticPageHeader';
 import { RouteLink } from '../Navigation/RouteLink';
 import { SiteFooter } from '../SiteFooter';
 import { SEO } from '../SEO';
 import { Button } from '../ui/button';
+import { ScrollArea } from '../ui/scroll-area';
 import { Skeleton } from '../ui/skeleton';
 import { usePersonSchedule } from '../../features/schedule/usePersonSchedule';
 import { useScheduleSelection } from '../../features/schedule/useScheduleSelection';
@@ -37,6 +38,8 @@ import { useSongCatalog, type SongVideo } from '../../features/songs/songsSource
 import { buildVideoIndex, songsForVtuber } from '../../features/songs/lib/catalogIndex';
 import { serializeSongShare } from '../../features/songs/lib/songShareLink';
 import { formatTimecode } from '../../features/songs/lib/timecode';
+import { paginate, PERSON_SONGS_PAGE_SIZE } from '../../features/songs/lib/pagination';
+import { Pager } from '../../features/songs/components/Pager';
 import { EmbedScheduleDialog } from '../../features/schedule/EmbedScheduleDialog';
 import { EMBED_BANNER_DISMISSED_KEY } from '../../features/schedule/embedUsage';
 import { edgeBodyFor } from '../../features/schedule/edgeBody';
@@ -138,7 +141,7 @@ function EmbedScheduleButton({ slug, name, open, onOpenChange }: { slug: string;
     const { t } = useTranslation('schedule');
     return (
         <>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => onOpenChange(true)}>
+            <Button variant="outline" className="gap-1.5" onClick={() => onOpenChange(true)}>
                 <Code2 size={14} aria-hidden="true" />
                 {t('embed.button')}
             </Button>
@@ -273,13 +276,14 @@ function PersonHeader({ person, slug, onWatchLive, busy, favorite, onToggleFavor
                         {t('person.watchOnCanvas')}
                     </Button>
                 )}
-                <div className="grid grid-cols-2 gap-2">
+                {/* 並排放不下（日文等較長的文案）時自動各佔一行 */}
+                <div className="flex flex-wrap gap-2 [&>*]:flex-auto">
                     {(ch.youtube || ch.twitch) ? (
                         <Button variant={favorite ? 'secondary' : 'outline'} onClick={onToggleFavorite} aria-pressed={favorite} className="gap-1.5">
                             <Heart size={16} aria-hidden="true" className={favorite ? 'fill-[#e5173f] text-[#e5173f]' : undefined} />
                             {t(favorite ? 'favorite.saved' : 'favorite.save')}
                         </Button>
-                    ) : <span aria-hidden="true" />}
+                    ) : null}
                     <EmbedScheduleButton slug={slug} name={ch.name} open={embedOpen} onOpenChange={onEmbedOpenChange} />
                 </div>
             </div>
@@ -340,13 +344,16 @@ function PersonStats({ person, upcoming, live }: { person: SchedulePerson; upcom
 /**
  * 這位實況主的歌回（已發布、有時間軸）：沒有就整段不渲染。「全部播放」整頁導到 /songs?list=…；
  * 「完整歌單」整頁導到 /songs?vtuber=<id>（歌回播放清單的 VTuber 個人頁）。
+ * 區塊限高、在裡面捲動，超過一頁時分頁；換實況主由呼叫端用 key 重掛（回到第 1 頁）。
  */
 function PersonSongs({ videos, vtuberId }: { videos: SongVideo[]; vtuberId: string }) {
     const { t, i18n } = useTranslation('schedule');
     const locale = i18n.language || 'zh-TW';
     // 整頁導向也要留在同一語言版（/zh-TW/songs），不然中文使用者會先落到英文版再被轉址
     const songsPath = withLang(urlLangOf(i18n.language), PAGE_PATHS.songs);
+    const [page, setPage] = useState(1);
     if (videos.length === 0) return null;
+    const current = paginate(videos, page, PERSON_SONGS_PAGE_SIZE);
     return (
         <section aria-labelledby="person-songs">
             <div className="flex flex-wrap items-start justify-between gap-x-3">
@@ -359,53 +366,59 @@ function PersonSongs({ videos, vtuberId }: { videos: SongVideo[]; vtuberId: stri
                     {t('person.songs.fullList')}
                 </a>
             </div>
-            <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {videos.map((video) => {
-                    const plays = video.segments.reduce((sum, seg) => sum + seg.plays, 0);
-                    const date = video.streamedAt ? new Date(video.streamedAt) : null;
-                    const list = serializeSongShare(video.segments.map((seg) => seg.code));
-                    return (
-                        <li key={video.videoId} className="rounded-xl border border-border bg-card/50 p-3">
-                            <div className="flex items-start gap-2.5">
-                                <Music2 size={16} className="mt-0.5 shrink-0 text-violet-500" aria-hidden="true" />
-                                <div className="min-w-0 flex-1">
-                                    <p className="line-clamp-2 text-sm font-semibold leading-snug text-foreground">{video.title}</p>
-                                    <p className="mt-0.5 text-xs text-muted-foreground">
-                                        {[
-                                            date && !Number.isNaN(date.getTime()) ? date.toLocaleDateString(locale) : null,
-                                            t('person.songs.count', { count: video.segments.length }),
-                                            plays > 0 ? t('person.songs.plays', { count: plays.toLocaleString(locale) }) : null,
-                                        ].filter(Boolean).join(' · ')}
-                                    </p>
+            {/* key＝頁碼：換頁重掛捲動區，回到頂端 */}
+            <ScrollArea key={current.page} type="auto" className="[&>[data-radix-scroll-area-viewport]]:max-h-[min(36rem,70vh)] [&>div>div]:!block">
+                <ul className="grid grid-cols-1 items-start gap-3 py-0.5 pl-0.5 pr-3.5 sm:grid-cols-2">
+                    {current.items.map((video) => {
+                        const plays = video.segments.reduce((sum, seg) => sum + seg.plays, 0);
+                        const date = video.streamedAt ? new Date(video.streamedAt) : null;
+                        const list = serializeSongShare(video.segments.map((seg) => seg.code));
+                        return (
+                            <li key={video.videoId} className="rounded-xl border border-border bg-card/50 p-3">
+                                <div className="flex items-start gap-2.5">
+                                    <Music2 size={16} className="mt-0.5 shrink-0 text-violet-500" aria-hidden="true" />
+                                    <div className="min-w-0 flex-1">
+                                        <p className="line-clamp-2 text-sm font-semibold leading-snug text-foreground">{video.title}</p>
+                                        <p className="mt-0.5 text-xs text-muted-foreground">
+                                            {[
+                                                date && !Number.isNaN(date.getTime()) ? date.toLocaleDateString(locale) : null,
+                                                t('person.songs.count', { count: video.segments.length }),
+                                                plays > 0 ? t('person.songs.plays', { count: plays.toLocaleString(locale) }) : null,
+                                            ].filter(Boolean).join(' · ')}
+                                        </p>
+                                    </div>
+                                    {list && (
+                                        <a
+                                            href={`${songsPath}?list=${list}`}
+                                            className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-primary px-3 text-xs font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                        >
+                                            <Play size={12} aria-hidden="true" />
+                                            {t('person.songs.playAll')}
+                                        </a>
+                                    )}
                                 </div>
-                                {list && (
-                                    <a
-                                        href={`${songsPath}?list=${list}`}
-                                        className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-primary px-3 text-xs font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                                    >
-                                        <Play size={12} aria-hidden="true" />
-                                        {t('person.songs.playAll')}
-                                    </a>
-                                )}
-                            </div>
-                            <details className="group mt-2">
-                                <summary className="cursor-pointer list-none text-xs font-medium text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
-                                    {t('person.songs.showSongs')}
-                                </summary>
-                                <ol className="mt-1.5 space-y-0.5">
-                                    {video.segments.map((seg) => (
-                                        <li key={seg.code} className="flex items-baseline gap-2 text-[13px]">
-                                            <span className="w-12 shrink-0 text-xs tabular-nums text-muted-foreground">{formatTimecode(seg.start)}</span>
-                                            <span className="min-w-0 flex-1 truncate">{seg.title}{seg.artist ? <span className="text-muted-foreground"> / {seg.artist}</span> : null}</span>
-                                            {seg.plays > 0 && <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{t('person.songs.plays', { count: seg.plays.toLocaleString(locale) })}</span>}
-                                        </li>
-                                    ))}
-                                </ol>
-                            </details>
-                        </li>
-                    );
-                })}
-            </ul>
+                                <details className="group mt-2.5">
+                                    <summary className="flex h-9 cursor-pointer list-none items-center justify-center gap-1.5 rounded-lg border border-foreground/20 bg-foreground/[0.05] text-xs font-semibold text-foreground transition-colors hover:border-foreground/40 hover:bg-foreground/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+                                        <span className="group-open:hidden">{t('person.songs.showSongs')}</span>
+                                        <span className="hidden group-open:inline">{t('person.songs.hideSongs')}</span>
+                                        <ChevronDown size={14} className="transition-transform group-open:rotate-180" aria-hidden="true" />
+                                    </summary>
+                                    <ol className="mt-1.5 space-y-0.5">
+                                        {video.segments.map((seg) => (
+                                            <li key={seg.code} className="flex items-baseline gap-2 text-[13px]">
+                                                <span className="w-12 shrink-0 text-xs tabular-nums text-muted-foreground">{formatTimecode(seg.start)}</span>
+                                                <span className="min-w-0 flex-1 truncate">{seg.title}{seg.artist ? <span className="text-muted-foreground"> / {seg.artist}</span> : null}</span>
+                                                {seg.plays > 0 && <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{t('person.songs.plays', { count: seg.plays.toLocaleString(locale) })}</span>}
+                                            </li>
+                                        ))}
+                                    </ol>
+                                </details>
+                            </li>
+                        );
+                    })}
+                </ul>
+            </ScrollArea>
+            <Pager page={current.page} pageCount={current.pageCount} onPageChange={setPage} className="mt-3" />
         </section>
     );
 }
@@ -602,7 +615,7 @@ function PersonBody({ person, slug, related }: { person: SchedulePerson; slug: s
                         )}
                     </section>
 
-                    <PersonSongs videos={songVideos} vtuberId={person.id} />
+                    <PersonSongs key={person.id} videos={songVideos} vtuberId={person.id} />
                 </div>
             )}
             </div>

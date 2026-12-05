@@ -16,7 +16,7 @@ export type SongsView =
     | { kind: 'video'; videoId: string }
     | { kind: 'playlists'; playlistId: string | null };
 
-/** 瀏覽型畫面：列表、個人頁、單曲頁。返回鍵、捲動快照與「顯示更多」筆數都以它們為單位 */
+/** 瀏覽型畫面：列表、個人頁、單曲頁。返回鍵、捲動快照與清單頁碼都以它們為單位 */
 export type BrowseView = Extract<SongsView, { kind: 'list' | 'vtuber' | 'song' }>;
 
 export const LIST_VIEW: BrowseView = { kind: 'list' };

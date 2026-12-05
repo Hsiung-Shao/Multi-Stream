@@ -6,6 +6,8 @@ import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronLeft, ExternalLink, Info, Music2, Pencil, Play, Share2 } from 'lucide-react';
 import { Button } from '../../../../components/ui/button';
+import { cn } from '../../../../components/ui/utils';
+import { rowActionLinkClass } from './RowActions';
 import type { SongSegment, SongVideo } from '../../songsSource';
 import type { SongIndex } from '../../lib/songIndex';
 import type { Playlist } from '../../store/usePlaylistStore';
@@ -126,7 +128,7 @@ export const VideoDetailView = memo(function VideoDetailView({
                     rel="noopener noreferrer"
                     aria-label={t('catalog.openOnYoutube')}
                     title={t('catalog.openOnYoutube')}
-                    className="inline-flex size-[34px] items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+                    className={cn(rowActionLinkClass, 'size-[34px]')}
                 >
                     <ExternalLink className="size-4" aria-hidden="true" />
                 </a>

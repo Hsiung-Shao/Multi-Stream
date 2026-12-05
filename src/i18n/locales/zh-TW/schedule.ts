@@ -365,6 +365,7 @@ export default {
     'person.songs.plays': '{{count}} 次播放',
     'person.songs.playAll': '全部播放',
     'person.songs.showSongs': '查看歌曲',
+    'person.songs.hideSongs': '收合歌曲',
     'person.songs.fullList': '完整歌單',
     'person.related.agency': '{{name}} 的其他成員',
     'person.related.neighbors': '同時段常開台的 VTuber',

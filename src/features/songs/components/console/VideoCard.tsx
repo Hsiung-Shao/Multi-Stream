@@ -1,7 +1,9 @@
 import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ExternalLink, ListPlus, Music2, Pencil, Play } from 'lucide-react';
+import { ExternalLink, Music2, Pencil, Play } from 'lucide-react';
 import { Button } from '../../../../components/ui/button';
+import { ScrollArea } from '../../../../components/ui/scroll-area';
+import { cn } from '../../../../components/ui/utils';
 import type { SongSegment, SongVideo } from '../../songsSource';
 import type { Playlist } from '../../store/usePlaylistStore';
 import { formatTimecode } from '../../lib/timecode';
@@ -10,10 +12,15 @@ import { PAGE_PATHS } from '../../../../config/routes';
 import { urlLangOf, withLang } from '../../../../../functions/lib/locale.js';
 import { AddToPlaylistMenu } from './AddToPlaylistMenu';
 import { ClipSourceLink, PerformersLine } from './Credits';
+import { PlayQueueButtons, rowActionLinkClass } from './RowActions';
+
+/** 超過這麼多首的歌回，歌曲清單限高、在卡片內捲動 */
+const SCROLL_AFTER_SONGS = 8;
 
 /**
  * 目錄卡片：標題是按鈕，點了進單場詳細畫面（曲目表）；handler 由頁面以 useCallback 穩定傳入（memo）。
  * 列表一律單欄：頁首是頭像＋標題（佔滿寬度、最多兩行），下一行是 meta 與動作鈕；卡片夠寬時（@container）歌曲列排兩欄。
+ * 歌曲多的歌回在卡片內捲動，不把整頁撐長。
  */
 export const VideoCard = memo(function VideoCard({ video, playlists, locale, onPlaySong, onPlayAll, onQueue, onOpen }: {
     video: SongVideo;
@@ -27,6 +34,30 @@ export const VideoCard = memo(function VideoCard({ video, playlists, locale, onP
     const { t, i18n } = useTranslation('songs');
     const date = video.streamedAt ? new Date(video.streamedAt) : null;
     const totalPlays = videoPlays(video);
+    const scrolls = video.segments.length > SCROLL_AFTER_SONGS;
+    const songList = (
+        <ol className={cn('grid @2xl:grid-cols-2 @2xl:gap-x-6', scrolls && 'pr-3')}>
+            {video.segments.map((seg) => (
+                <li key={seg.code} className="flex min-w-0 items-center gap-1 border-t border-border/60 py-1 first:border-t-0 @2xl:[&:nth-child(2)]:border-t-0">
+                    <span className="w-14 shrink-0 text-[12px] tabular-nums text-muted-foreground">{formatTimecode(seg.start)}</span>
+                    <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm">{seg.title}</span>
+                        {seg.artist && <span className="block truncate text-[12px] text-muted-foreground">{seg.artist}</span>}
+                        <PerformersLine performers={seg.performers ?? []} className="text-[12px]" />
+                    </span>
+                    {/* 固定寬度欄：0 次留白，版面不因有無次數而跳動 */}
+                    <span
+                        className="w-12 shrink-0 text-right text-[11.5px] tabular-nums text-muted-foreground"
+                        title={seg.plays > 0 ? t('catalog.plays', { count: seg.plays.toLocaleString(locale) }) : undefined}
+                    >
+                        {seg.plays > 0 ? <><span aria-hidden="true">▶ </span>{seg.plays.toLocaleString(locale)}<span className="sr-only left-0 top-0">{t('catalog.playsUnit')}</span></> : null}
+                    </span>
+                    <PlayQueueButtons songTitle={seg.title} onPlay={() => onPlaySong(video, seg)} onQueue={() => onQueue(seg)} />
+                    <AddToPlaylistMenu codes={[seg.code]} playlists={playlists} row />
+                </li>
+            ))}
+        </ol>
+    );
     return (
         <li className="@container rounded-xl bg-popover p-3 sm:p-4">
             <div className="flex items-start gap-3">
@@ -69,7 +100,7 @@ export const VideoCard = memo(function VideoCard({ video, playlists, locale, onP
                                 rel="noopener noreferrer"
                                 aria-label={t('catalog.openOnYoutube')}
                                 title={t('catalog.openOnYoutube')}
-                                className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                                className={rowActionLinkClass}
                             >
                                 <ExternalLink className="size-3.5" aria-hidden="true" />
                             </a>
@@ -78,7 +109,7 @@ export const VideoCard = memo(function VideoCard({ video, playlists, locale, onP
                                 href={`${withLang(urlLangOf(i18n.language), PAGE_PATHS.songsSubmit)}?v=${video.videoId}`}
                                 aria-label={t('catalog.fixTimeline')}
                                 title={t('catalog.fixTimeline')}
-                                className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                                className={rowActionLinkClass}
                             >
                                 <Pencil className="size-3.5" aria-hidden="true" />
                             </a>
@@ -86,32 +117,11 @@ export const VideoCard = memo(function VideoCard({ video, playlists, locale, onP
                     </div>
                 </div>
             </div>
-            <ol className="mt-2 grid @2xl:grid-cols-2 @2xl:gap-x-6">
-                {video.segments.map((seg) => (
-                    <li key={seg.code} className="flex min-w-0 items-center gap-1 border-t border-border/60 py-1 first:border-t-0 @2xl:[&:nth-child(2)]:border-t-0">
-                        <span className="w-14 shrink-0 text-[12px] tabular-nums text-muted-foreground">{formatTimecode(seg.start)}</span>
-                        <span className="min-w-0 flex-1">
-                            <span className="block truncate text-sm">{seg.title}</span>
-                            {seg.artist && <span className="block truncate text-[12px] text-muted-foreground">{seg.artist}</span>}
-                            <PerformersLine performers={seg.performers ?? []} className="text-[12px]" />
-                        </span>
-                        {/* 固定寬度欄：0 次留白，版面不因有無次數而跳動 */}
-                        <span
-                            className="w-12 shrink-0 text-right text-[11.5px] tabular-nums text-muted-foreground"
-                            title={seg.plays > 0 ? t('catalog.plays', { count: seg.plays.toLocaleString(locale) }) : undefined}
-                        >
-                            {seg.plays > 0 ? <><span aria-hidden="true">▶ </span>{seg.plays.toLocaleString(locale)}<span className="sr-only left-0 top-0">{t('catalog.playsUnit')}</span></> : null}
-                        </span>
-                        <Button variant="ghost" size="icon" className="size-8 shrink-0" onClick={() => onPlaySong(video, seg)} aria-label={`${t('catalog.play')}：${seg.title}`} title={t('catalog.play')}>
-                            <Play className="size-3.5" aria-hidden="true" />
-                        </Button>
-                        <Button variant="ghost" size="icon" className="size-8 shrink-0" onClick={() => onQueue(seg)} aria-label={`${t('catalog.addToQueue')}：${seg.title}`} title={t('catalog.addToQueue')}>
-                            <ListPlus className="size-3.5" aria-hidden="true" />
-                        </Button>
-                        <AddToPlaylistMenu codes={[seg.code]} playlists={playlists} />
-                    </li>
-                ))}
-            </ol>
+            <div className="mt-2">
+                {scrolls ? (
+                    <ScrollArea type="auto" className="[&>[data-radix-scroll-area-viewport]]:max-h-[22rem] [&>div>div]:!block">{songList}</ScrollArea>
+                ) : songList}
+            </div>
         </li>
     );
 });

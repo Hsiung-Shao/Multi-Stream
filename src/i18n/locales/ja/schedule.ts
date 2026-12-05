@@ -364,6 +364,7 @@ export default {
     'person.songs.plays': '再生 {{count}} 回',
     'person.songs.playAll': 'すべて再生',
     'person.songs.showSongs': '曲を表示',
+    'person.songs.hideSongs': '曲を閉じる',
     'person.songs.fullList': '全曲リスト',
     'person.related.agency': '{{name}} のほかのメンバー',
     'person.related.neighbors': '同じ時間帯によく配信する VTuber',
