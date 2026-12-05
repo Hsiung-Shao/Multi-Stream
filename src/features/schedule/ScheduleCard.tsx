@@ -60,6 +60,7 @@ function SongsBadge({ stream, songs }: { stream: ScheduleStream; songs?: { codes
     return (
         <a
             href={`${withLang(urlLangOf(i18n.language), PAGE_PATHS.songs)}?list=${list}`}
+            rel="nofollow" // 帶參數的動作連結：不讓搜尋引擎當成另一個網址去檢索
             onClick={(e) => e.stopPropagation()}
             title={t('songsBadgeTitle', { count: songs.codes.length })}
             className={cn(

@@ -118,7 +118,7 @@ export const VideoDetailView = memo(function VideoDetailView({
                     {t('playlists.share')}
                 </button>
                 {/* 整頁導覽：投稿頁 mount 後才讀 ?v=（站內切頁會被路由同步把 query 清掉） */}
-                <a href={`${withLang(urlLangOf(i18n.language), PAGE_PATHS.songsSubmit)}?v=${video.videoId}`} className={pillClass}>
+                <a href={`${withLang(urlLangOf(i18n.language), PAGE_PATHS.songsSubmit)}?v=${video.videoId}`} rel="nofollow" className={pillClass}>
                     <Pencil className="size-3.5" aria-hidden="true" />
                     {t('catalog.fixTimeline')}
                 </a>

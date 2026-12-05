@@ -107,6 +107,7 @@ export const VideoCard = memo(function VideoCard({ video, playlists, locale, onP
                             {/* 整頁導覽：投稿頁 mount 後才讀 ?v=（站內切頁會被路由同步把 query 清掉） */}
                             <a
                                 href={`${withLang(urlLangOf(i18n.language), PAGE_PATHS.songsSubmit)}?v=${video.videoId}`}
+                                rel="nofollow"
                                 aria-label={t('catalog.fixTimeline')}
                                 title={t('catalog.fixTimeline')}
                                 className={rowActionLinkClass}
