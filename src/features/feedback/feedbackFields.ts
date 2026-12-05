@@ -1,5 +1,5 @@
 // 意見回饋的固定選項值（前台表單與管理後台共用）。
-// 要和 supabase/migrations/20261205150000_feedback_kinds_and_areas.sql 的 CHECK、
+// 要和 supabase/migrations/20261205194251_feedback_kinds_and_areas.sql 的 CHECK、
 // 以及 functions/lib/feedback-fields.js 一致（tests/functions/feedbackFields.test.ts 比對）。
 
 /** 新表單的四種類型；資料庫另有舊表單的 'ui' */

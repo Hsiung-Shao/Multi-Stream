@@ -1,6 +1,6 @@
--- 20261205150000_feedback_kinds_and_areas 的檢查。只能對本機資料庫跑；整段包在交易裡最後 rollback。
+-- 20261205194251_feedback_kinds_and_areas 的檢查。只能對本機資料庫跑；整段包在交易裡最後 rollback。
 -- 跑法（Git Bash，repo 根目錄）：
---   M=supabase/migrations/20261205150000_feedback_kinds_and_areas.sql
+--   M=supabase/migrations/20261205194251_feedback_kinds_and_areas.sql
 --   { echo 'begin;'; cat $M $M supabase/tests/feedback_kinds.sql; echo 'rollback;'; } \
 --     | docker exec -i supabase_db_multi-stream psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q
 -- migration 串兩次＝順便驗可以重跑。

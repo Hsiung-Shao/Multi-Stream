@@ -7,7 +7,7 @@ import * as client from '../../src/features/feedback/feedbackFields';
 import { onRequestPost } from '../../functions/api/feedback/submit.js';
 import { publicFeedbackQuery } from '../../functions/lib/feedback-public.js';
 
-const sql = readFileSync(resolve(__dirname, '../../supabase/migrations/20261205150000_feedback_kinds_and_areas.sql'), 'utf8');
+const sql = readFileSync(resolve(__dirname, '../../supabase/migrations/20261205194251_feedback_kinds_and_areas.sql'), 'utf8');
 const checkList = (constraint: string) => sql
     .match(new RegExp(`add constraint ${constraint}\\s+check \\(([\\s\\S]*?)(?:\\),\\r?\\n|\\);)`))![1]
     .match(/'[a-z]+'/g)!.map((s) => s.slice(1, -1)).sort();

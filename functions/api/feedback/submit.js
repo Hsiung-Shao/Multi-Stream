@@ -23,7 +23,7 @@ const SOURCES = new Set(FEEDBACK_SOURCES);
 // 目前頁面只收頁面種類（canvas、scheduleSubmit…），畫布內容只收「平台:路數」：兩者都帶不進頻道名稱或自由文字
 const PAGE_RE = /^[a-z][A-Za-z0-9-]*$/;
 const CANVAS_SUMMARY_RE = /^[a-z]{1,20}:\d{1,3}(,[a-z]{1,20}:\d{1,3}){0,5}$/;
-/** migration 20261205150000 新增的欄位 */
+/** migration 20261205194251 新增的欄位 */
 const KIND_COLUMNS = ['area', 'frequency', 'use_case', 'liked_areas', 'stuck_areas', 'page', 'canvas_summary'];
 
 function trimStr(s, max) {
@@ -76,7 +76,7 @@ function parseDbError(errorText) {
     }
 }
 
-/** 舊的 feedback_type CHECK 還不認得 'experience'（migration 20261205150000 未套） */
+/** 舊的 feedback_type CHECK 還不認得 'experience'（migration 20261205194251 未套） */
 function isOldTypeCheck(errorText) {
     const err = parseDbError(errorText);
     return err?.code === '23514' && typeof err.message === 'string' && err.message.includes('"feedbacks_feedback_type_check"');

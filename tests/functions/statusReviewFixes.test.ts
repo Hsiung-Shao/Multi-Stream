@@ -183,7 +183,7 @@ describe('一致性：常數 ↔ 文案 ↔ SQL', () => {
         const sql = read('supabase/migrations/20261008062601_known_issues.sql');
         for (const s of ISSUE_STATUSES) expect(sql).toContain(`'${s}'`);
         // 影響範圍的 CHECK 以後來的 migration 為準
-        const areasCheck = read('supabase/migrations/20261205150000_feedback_kinds_and_areas.sql')
+        const areasCheck = read('supabase/migrations/20261205194251_feedback_kinds_and_areas.sql')
             .match(/add constraint known_issues_areas_check check \(\s*areas <@ array\[([^\]]+)\]/)![1];
         expect(areasCheck.match(/[a-z]+/g)!.sort()).toEqual([...ISSUE_AREAS].sort());
         for (const lang of LANGS) {

@@ -30,7 +30,7 @@ export interface FeedbackRecord {
     public_notice?: boolean;
     /** 登入後送出才有；後台只顯示已登入／匿名 */
     user_id?: string | null;
-    // 以下欄位由 migration 20261205150000 加入，舊資料是 null
+    // 以下欄位由 migration 20261205194251 加入，舊資料是 null
     area?: FeedbackArea | null;
     frequency?: FeedbackFrequency | null;
     use_case?: string | null;
