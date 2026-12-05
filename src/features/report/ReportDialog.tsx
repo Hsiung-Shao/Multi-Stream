@@ -8,13 +8,14 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { toast } from 'sonner';
 import { Loader2 } from 'lucide-react';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../components/ui/dialog';
+import { Dialog } from '../../components/ui/dialog';
+import { AppDialogBody, AppDialogContent, AppDialogFooter, AppDialogHeader } from '../../components/ui/app-dialog';
+import { ChipCheckbox, fieldClass, fieldLabelClass, focusBodyOnOpen } from '../../components/ui/app-form';
 import { Button } from '../../components/ui/button';
-import { Checkbox } from '../../components/ui/checkbox';
 import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
 import { Textarea } from '../../components/ui/textarea';
-import { ScrollArea } from '../../components/ui/scroll-area';
+import { cn } from '../../components/ui/utils';
 import { TurnstileWidget, type TurnstileHandle } from '../../components/turnstile/TurnstileWidget';
 import { REPORT_REASONS, SUGGESTED_FIELDS, submitReport, SubmitError, type ReportInput, type ReportSuggested, type SuggestedField } from '../contribute/api';
 import { isHttpUrl } from '../contribute/urlValidation';
@@ -102,153 +103,154 @@ export default function ReportDialog({ target, onClose }: { target: ReportTarget
 
     return (
         <Dialog open onOpenChange={(open) => !open && onClose()}>
-            <DialogContent className="sm:max-w-md">
-                <DialogHeader>
-                    <DialogTitle>{titleOf(target, t)}</DialogTitle>
-                    <DialogDescription>
-                        {target.kind === 'stream' && target.title && <span className="mb-1 line-clamp-2 block text-foreground/80">{target.title}</span>}
-                        {t('report.dialogHint')}
-                    </DialogDescription>
-                </DialogHeader>
-                {/* 內容較長時只捲動表單本體，標題與按鈕固定 */}
-                <ScrollArea className="-mx-6 [&>[data-radix-scroll-area-viewport]]:max-h-[60vh] [&>div>div]:!block">
-                <form id="report-form" onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4 px-6">
-                    <fieldset>
-                        <legend className="mb-2 text-sm font-medium">{t('report.reasonsLabel')}</legend>
-                        <Controller
-                            control={control}
-                            name="reasons"
-                            rules={{
-                                validate: (v) =>
-                                    v.length === 0
-                                        ? t('report.reasonsRequired')
-                                        : !v.includes('add_info') || !!filledSuggested(getValues('info')) || t('report.infoRequired'),
-                            }}
-                            render={({ field }) => (
-                                <div className="flex flex-wrap gap-2">
-                                    {reasons.map((r) => {
-                                        const on = field.value.includes(r);
-                                        return (
-                                            <label
+            <AppDialogContent className="sm:max-w-[480px]" onOpenAutoFocus={focusBodyOnOpen}>
+                <AppDialogHeader
+                    title={titleOf(target, t)}
+                    description={
+                        <>
+                            {target.kind === 'stream' && target.title && <span className="mb-1 line-clamp-2 block text-foreground/80">{target.title}</span>}
+                            {t('report.dialogHint')}
+                        </>
+                    }
+                />
+                <AppDialogBody>
+                    <form id="report-form" onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-4">
+                        <fieldset>
+                            <legend className={cn(fieldLabelClass, 'mb-1.5')}>{t('report.reasonsLabel')}</legend>
+                            <Controller
+                                control={control}
+                                name="reasons"
+                                rules={{
+                                    validate: (v) =>
+                                        v.length === 0
+                                            ? t('report.reasonsRequired')
+                                            : !v.includes('add_info') || !!filledSuggested(getValues('info')) || t('report.infoRequired'),
+                                }}
+                                render={({ field }) => (
+                                    <div className="flex flex-wrap gap-2">
+                                        {reasons.map((r) => (
+                                            <ChipCheckbox
                                                 key={r}
-                                                className={`inline-flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 text-[13px] transition-colors ${on ? 'border-foreground/40 bg-foreground/[0.06]' : 'border-border hover:bg-foreground/[0.03]'}`}
+                                                checked={field.value.includes(r)}
+                                                onCheckedChange={(c) => {
+                                                    field.onChange(c ? [...field.value, r] : field.value.filter((x) => x !== r));
+                                                    // 「其他」需要說明：勾選改變時重新檢查說明，取消勾選就清掉錯誤
+                                                    if (r === 'other' && formState.isSubmitted) void trigger('description');
+                                                }}
                                             >
-                                                <Checkbox
-                                                    checked={on}
-                                                    onCheckedChange={(c: boolean | 'indeterminate') => {
-                                                        field.onChange(c ? [...field.value, r] : field.value.filter((x) => x !== r));
-                                                        // 「其他」需要說明：勾選改變時重新檢查說明，取消勾選就清掉錯誤
-                                                        if (r === 'other' && formState.isSubmitted) void trigger('description');
-                                                    }}
-                                                />
                                                 {t(`report.reason.${r}` as 'report.reason.other')}
-                                            </label>
-                                        );
-                                    })}
-                                </div>
-                            )}
-                        />
-                        {errors.reasons && <p role="alert" className="mt-1.5 text-xs text-destructive">{errors.reasons.message}</p>}
-                    </fieldset>
-
-                    {addInfo && (
-                        <fieldset className="space-y-3 rounded-lg border border-border p-3">
-                            <legend className="px-1 text-sm font-medium">{t('report.infoLabel')}</legend>
-                            <p className="text-xs text-muted-foreground">{t('report.infoHint')}</p>
-                            <div className="grid gap-3 sm:grid-cols-2">
-                                {(['x', 'facebook', 'instagram', 'twitch'] as const).map((k) => (
-                                    <div key={k} className="space-y-1.5">
-                                        <Label htmlFor={`report-info-${k}`}>{t(`contribute.social.${k}`)}</Label>
-                                        <Input
-                                            id={`report-info-${k}`}
-                                            autoComplete="off"
-                                            maxLength={300}
-                                            placeholder={INFO_PLACEHOLDER[k]}
-                                            {...register(`info.${k}`, { onChange: () => formState.isSubmitted && void trigger('reasons') })}
-                                        />
+                                            </ChipCheckbox>
+                                        ))}
                                     </div>
-                                ))}
-                            </div>
-                            <div className="space-y-1.5">
-                                <Label htmlFor="report-info-youtube">{t('contribute.youtubeUrl')}</Label>
-                                <Input
-                                    id="report-info-youtube"
-                                    inputMode="url"
-                                    autoComplete="off"
-                                    maxLength={300}
-                                    placeholder={t('contribute.youtubeUrlPlaceholder')}
-                                    {...register('info.youtube', { onChange: () => formState.isSubmitted && void trigger('reasons') })}
-                                />
-                            </div>
-                            <div className="space-y-1.5">
-                                <Label htmlFor="report-info-bio">{t('contribute.bio')}</Label>
-                                <Textarea
-                                    id="report-info-bio"
-                                    rows={3}
-                                    maxLength={500}
-                                    placeholder={t('contribute.bioPlaceholder')}
-                                    {...register('info.bio', { onChange: () => formState.isSubmitted && void trigger('reasons') })}
-                                />
-                            </div>
+                                )}
+                            />
+                            {errors.reasons && <p role="alert" className="mt-1.5 text-xs text-destructive">{errors.reasons.message}</p>}
                         </fieldset>
-                    )}
 
-                    <div className="space-y-1.5">
-                        <Label htmlFor="report-desc">{t('report.description')}</Label>
-                        <Textarea
-                            id="report-desc"
-                            rows={3}
-                            maxLength={1000}
-                            placeholder={t('report.descriptionPlaceholder')}
-                            aria-invalid={!!errors.description}
-                            aria-describedby={errors.description ? 'report-desc-err' : undefined}
-                            {...register('description', {
-                                maxLength: { value: 1000, message: t('contribute.tooLong', { max: 1000 }) },
-                                // 讀當下的值（不用 render 時的 watch 快照）：勾選改變後立刻 trigger 才會用到新值
-                                validate: (v) => !getValues('reasons').includes('other') || !!v.trim() || t('report.descriptionRequired'),
-                            })}
-                        />
-                        {errors.description && <p id="report-desc-err" role="alert" className="text-xs text-destructive">{errors.description.message}</p>}
-                    </div>
-                    <div className="space-y-1.5">
-                        <Label htmlFor="report-source">{t('report.source')}</Label>
-                        <Input
-                            id="report-source"
-                            inputMode="url"
-                            maxLength={2048}
-                            placeholder="https://"
-                            aria-invalid={!!errors.source}
-                            aria-describedby={errors.source ? 'report-source-err' : undefined}
-                            {...register('source', { validate: (v) => !v.trim() || isHttpUrl(v) || t('contribute.error.invalid_source_urls') })}
-                        />
-                        {errors.source && <p id="report-source-err" role="alert" className="text-xs text-destructive">{errors.source.message}</p>}
-                    </div>
-                    <div className="space-y-1.5">
-                        <Label htmlFor="report-contact">{t('report.contact')}</Label>
-                        <Input
-                            id="report-contact"
-                            autoComplete="email"
-                            maxLength={200}
-                            aria-invalid={!!errors.contact}
-                            aria-describedby={errors.contact ? 'report-contact-err' : undefined}
-                            {...register('contact', { maxLength: { value: 200, message: t('contribute.tooLong', { max: 200 }) } })}
-                        />
-                        {errors.contact && <p id="report-contact-err" role="alert" className="text-xs text-destructive">{errors.contact.message}</p>}
-                    </div>
-                    <TurnstileWidget ref={turnstile} onToken={setToken} />
-                    {serverError && <p role="alert" className="text-sm text-destructive">{serverError}</p>}
-                </form>
-                </ScrollArea>
-                <DialogFooter>
-                    <Button type="button" variant="ghost" onClick={onClose}>
+                        {addInfo && (
+                            <fieldset className="relative flex flex-col gap-3 rounded-lg border border-border p-3">
+                                <legend className="sr-only left-0 top-0">{t('report.infoLabel')}</legend>
+                                <p className="text-xs text-muted-foreground">{t('report.infoHint')}</p>
+                                <div className="grid gap-3 sm:grid-cols-2">
+                                    {(['x', 'facebook', 'instagram', 'twitch'] as const).map((k) => (
+                                        <div key={k} className="flex min-w-0 flex-col gap-1.5">
+                                            <Label htmlFor={`report-info-${k}`} className={fieldLabelClass}>{t(`contribute.social.${k}`)}</Label>
+                                            <Input
+                                                className={fieldClass}
+                                                id={`report-info-${k}`}
+                                                autoComplete="off"
+                                                maxLength={300}
+                                                placeholder={INFO_PLACEHOLDER[k]}
+                                                {...register(`info.${k}`, { onChange: () => formState.isSubmitted && void trigger('reasons') })}
+                                            />
+                                        </div>
+                                    ))}
+                                </div>
+                                <div className="flex flex-col gap-1.5">
+                                    <Label htmlFor="report-info-youtube" className={fieldLabelClass}>{t('contribute.youtubeUrl')}</Label>
+                                    <Input
+                                        className={fieldClass}
+                                        id="report-info-youtube"
+                                        inputMode="url"
+                                        autoComplete="off"
+                                        maxLength={300}
+                                        placeholder={t('contribute.youtubeUrlPlaceholder')}
+                                        {...register('info.youtube', { onChange: () => formState.isSubmitted && void trigger('reasons') })}
+                                    />
+                                </div>
+                                <div className="flex flex-col gap-1.5">
+                                    <Label htmlFor="report-info-bio" className={fieldLabelClass}>{t('contribute.bio')}</Label>
+                                    <Textarea
+                                        className={fieldClass}
+                                        id="report-info-bio"
+                                        rows={3}
+                                        maxLength={500}
+                                        placeholder={t('contribute.bioPlaceholder')}
+                                        {...register('info.bio', { onChange: () => formState.isSubmitted && void trigger('reasons') })}
+                                    />
+                                </div>
+                            </fieldset>
+                        )}
+
+                        <div className="flex flex-col gap-1.5">
+                            <Label htmlFor="report-desc" className={fieldLabelClass}>{t('report.description')}</Label>
+                            <Textarea
+                                className={fieldClass}
+                                id="report-desc"
+                                rows={3}
+                                maxLength={1000}
+                                placeholder={t('report.descriptionPlaceholder')}
+                                aria-invalid={!!errors.description}
+                                aria-describedby={errors.description ? 'report-desc-err' : undefined}
+                                {...register('description', {
+                                    maxLength: { value: 1000, message: t('contribute.tooLong', { max: 1000 }) },
+                                    // 讀當下的值（不用 render 時的 watch 快照）：勾選改變後立刻 trigger 才會用到新值
+                                    validate: (v) => !getValues('reasons').includes('other') || !!v.trim() || t('report.descriptionRequired'),
+                                })}
+                            />
+                            {errors.description && <p id="report-desc-err" role="alert" className="text-xs text-destructive">{errors.description.message}</p>}
+                        </div>
+                        <div className="flex flex-col gap-1.5">
+                            <Label htmlFor="report-source" className={fieldLabelClass}>{t('report.source')}</Label>
+                            <Input
+                                className={fieldClass}
+                                id="report-source"
+                                inputMode="url"
+                                maxLength={2048}
+                                placeholder="https://"
+                                aria-invalid={!!errors.source}
+                                aria-describedby={errors.source ? 'report-source-err' : undefined}
+                                {...register('source', { validate: (v) => !v.trim() || isHttpUrl(v) || t('contribute.error.invalid_source_urls') })}
+                            />
+                            {errors.source && <p id="report-source-err" role="alert" className="text-xs text-destructive">{errors.source.message}</p>}
+                        </div>
+                        <div className="flex flex-col gap-1.5">
+                            <Label htmlFor="report-contact" className={fieldLabelClass}>{t('report.contact')}</Label>
+                            <Input
+                                className={fieldClass}
+                                id="report-contact"
+                                autoComplete="email"
+                                maxLength={200}
+                                aria-invalid={!!errors.contact}
+                                aria-describedby={errors.contact ? 'report-contact-err' : undefined}
+                                {...register('contact', { maxLength: { value: 200, message: t('contribute.tooLong', { max: 200 }) } })}
+                            />
+                            {errors.contact && <p id="report-contact-err" role="alert" className="text-xs text-destructive">{errors.contact.message}</p>}
+                        </div>
+                        <TurnstileWidget ref={turnstile} onToken={setToken} />
+                        {serverError && <p role="alert" className="text-sm text-destructive">{serverError}</p>}
+                    </form>
+                </AppDialogBody>
+                <AppDialogFooter>
+                    <Button type="button" variant="ghost" size="sm" className="text-[13px]" onClick={onClose}>
                         {t('report.cancel')}
                     </Button>
-                    <Button type="submit" form="report-form" disabled={isSubmitting || token === null} className="gap-2">
+                    <Button type="submit" form="report-form" size="sm" disabled={isSubmitting || token === null} className="gap-2 text-[13px]">
                         {isSubmitting && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
                         {t('report.submit')}
                     </Button>
-                </DialogFooter>
-            </DialogContent>
+                </AppDialogFooter>
+            </AppDialogContent>
         </Dialog>
     );
 }

@@ -248,7 +248,76 @@ describe('帳號卡片', () => {
         const busy = await screen.findByRole('button', { name: t('auth.deleting') }) as HTMLButtonElement;
         expect(busy.disabled).toBe(true);
         await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(c => String(c[0]).includes('/delete'))).toBe(true));
+        // 刪除中不能關閉
+        fireEvent.keyDown(screen.getByRole('alertdialog'), { key: 'Escape' });
+        expect(screen.getByRole('alertdialog')).toBeTruthy();
         done(json({}, 502));
-        expect(await screen.findByText(t('auth.delete_failed'))).toBeTruthy();
+        // 失敗訊息顯示在彈窗內、彈窗不關
+        expect(await within(screen.getByRole('alertdialog')).findByText(t('auth.delete_failed'))).toBeTruthy();
+        // 取消後重開：不留上一次的失敗訊息
+        fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: t('auth.cancel') }));
+        await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+        fireEvent.click(screen.getByRole('button', { name: t('auth.delete_account') }));
+        expect(within(await screen.findByRole('alertdialog')).queryByText(t('auth.delete_failed'))).toBeNull();
+    });
+});
+
+// Radix 的「點外面」監聽晚一個 tick 才掛上
+const clickOutside = async () => {
+    await act(async () => { await new Promise(r => setTimeout(r, 0)); });
+    fireEvent.pointerDown(document.body);
+    fireEvent.pointerUp(document.body);
+    fireEvent.click(document.body);
+};
+
+describe('兩步驟驗證彈窗', () => {
+    it('備援碼：沒有關閉鈕、Esc 與點外面都不關、焦點在「複製」，只有「我存好了」能關', async () => {
+        await startEnroll();
+        enterCode('123456');
+        await screen.findByText(CODES[0]);
+        const dialog = screen.getByRole('dialog');
+        expect(within(dialog).getAllByRole('button').map(b => b.textContent)).toEqual([t('auth.tfa_copy'), t('auth.tfa_codes_saved')]);
+        await waitFor(() => expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: t('auth.tfa_copy') })));
+        fireEvent.keyDown(document.activeElement as Element, { key: 'Escape' });
+        await clickOutside();
+        expect(screen.getByText(CODES[0])).toBeTruthy();
+        fireEvent.click(within(dialog).getByRole('button', { name: t('auth.tfa_codes_saved') }));
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+        expect(screen.queryByText(CODES[0])).toBeNull();
+    });
+    it('啟用中：點外面不關；Esc 等同取消（丟掉未完成的驗證器）', async () => {
+        await startEnroll();
+        await clickOutside();
+        expect(screen.getByText('SECRET234')).toBeTruthy();
+        expect(mfa.unenroll).not.toHaveBeenCalled();
+        fireEvent.keyDown(screen.getByLabelText(t('auth.mfa_code')), { key: 'Escape' });
+        expect(await screen.findByRole('button', { name: t('auth.tfa_enable') })).toBeTruthy();
+        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(mfa.unenroll.mock.calls).toEqual([[{ factorId: 'f1' }]]);
+    });
+    it('啟用中：關閉鈕等同取消', async () => {
+        await startEnroll();
+        fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: t('common.close') }));
+        await waitFor(() => expect(mfa.unenroll).toHaveBeenCalledWith({ factorId: 'f1' }));
+        expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    it('確認中：沒有關閉鈕、Esc 不會取消', async () => {
+        await startEnroll();
+        let finish: (v: unknown) => void = () => {};
+        mfa.challengeAndVerify.mockReturnValueOnce(new Promise(r => { finish = r; }));
+        enterCode('123456');
+        await waitFor(() => expect(within(screen.getByRole('dialog')).queryByRole('button', { name: t('common.close') })).toBeNull());
+        fireEvent.keyDown(screen.getByLabelText(t('auth.mfa_code')), { key: 'Escape' });
+        expect(screen.getByText('SECRET234')).toBeTruthy();
+        expect(mfa.unenroll).not.toHaveBeenCalled();
+        await act(async () => { finish({ data: null, error: { message: 'bad' } }); });
+        expect(await screen.findByText(t('auth.mfa_failed'))).toBeTruthy();
+    });
+    it('登入第二步切換備援碼後，焦點留在切換鈕上', async () => {
+        useAuthStore.setState({ status: 'mfa', user: null });
+        render(<MfaPrompt />);
+        fireEvent.click(screen.getByRole('button', { name: t('auth.tfa_use_backup') }));
+        expect(await screen.findByRole('heading', { name: t('auth.tfa_recover_title') })).toBeTruthy();
+        expect(document.activeElement).toBe(screen.getByRole('button', { name: t('auth.tfa_use_code') }));
     });
 });

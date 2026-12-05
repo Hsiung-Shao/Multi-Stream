@@ -107,6 +107,7 @@ export default {
   'settingsPage.nav_appearance': '外観',
   'settingsPage.nav_account': 'アカウント',
   'settingsPage.nav': '設定の項目',
+  'settingsPage.interface': 'インターフェース',
   'settingsPage.title': '設定',
   'island.add_to_canvas': 'キャンバスに追加',
   'island.selected': '{{count}} 件選択中',
@@ -231,7 +232,8 @@ export default {
   online_only: '配信中のみ表示',
   added_count: '{{count}} 個のチャンネルを読み込みました',
   no_streams_in_category: 'カテゴリにチャンネルがありません',
-  confirm_load_large: '{{count}} 個のチャンネルを読み込みますか？動作が重くなる可能性があります',
+  confirm_load_large_title: '{{count}} 個のチャンネルを読み込みますか？',
+  confirm_load_large_desc: '動作が重くなる可能性があります',
   load_selected_count: '{{count}} 個のチャンネルを読み込む',
   load_category_all: 'このカテゴリのすべてを読み込む',
   no_streams_to_save: '保存できるストリームがありません',
@@ -290,5 +292,11 @@ export default {
   'addToCanvas': 'キャンバスに追加',
   'urlPlaceholder': 'twitch.tv/shroud または youtube.com/@...',
   'layout_manager.more': '{{name}} のその他の操作',
+  // 收藏表格與管理頁的數量說明
+  'colName': '名前',
+  'listMeta': '全{{count}}件 · 配信中 {{live}}',
+  'itemCount': 'お気に入り{{count}}件',
+  'categoryCount': 'リスト{{count}}件',
+  'tagCount': 'タグ{{count}}件',
 };
 

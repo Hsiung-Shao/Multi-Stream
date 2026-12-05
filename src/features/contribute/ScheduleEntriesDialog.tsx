@@ -7,12 +7,14 @@ import { useFieldArray, useForm, Controller } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { Loader2, Plus, Trash2 } from 'lucide-react';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../components/ui/dialog';
+import { Dialog } from '../../components/ui/dialog';
+import { AppDialogBody, AppDialogContent, AppDialogFooter, AppDialogHeader } from '../../components/ui/app-dialog';
+import { fieldClass, fieldLabelClass, focusBodyOnOpen } from '../../components/ui/app-form';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
 import { Textarea } from '../../components/ui/textarea';
-import { ScrollArea } from '../../components/ui/scroll-area';
+import { cn } from '../../components/ui/utils';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
 import { TurnstileWidget, type TurnstileHandle } from '../../components/turnstile/TurnstileWidget';
 import { formatDayHeading } from '../schedule/formatTime';
@@ -93,27 +95,31 @@ export default function ScheduleEntriesDialog({ target, onClose }: { target: Sch
         }
     };
 
+    // 欄寬（sm 以上一列一場）：日期、時間、平台（有 Twitch 才有）、標題、刪除（超過一列才有）
+    const multi = fields.length > 1;
+    const rowGrid = cn(
+        multi ? 'grid-cols-[minmax(0,1fr)_minmax(0,1fr)_32px]' : 'grid-cols-2',
+        target.hasTwitch
+            ? multi ? 'sm:grid-cols-[120px_116px_104px_minmax(0,1fr)_32px]' : 'sm:grid-cols-[120px_116px_104px_minmax(0,1fr)]'
+            : multi ? 'sm:grid-cols-[120px_116px_minmax(0,1fr)_32px]' : 'sm:grid-cols-[120px_116px_minmax(0,1fr)]',
+    );
+
     return (
         <Dialog open onOpenChange={(open) => !open && onClose()}>
-            <DialogContent className="sm:max-w-xl">
-                <DialogHeader>
-                    <DialogTitle>{t('scheduleEntries.title', { name: target.name })}</DialogTitle>
-                    <DialogDescription>{t('scheduleEntries.description')}</DialogDescription>
-                </DialogHeader>
-                {/* 內容較長時只捲動表單本體，標題與按鈕固定 */}
-                <ScrollArea className="-mx-6 [&>[data-radix-scroll-area-viewport]]:max-h-[60vh] [&>div>div]:!block">
-                    <form id="schedule-entries-form" onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4 px-6">
-                        <fieldset className="space-y-3">
-                            <legend className="mb-1 text-sm font-medium">{t('scheduleEntries.rowsLabel')}</legend>
-                            <p className="text-xs text-muted-foreground">{t('scheduleEntries.timezoneHint')}</p>
+            <AppDialogContent className="sm:max-w-[580px]" onOpenAutoFocus={focusBodyOnOpen}>
+                <AppDialogHeader title={t('scheduleEntries.title', { name: target.name })} description={t('scheduleEntries.description')} />
+                <AppDialogBody>
+                    <form id="schedule-entries-form" onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-4">
+                        <fieldset className="flex min-w-0 flex-col gap-2">
+                            <legend className={cn(fieldLabelClass, 'mb-1.5')}>{t('scheduleEntries.rowsLabel')}</legend>
                             {fields.map((field, i) => {
                                 const rowErr = errors.rows?.[i];
                                 const msg = rowErr?.date?.message ?? rowErr?.time?.message ?? rowErr?.title?.message;
                                 return (
-                                    <div key={field.id} className="rounded-lg border border-border p-3">
-                                        <div className="grid grid-cols-2 gap-2 sm:grid-cols-[1.2fr_1fr_1fr]">
-                                            <div className="space-y-1">
-                                                <Label htmlFor={`sched-date-${i}`} className="text-xs">{t('scheduleEntries.date')}</Label>
+                                    <div key={field.id}>
+                                        <div className={cn('grid items-center gap-1.5 max-sm:rounded-lg max-sm:border max-sm:border-border max-sm:p-2', rowGrid)}>
+                                            <div className="relative min-w-0">
+                                                <Label htmlFor={`sched-date-${i}`} className="sr-only left-0 top-0">{t('scheduleEntries.date')}</Label>
                                                 <Controller
                                                     control={control}
                                                     name={`rows.${i}.date`}
@@ -126,7 +132,7 @@ export default function ScheduleEntriesDialog({ target, onClose }: { target: Sch
                                                                 revalidateRows();
                                                             }}
                                                         >
-                                                            <SelectTrigger id={`sched-date-${i}`} className="h-9">
+                                                            <SelectTrigger id={`sched-date-${i}`} className={cn(fieldClass, 'h-9 px-2.5')}>
                                                                 <SelectValue />
                                                             </SelectTrigger>
                                                             <SelectContent>
@@ -138,12 +144,12 @@ export default function ScheduleEntriesDialog({ target, onClose }: { target: Sch
                                                     )}
                                                 />
                                             </div>
-                                            <div className="space-y-1">
-                                                <Label htmlFor={`sched-time-${i}`} className="text-xs">{t('scheduleEntries.time')}</Label>
+                                            <div className="relative min-w-0">
+                                                <Label htmlFor={`sched-time-${i}`} className="sr-only left-0 top-0">{t('scheduleEntries.time')}</Label>
                                                 <Input
                                                     id={`sched-time-${i}`}
                                                     type="time"
-                                                    className="h-9"
+                                                    className={cn(fieldClass, 'h-9 px-2.5')}
                                                     aria-invalid={!!rowErr?.time}
                                                     {...register(`rows.${i}.time`, {
                                                         required: t('scheduleEntries.timeRequired'),
@@ -159,14 +165,14 @@ export default function ScheduleEntriesDialog({ target, onClose }: { target: Sch
                                                 />
                                             </div>
                                             {target.hasTwitch && (
-                                                <div className="space-y-1">
-                                                    <Label htmlFor={`sched-platform-${i}`} className="text-xs">{t('scheduleEntries.platform')}</Label>
+                                                <div className="relative min-w-0 max-sm:row-start-2">
+                                                    <Label htmlFor={`sched-platform-${i}`} className="sr-only left-0 top-0">{t('scheduleEntries.platform')}</Label>
                                                     <Controller
                                                         control={control}
                                                         name={`rows.${i}.platform`}
                                                         render={({ field: f }) => (
                                                             <Select value={f.value} onValueChange={f.onChange}>
-                                                                <SelectTrigger id={`sched-platform-${i}`} className="h-9">
+                                                                <SelectTrigger id={`sched-platform-${i}`} className={cn(fieldClass, 'h-9 px-2.5')}>
                                                                     <SelectValue />
                                                                 </SelectTrigger>
                                                                 <SelectContent>
@@ -178,14 +184,12 @@ export default function ScheduleEntriesDialog({ target, onClose }: { target: Sch
                                                     />
                                                 </div>
                                             )}
-                                        </div>
-                                        <div className="mt-2 flex items-end gap-2">
-                                            <div className="min-w-0 flex-1 space-y-1">
-                                                <Label htmlFor={`sched-title-${i}`} className="text-xs">{t('scheduleEntries.streamTitle')}</Label>
+                                            <div className={cn('relative min-w-0 max-sm:row-start-2 max-sm:col-end-[-1]', target.hasTwitch ? 'max-sm:col-start-2' : 'max-sm:col-start-1')}>
+                                                <Label htmlFor={`sched-title-${i}`} className="sr-only left-0 top-0">{t('scheduleEntries.streamTitle')}</Label>
                                                 <Input
                                                     id={`sched-title-${i}`}
                                                     maxLength={TITLE_MAX}
-                                                    className="h-9"
+                                                    className={cn(fieldClass, 'h-9 px-2.5')}
                                                     placeholder={t('scheduleEntries.streamTitlePlaceholder')}
                                                     aria-invalid={!!rowErr?.title}
                                                     {...register(`rows.${i}.title`, {
@@ -193,12 +197,12 @@ export default function ScheduleEntriesDialog({ target, onClose }: { target: Sch
                                                     })}
                                                 />
                                             </div>
-                                            {fields.length > 1 && (
+                                            {multi && (
                                                 <Button
                                                     type="button"
                                                     variant="ghost"
                                                     size="icon"
-                                                    className="size-9 shrink-0 text-muted-foreground"
+                                                    className="size-8 shrink-0 text-muted-foreground hover:text-red-600 dark:hover:text-red-400 max-sm:col-start-3 max-sm:row-start-1"
                                                     aria-label={t('scheduleEntries.removeRow')}
                                                     title={t('scheduleEntries.removeRow')}
                                                     onClick={() => remove(i)}
@@ -216,7 +220,7 @@ export default function ScheduleEntriesDialog({ target, onClose }: { target: Sch
                                     type="button"
                                     variant="outline"
                                     size="sm"
-                                    className="gap-1.5"
+                                    className="gap-1.5 self-start text-[13px]"
                                     // 新列預設接在上一列的隔天（最後一天就沿用）
                                     onClick={() => {
                                         const last = getValues('rows').at(-1)?.date ?? dates[0];
@@ -228,11 +232,13 @@ export default function ScheduleEntriesDialog({ target, onClose }: { target: Sch
                                     {t('scheduleEntries.addRow')}
                                 </Button>
                             )}
+                            <p className="text-xs text-muted-foreground">{t('scheduleEntries.timezoneHint')}</p>
                         </fieldset>
 
-                        <div className="space-y-1.5">
-                            <Label htmlFor="sched-note">{t('scheduleEntries.note')}</Label>
+                        <div className="flex flex-col gap-1.5">
+                            <Label htmlFor="sched-note" className={fieldLabelClass}>{t('scheduleEntries.note')}</Label>
                             <Textarea
+                                className={fieldClass}
                                 id="sched-note"
                                 rows={2}
                                 maxLength={500}
@@ -242,9 +248,10 @@ export default function ScheduleEntriesDialog({ target, onClose }: { target: Sch
                             />
                             {errors.note && <p role="alert" className="text-xs text-destructive">{errors.note.message}</p>}
                         </div>
-                        <div className="space-y-1.5">
-                            <Label htmlFor="sched-contact">{t('report.contact')}</Label>
+                        <div className="flex flex-col gap-1.5">
+                            <Label htmlFor="sched-contact" className={fieldLabelClass}>{t('report.contact')}</Label>
                             <Input
+                                className={fieldClass}
                                 id="sched-contact"
                                 autoComplete="email"
                                 maxLength={200}
@@ -256,17 +263,17 @@ export default function ScheduleEntriesDialog({ target, onClose }: { target: Sch
                         <TurnstileWidget ref={turnstile} onToken={setToken} />
                         {serverError && <p role="alert" className="text-sm text-destructive">{serverError}</p>}
                     </form>
-                </ScrollArea>
-                <DialogFooter>
-                    <Button type="button" variant="ghost" onClick={onClose}>
+                </AppDialogBody>
+                <AppDialogFooter>
+                    <Button type="button" variant="ghost" size="sm" className="text-[13px]" onClick={onClose}>
                         {t('report.cancel')}
                     </Button>
-                    <Button type="submit" form="schedule-entries-form" disabled={isSubmitting || token === null} className="gap-2">
+                    <Button type="submit" form="schedule-entries-form" size="sm" disabled={isSubmitting || token === null} className="gap-2 text-[13px]">
                         {isSubmitting && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
                         {t('scheduleEntries.submit')}
                     </Button>
-                </DialogFooter>
-            </DialogContent>
+                </AppDialogFooter>
+            </AppDialogContent>
         </Dialog>
     );
 }

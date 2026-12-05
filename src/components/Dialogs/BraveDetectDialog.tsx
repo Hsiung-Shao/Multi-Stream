@@ -1,11 +1,7 @@
 import { useEffect, useState } from 'react';
-import {
-    Dialog,
-    DialogContent,
-    DialogHeader,
-    DialogTitle,
-    DialogFooter,
-} from '../ui/dialog';
+import { Dialog } from '../ui/dialog';
+import { AppDialogBody, AppDialogContent, AppDialogFooter, AppDialogHeader } from '../ui/app-dialog';
+import { NoteBox } from '../ui/app-form';
 import { Button } from '../ui/button';
 import { AlertTriangle, ExternalLink } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -45,39 +41,29 @@ export function BraveDetectDialog() {
 
     return (
         <Dialog open={open} onOpenChange={(val) => !val && handleClose()}>
-            <DialogContent className="sm:max-w-[480px] border-t-[6px] border-t-yellow-500 gap-4">
-                <DialogHeader>
-                    <DialogTitle className="flex items-center gap-2 text-xl">
-                        <AlertTriangle className="text-yellow-500" />
-                        {t('braveDetect.title')}
-                    </DialogTitle>
-                </DialogHeader>
+            <AppDialogContent className="sm:max-w-[480px]" aria-describedby="brave-detect-body">
+                <AppDialogHeader title={t('braveDetect.title')} />
 
-                <div className="space-y-3 py-2 text-base text-muted-foreground">
-                    <p>{t('braveDetect.body')}</p>
-                    <p className="text-sm">{t('braveDetect.hint')}</p>
-                </div>
+                <AppDialogBody>
+                    <NoteBox id="brave-detect-body" tone="amber" icon={<AlertTriangle aria-hidden="true" />}>
+                        {t('braveDetect.body')}
+                    </NoteBox>
+                    <p className="text-[13px] leading-5 text-muted-foreground">{t('braveDetect.hint')}</p>
+                </AppDialogBody>
 
-                <DialogFooter className="flex-col sm:flex-col gap-3 items-stretch">
-                    <div className="flex justify-end gap-2 w-full">
-                        <Button variant="outline" onClick={handleClose}>
-                            {t('braveDetect.close')}
-                        </Button>
-                        <Button onClick={handleGoToFAQ} className="gap-2">
-                            <ExternalLink className="w-4 h-4" />
-                            {t('braveDetect.goToFAQ')}
-                        </Button>
-                    </div>
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={handleDontRemind}
-                        className="text-xs text-muted-foreground self-center h-auto py-1"
-                    >
+                <AppDialogFooter>
+                    <Button variant="ghost" size="sm" onClick={handleDontRemind} className="-ml-3 mr-auto text-[13px]">
                         {t('braveDetect.dontRemind')}
                     </Button>
-                </DialogFooter>
-            </DialogContent>
+                    <Button variant="outline" size="sm" className="text-[13px]" onClick={handleClose}>
+                        {t('braveDetect.close')}
+                    </Button>
+                    <Button size="sm" onClick={handleGoToFAQ} className="gap-2 text-[13px]">
+                        {t('braveDetect.goToFAQ')}
+                        <ExternalLink className="size-4" aria-hidden="true" />
+                    </Button>
+                </AppDialogFooter>
+            </AppDialogContent>
         </Dialog>
     );
 }

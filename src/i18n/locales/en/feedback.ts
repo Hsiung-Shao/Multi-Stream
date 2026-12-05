@@ -6,6 +6,7 @@ const feedback = {
   'usageTimeLabel': 'When do you usually use this tool? (Multiple)',
   'usageDurationLabel': 'How long have you been using this tool? (Single)',
   'ratingLabel': 'Overall Experience (1-5 Stars)',
+  'ratingStar': 'Rating {{n}} of 5',
   'part2': 'Part 2',
   'coreFeedback': 'Core Feedback',
   'feedbackTypeLabel': 'Feedback Type (Single)',

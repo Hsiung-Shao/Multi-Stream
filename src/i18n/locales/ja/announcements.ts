@@ -10,6 +10,7 @@ const announcements = {
     'poll.alreadyVoted': 'すでに投票済みです',
     'poll.results': '現在の結果',
     'poll.totalVotes': '合計 {{count}} 票',
+    'poll.voteCount': '{{n}} 票（{{percent}}%）',
     'poll.singleSelect': '1つの選択肢を選んでください',
     'poll.multiSelect': '複数選択できます',
     'poll.submitError': '送信に失敗しました。後でもう一度お試しください',

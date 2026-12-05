@@ -81,7 +81,7 @@ export function SettingsSidebar({ section, onSection, onBack, className }: {
                             <span className="flex size-8 items-center justify-center overflow-hidden rounded-full bg-muted text-sm font-medium text-foreground">
                                 {user?.avatarUrl
                                     ? <img src={user.avatarUrl} alt="" referrerPolicy="no-referrer" className="size-full object-cover" />
-                                    : accountName.slice(0, 1).toUpperCase()}
+                                    : Array.from(accountName)[0]?.toUpperCase()}
                             </span>
                         }
                         label={accountName}

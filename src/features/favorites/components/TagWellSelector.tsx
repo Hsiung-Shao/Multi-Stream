@@ -1,13 +1,15 @@
-// TagWellSelector — 對齊 multistream-hub-design-system 的 AFTagPicker:
-// 單一「tag well」combobox(已選 tag 以可移除 pill 顯示在框內,點開下拉搜尋/勾選),
-// 取代舊的「pill 按鈕 + Popover + 另一排 chip」三段式。token 化,深淺主題共用。
+// 單一「tag well」combobox：已選標籤以可移除的小籤顯示在框內，點開浮層搜尋／勾選。
+// 浮層用 Radix Popover（portal），不會被彈窗的捲動區裁掉；Esc 只關浮層。
 
-import { useState, useEffect, useRef } from 'react';
-import { ChevronDown, Search, Check, X } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { ChevronDown, Check, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '../../../components/ui/popover';
+import { ScrollArea } from '../../../components/ui/scroll-area';
+import { Input } from '../../../components/ui/input';
+import { appMenuClass, appMenuItemClass } from '../../../components/ui/app-dialog';
+import { cn } from '../../../components/ui/utils';
 import type { Tag } from '../types';
-
-type TFn = (key: string, options?: Record<string, unknown>) => string;
 
 interface TagWellSelectorProps {
     allTags: Tag[];
@@ -17,33 +19,15 @@ interface TagWellSelectorProps {
 
 export function TagWellSelector({ allTags, selectedTagIds, onChange }: TagWellSelectorProps) {
     const { t } = useTranslation(['favorites', 'tags', 'common']);
-    const tx = t as unknown as TFn;
 
     const [open, setOpen] = useState(false);
     const [query, setQuery] = useState('');
-    const wrapRef = useRef<HTMLDivElement>(null);
-    const searchRef = useRef<HTMLInputElement>(null);
+    const wellRef = useRef<HTMLDivElement>(null);
 
-    useEffect(() => {
-        if (!open) {
-            setQuery('');
-            return;
-        }
-        const onDoc = (e: MouseEvent) => {
-            if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false);
-        };
-        const onKey = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') setOpen(false);
-        };
-        document.addEventListener('mousedown', onDoc);
-        document.addEventListener('keydown', onKey);
-        const tmr = setTimeout(() => searchRef.current?.focus(), 40);
-        return () => {
-            document.removeEventListener('mousedown', onDoc);
-            document.removeEventListener('keydown', onKey);
-            clearTimeout(tmr);
-        };
-    }, [open]);
+    const handleOpenChange = (next: boolean) => {
+        setOpen(next);
+        if (!next) setQuery('');
+    };
 
     const toggle = (id: string) => {
         onChange(selectedTagIds.includes(id)
@@ -51,101 +35,89 @@ export function TagWellSelector({ allTags, selectedTagIds, onChange }: TagWellSe
             : [...selectedTagIds, id]);
     };
 
-    const selectedTags = allTags.filter(tag => selectedTagIds.includes(tag.id));
+    const selected = new Set(selectedTagIds);
+    const selectedTags = allTags.filter(tag => selected.has(tag.id));
     const q = query.trim().toLowerCase();
     const filtered = allTags.filter(tag => !q || tag.name.toLowerCase().includes(q));
     const showSearch = allTags.length > 6;
 
     return (
-        <div ref={wrapRef} className="relative">
-            {/* Tag well */}
-            <div
-                onClick={() => setOpen(o => !o)}
-                className="flex flex-wrap items-center gap-[7px] min-h-11 py-1.5 pl-2.5 pr-2 box-border rounded-[10px] cursor-pointer bg-background transition-colors"
-                style={{
-                    border: `1px solid ${open
-                        ? 'var(--primary)'
-                        : selectedTags.length
-                            ? 'color-mix(in oklab, var(--primary) 40%, transparent)'
-                            : 'var(--border)'}`,
-                }}
-            >
-                {selectedTags.length === 0 && (
-                    <span className="text-[13.5px] text-muted-foreground pl-0.5">
-                        {tx('favorites:tagWellPlaceholder', { defaultValue: '選擇或搜尋標籤…' })}
-                    </span>
-                )}
-                {selectedTags.map(tag => (
-                    <span
-                        key={tag.id}
-                        className="inline-flex items-center gap-1.5 py-1 pl-[9px] pr-[5px] rounded-full text-[12.5px] font-semibold text-foreground"
-                        style={{ background: `${tag.color}1f`, border: `1px solid ${tag.color}66` }}
-                    >
-                        <span className="size-[7px] rounded-full" style={{ background: tag.color, boxShadow: `0 0 5px ${tag.color}` }} />
-                        {tag.name}
+        // modal：浮層在彈窗外（portal），要有自己的捲動鎖範圍，滾輪才捲得動
+        <Popover open={open} onOpenChange={handleOpenChange} modal>
+            <PopoverAnchor asChild>
+                {/* modal 浮層會擋掉外面的點擊；框內的 × 要能一下就移除，所以框本身保持可點、點它不關浮層 */}
+                <div ref={wellRef} className={cn('flex min-h-10 flex-wrap items-center gap-1.5 rounded-md border bg-background p-1 transition-colors', open ? 'pointer-events-auto border-primary' : 'border-border')}>
+                    {selectedTags.map(tag => (
+                        <span
+                            key={tag.id}
+                            className="inline-flex h-7 max-w-full items-center gap-1.5 rounded-md border pl-2 pr-0.5 text-[13px] text-foreground"
+                            style={{ backgroundColor: `${tag.color}1f`, borderColor: `${tag.color}66` }}
+                        >
+                            <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: tag.color }} />
+                            <span className="min-w-0 truncate">{tag.name}</span>
+                            <button
+                                type="button"
+                                onClick={() => toggle(tag.id)}
+                                aria-label={`${t('common:common.remove')} ${tag.name}`}
+                                title={t('common:common.remove')}
+                                className="inline-flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-foreground/10 hover:text-foreground"
+                            >
+                                <X className="size-3" />
+                            </button>
+                        </span>
+                    ))}
+                    <PopoverTrigger asChild>
                         <button
                             type="button"
-                            onClick={(e) => { e.stopPropagation(); toggle(tag.id); }}
-                            title={tx('common:common.delete', { defaultValue: '移除' })}
-                            className="inline-flex items-center justify-center size-[17px] rounded-full border-0 p-0 cursor-pointer bg-foreground/10 text-foreground/60 hover:bg-foreground/20 transition-colors"
+                            aria-label={t('favorites:tagWellPlaceholder')}
+                            className="flex h-7 min-w-10 flex-1 items-center gap-2 rounded px-2 text-left text-[13px] text-muted-foreground"
                         >
-                            <X className="size-[11px]" />
+                            <span className="min-w-0 flex-1 truncate">{selectedTags.length === 0 && t('favorites:tagWellPlaceholder')}</span>
+                            <ChevronDown aria-hidden="true" className={cn('size-4 shrink-0 transition-transform', open && 'rotate-180')} />
                         </button>
-                    </span>
-                ))}
-                <span
-                    className="ml-auto inline-flex items-center pr-1 transition-transform"
-                    style={{ color: open ? 'var(--primary)' : 'var(--muted-foreground)', transform: open ? 'rotate(180deg)' : undefined }}
-                >
-                    <ChevronDown className="size-4" />
-                </span>
-            </div>
-
-            {/* Dropdown */}
-            {open && (
-                <div className="absolute left-0 right-0 z-[5] mt-1.5 rounded-xl border border-border bg-popover overflow-hidden shadow-2xl">
-                    {showSearch && (
-                        <div className="p-2 border-b border-border">
-                            <div className="relative">
-                                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground pointer-events-none" />
-                                <input
-                                    ref={searchRef}
-                                    value={query}
-                                    onChange={e => setQuery(e.target.value)}
-                                    placeholder={tx('tags:searchTags', { defaultValue: '搜尋標籤…' })}
-                                    className="w-full h-9 box-border pl-8 pr-2.5 bg-background border border-border rounded-lg text-foreground outline-none text-[13px] focus-visible:border-primary"
-                                />
-                            </div>
-                        </div>
-                    )}
-                    <div className="max-h-56 overflow-y-auto p-1.5">
-                        {filtered.length === 0 && (
-                            <div className="py-4 px-2.5 text-center text-[12.5px] text-muted-foreground">
-                                {allTags.length === 0
-                                    ? tx('tags:noTags', { defaultValue: '尚無標籤,可到「標籤管理」新增' })
-                                    : tx('tags:noTagsFound', { defaultValue: '找不到符合的標籤' })}
-                            </div>
-                        )}
-                        {filtered.map(tag => {
-                            const active = selectedTagIds.includes(tag.id);
-                            return (
-                                <button
-                                    key={tag.id}
-                                    type="button"
-                                    onClick={() => toggle(tag.id)}
-                                    className={`flex items-center gap-[11px] w-full text-left py-[9px] px-2.5 rounded-lg border-0 cursor-pointer text-foreground text-[13.5px] transition-colors ${
-                                        active ? 'bg-primary/15 font-semibold' : 'bg-transparent hover:bg-accent font-medium'
-                                    }`}
-                                >
-                                    <span className="size-2.5 rounded-full shrink-0" style={{ background: tag.color, boxShadow: `0 0 6px ${tag.color}66` }} />
-                                    <span className="flex-1">{tag.name}</span>
-                                    {active && <Check className="size-4 text-primary" />}
-                                </button>
-                            );
-                        })}
-                    </div>
+                    </PopoverTrigger>
                 </div>
-            )}
-        </div>
+            </PopoverAnchor>
+
+            <PopoverContent
+                side="top"
+                align="start"
+                className={cn(appMenuClass, 'w-[var(--radix-popover-trigger-width)]')}
+                onPointerDownOutside={(e: Event) => { if (wellRef.current?.contains(e.target as Node)) e.preventDefault(); }}
+            >
+                {showSearch && (
+                    <Input
+                        value={query}
+                        onChange={e => setQuery(e.target.value)}
+                        aria-label={t('tags:searchTags')}
+                        placeholder={t('tags:searchTags')}
+                        className="mb-1 h-8 border-border bg-background text-[13px]"
+                    />
+                )}
+                <ScrollArea className="[&>[data-radix-scroll-area-viewport]]:max-h-56 [&>[data-radix-scroll-area-viewport]>div]:!block">
+                    {filtered.length === 0 && (
+                        <p className="px-2 py-4 text-center text-xs text-muted-foreground">
+                            {allTags.length === 0 ? t('tags:noTags') : t('tags:noTagsFound')}
+                        </p>
+                    )}
+                    {filtered.map(tag => {
+                        const active = selected.has(tag.id);
+                        return (
+                            <button
+                                key={tag.id}
+                                type="button"
+                                aria-pressed={active}
+                                onClick={() => toggle(tag.id)}
+                                className={cn(appMenuItemClass, 'flex w-full items-center text-left text-foreground hover:bg-muted', active && 'bg-purple-500/15')}
+                            >
+                                <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ backgroundColor: tag.color }} />
+                                <span className="min-w-0 flex-1 truncate">{tag.name}</span>
+                                {active && <Check aria-hidden="true" className="size-4 shrink-0 text-primary-text" />}
+                            </button>
+                        );
+                    })}
+                </ScrollArea>
+            </PopoverContent>
+        </Popover>
     );
 }

@@ -7,10 +7,7 @@ import { Input } from '../../../../components/ui/input';
 import {
     DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from '../../../../components/ui/dropdown-menu';
-import {
-    AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter,
-    AlertDialogHeader, AlertDialogTitle,
-} from '../../../../components/ui/alert-dialog';
+import { AppConfirmDialog, appMenuClass, appMenuItemClass } from '../../../../components/ui/app-dialog';
 import { cn } from '../../../../components/ui/utils';
 import type { SongCatalog } from '../../songsSource';
 import { usePlaylistStore, type Playlist } from '../../store/usePlaylistStore';
@@ -119,17 +116,17 @@ export function PlaylistsPanel({ playlists, catalog, onPlay, openId, onOpenIdCha
                                                 <MoreHorizontal className="size-3.5" aria-hidden="true" />
                                             </Button>
                                         </DropdownMenuTrigger>
-                                        <DropdownMenuContent align="end">
-                                            <DropdownMenuItem onSelect={() => void handleShare(pl)}>
+                                        <DropdownMenuContent align="end" className={cn(appMenuClass, 'min-w-[200px]')}>
+                                            <DropdownMenuItem className={appMenuItemClass} onSelect={() => void handleShare(pl)}>
                                                 <Share2 className="size-3.5" aria-hidden="true" />
                                                 {t('playlists.share')}
                                             </DropdownMenuItem>
-                                            <DropdownMenuItem onSelect={() => setRenaming({ id: pl.id, name: pl.name })}>
+                                            <DropdownMenuItem className={appMenuItemClass} onSelect={() => setRenaming({ id: pl.id, name: pl.name })}>
                                                 <Pencil className="size-3.5" aria-hidden="true" />
                                                 {t('playlists.rename')}
                                             </DropdownMenuItem>
                                             <DropdownMenuSeparator />
-                                            <DropdownMenuItem onSelect={() => setDeleteTarget(pl)} className="text-destructive focus:text-destructive">
+                                            <DropdownMenuItem variant="destructive" className={appMenuItemClass} onSelect={() => setDeleteTarget(pl)}>
                                                 <Trash2 className="size-3.5" aria-hidden="true" />
                                                 {t('playlists.delete')}
                                             </DropdownMenuItem>
@@ -185,27 +182,19 @@ export function PlaylistsPanel({ playlists, catalog, onPlay, openId, onOpenIdCha
             )}
             <p className="px-1 text-[12px] text-muted-foreground">{t('playlists.localNote')}</p>
 
-            <AlertDialog open={!!deleteTarget} onOpenChange={(o) => { if (!o) setDeleteTarget(null); }}>
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>{t('playlists.deleteConfirmTitle', { name: deleteTarget?.name ?? '' })}</AlertDialogTitle>
-                        <AlertDialogDescription>{t('playlists.deleteConfirmBody')}</AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel>{t('playlists.cancel')}</AlertDialogCancel>
-                        <AlertDialogAction
-                            className="bg-destructive text-white hover:bg-destructive/90"
-                            onClick={() => {
-                                if (deleteTarget) deletePlaylist(deleteTarget.id);
-                                if (openId === deleteTarget?.id) onOpenIdChange(null);
-                                setDeleteTarget(null);
-                            }}
-                        >
-                            {t('playlists.delete')}
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+            <AppConfirmDialog
+                open={!!deleteTarget}
+                title={t('playlists.deleteConfirmTitle', { name: deleteTarget?.name ?? '' })}
+                description={t('playlists.deleteConfirmBody')}
+                cancelLabel={t('playlists.cancel')}
+                confirmLabel={t('playlists.delete')}
+                onCancel={() => setDeleteTarget(null)}
+                onConfirm={() => {
+                    if (deleteTarget) deletePlaylist(deleteTarget.id);
+                    if (openId === deleteTarget?.id) onOpenIdChange(null);
+                    setDeleteTarget(null);
+                }}
+            />
         </div>
     );
 }

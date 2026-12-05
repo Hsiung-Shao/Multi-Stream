@@ -1,4 +1,4 @@
-import { type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Sun, Moon, Monitor } from 'lucide-react';
 import { switchLanguage, languageItemHandlers } from '../../i18n/switchLanguage';
@@ -7,14 +7,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { cn } from '../../components/ui/utils';
 import { track } from '../../utils/analytics';
 import { applyRoomLayout, leaveRoomLayout } from '../../components/Navigation/roomActions';
-import { Card, Group, Row, SegmentedControl } from './settingsUi';
+import { Line, Lines, Section, SegmentedControl } from './settingsUi';
 
 const Tile = ({ className }: { className?: string }) => <span className={cn('block rounded-[3px] bg-muted', className)} />;
 const FourTiles = () => (
     <span className="absolute inset-2 grid grid-cols-2 grid-rows-2 gap-1"><Tile /><Tile /><Tile /><Tile /></span>
 );
 
-/** 三種畫布外殼的迷你示意圖（純裝飾） */
+/** 目前畫布外殼的示意圖（純裝飾） */
 function IslandPreview({ style, side, size }: { style: IslandStyle; side: 'left' | 'right'; size: 'sm' | 'md' | 'lg' }) {
     let art: ReactNode;
     if (style === 'original') {
@@ -25,7 +25,7 @@ function IslandPreview({ style, side, size }: { style: IslandStyle; side: 'left'
                 <FourTiles />
                 <span
                     className={cn('absolute top-1/2 w-2.5 -translate-y-1/2 bg-primary', side === 'left' ? 'left-0 rounded-r-lg' : 'right-0 rounded-l-lg')}
-                    style={{ height: { sm: 28, md: 44, lg: 60 }[size] }}
+                    style={{ height: { sm: 48, md: 76, lg: 104 }[size] }}
                 />
             </>
         );
@@ -38,13 +38,13 @@ function IslandPreview({ style, side, size }: { style: IslandStyle; side: 'left'
                         <span className="grid h-7 grid-cols-3 gap-1"><Tile /><Tile /><Tile /></span>
                         <span className="h-2" />
                     </span>
-                    <span className="w-12 rounded-[3px] border border-border bg-card" />
+                    <span className="w-16 rounded-[3px] border border-border bg-card" />
                 </span>
                 <span className="absolute bottom-[7px] left-[38%] h-[5px] w-9 -translate-x-1/2 rounded-full bg-primary" />
             </>
         );
     }
-    return <span aria-hidden="true" className="relative block h-24 overflow-hidden rounded-lg bg-background sm:h-32">{art}</span>;
+    return <span aria-hidden="true" data-preview={style} className="relative block h-40 overflow-hidden rounded-xl border border-border bg-background sm:h-56">{art}</span>;
 }
 
 export function AppearancePane() {
@@ -57,6 +57,8 @@ export function AppearancePane() {
     const setIslandEdgeSize = useUIStore(s => s.setIslandEdgeSize);
     const islandEdgeSide = useUIStore(s => s.islandEdgeSide);
     const setIslandEdgeSide = useUIStore(s => s.setIslandEdgeSide);
+    // 指到或聚焦某個選項時先看它的示意圖：切換外殼會重排畫布、送埋點，不能只為了看一眼
+    const [peek, setPeek] = useState<IslandStyle | null>(null);
 
     const changeIslandStyle = (next: IslandStyle) => {
         if (next !== islandStyle) track.canvasShellSwitch(islandStyle, next, 'settings');
@@ -71,9 +73,10 @@ export function AppearancePane() {
     ];
 
     return (
-        <div className="flex flex-col gap-6">
-            <Group title={t('island_style')} note={t('island_style_desc')}>
-                <div role="radiogroup" aria-label={t('island_style')} className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="divide-y divide-border">
+            <Section title={t('island_style')} note={t('island_style_desc')}>
+                <IslandPreview style={peek ?? islandStyle} side={islandEdgeSide} size={islandEdgeSize} />
+                <div role="radiogroup" aria-label={t('island_style')} className="mt-2 flex flex-wrap gap-2">
                     {styles.map(s => {
                         const on = islandStyle === s.id;
                         return (
@@ -83,70 +86,73 @@ export function AppearancePane() {
                                 role="radio"
                                 aria-checked={on}
                                 onClick={() => changeIslandStyle(s.id)}
+                                onPointerEnter={() => setPeek(s.id)}
+                                onPointerLeave={() => setPeek(null)}
+                                onFocus={() => setPeek(s.id)}
+                                onBlur={() => setPeek(null)}
                                 className={cn(
-                                    'flex flex-col gap-2 rounded-xl border bg-card px-2 pb-2.5 pt-2 text-left text-sm text-foreground',
-                                    on ? 'border-primary ring-1 ring-primary' : 'border-border hover:border-purple-500/45',
+                                    'flex min-h-10 min-w-0 flex-1 basis-32 items-center gap-2 rounded-lg border px-3 py-1.5 text-left text-sm text-foreground transition-colors',
+                                    on ? 'border-primary bg-purple-500/10' : 'border-border hover:border-purple-500/45',
                                 )}
                             >
-                                <IslandPreview style={s.id} side={islandEdgeSide} size={islandEdgeSize} />
-                                <span className="flex items-center gap-2 px-1">
-                                    <span aria-hidden="true" className={cn('size-3.5 shrink-0 rounded-full border', on ? 'border-4 border-primary bg-white' : 'border-muted-foreground')} />
-                                    {s.label}
-                                </span>
+                                <span aria-hidden="true" className={cn('size-3.5 shrink-0 rounded-full border', on ? 'border-4 border-primary bg-white' : 'border-muted-foreground')} />
+                                {s.label}
                             </button>
                         );
                     })}
                 </div>
                 {islandStyle === 'edgeDock' && (
-                    <Card className="mt-1">
-                        <Row label={t('island_size')}>
+                    <Lines className="mt-4">
+                        <Line label={t('island_size')}>
                             <SegmentedControl
                                 label={t('island_size')}
                                 value={islandEdgeSize}
                                 onChange={setIslandEdgeSize}
                                 options={[{ id: 'sm', label: t('island_size_sm') }, { id: 'md', label: t('island_size_md') }, { id: 'lg', label: t('island_size_lg') }]}
                             />
-                        </Row>
-                        <Row label={t('island_side')}>
+                        </Line>
+                        <Line label={t('island_side')}>
                             <SegmentedControl
                                 label={t('island_side')}
                                 value={islandEdgeSide}
                                 onChange={setIslandEdgeSide}
                                 options={[{ id: 'left', label: t('island_side_left') }, { id: 'right', label: t('island_side_right') }]}
                             />
-                        </Row>
-                    </Card>
+                        </Line>
+                    </Lines>
                 )}
-            </Group>
+            </Section>
 
-            <Card>
-                <Row label={t('theme')}>
-                    <SegmentedControl
-                        label={t('theme')}
-                        value={theme}
-                        onChange={setTheme}
-                        options={[
-                            { id: 'light', Icon: Sun, label: t('theme_light') },
-                            { id: 'dark', Icon: Moon, label: t('theme_dark') },
-                            { id: 'system', Icon: Monitor, label: t('theme_system') },
-                        ]}
-                    />
-                </Row>
-                <Row label={t('language')}>
-                    <Select value={i18n.language} onValueChange={switchLanguage}>
-                        <SelectTrigger className="w-40" aria-label={t('language')}>
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="zh-TW" {...languageItemHandlers('zh-TW')}>繁體中文</SelectItem>
-                            <SelectItem value="zh-CN" {...languageItemHandlers('zh-CN')}>简体中文</SelectItem>
-                            <SelectItem value="en" {...languageItemHandlers('en')}>English</SelectItem>
-                            <SelectItem value="ja" {...languageItemHandlers('ja')}>日本語</SelectItem>
-                            <SelectItem value="ko" {...languageItemHandlers('ko')}>한국어</SelectItem>
-                        </SelectContent>
-                    </Select>
-                </Row>
-            </Card>
+            <Section title={t('settingsPage.interface')}>
+                <Lines>
+                    <Line label={t('theme')}>
+                        <SegmentedControl
+                            label={t('theme')}
+                            value={theme}
+                            onChange={setTheme}
+                            options={[
+                                { id: 'light', Icon: Sun, label: t('theme_light') },
+                                { id: 'dark', Icon: Moon, label: t('theme_dark') },
+                                { id: 'system', Icon: Monitor, label: t('theme_system') },
+                            ]}
+                        />
+                    </Line>
+                    <Line label={t('language')}>
+                        <Select value={i18n.language} onValueChange={switchLanguage}>
+                            <SelectTrigger className="w-40" aria-label={t('language')}>
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="zh-TW" {...languageItemHandlers('zh-TW')}>繁體中文</SelectItem>
+                                <SelectItem value="zh-CN" {...languageItemHandlers('zh-CN')}>简体中文</SelectItem>
+                                <SelectItem value="en" {...languageItemHandlers('en')}>English</SelectItem>
+                                <SelectItem value="ja" {...languageItemHandlers('ja')}>日本語</SelectItem>
+                                <SelectItem value="ko" {...languageItemHandlers('ko')}>한국어</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </Line>
+                </Lines>
+            </Section>
         </div>
     );
 }

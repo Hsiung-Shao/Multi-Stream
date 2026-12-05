@@ -107,6 +107,7 @@ export default {
   'settingsPage.nav_appearance': '화면',
   'settingsPage.nav_account': '계정',
   'settingsPage.nav': '설정 항목',
+  'settingsPage.interface': '인터페이스',
   'settingsPage.title': '설정',
   'island.add_to_canvas': '캔버스에 추가',
   'island.selected': '{{count}}개 선택됨',
@@ -231,7 +232,8 @@ export default {
   online_only: '라이브 중만 표시',
   added_count: '채널 {{count}}개를 불러왔습니다',
   no_streams_in_category: '리스트에 채널이 없습니다',
-  confirm_load_large: '채널 {{count}}개를 불러오시겠습니까? 끊김이 발생할 수 있습니다',
+  confirm_load_large_title: '채널 {{count}}개를 불러오시겠습니까?',
+  confirm_load_large_desc: '끊김이 발생할 수 있습니다',
   load_selected_count: '채널 {{count}}개 열기',
   load_category_all: '이 리스트 전체 열기',
   no_streams_to_save: '저장할 스트림이 없습니다',
@@ -290,5 +292,11 @@ export default {
   'addToCanvas': '캔버스에 추가',
   'urlPlaceholder': 'twitch.tv/shroud 또는 youtube.com/@...',
   'layout_manager.more': '{{name}} 추가 작업',
+  // 收藏表格與管理頁的數量說明
+  'colName': '이름',
+  'listMeta': '{{count}}개 · 라이브 중 {{live}}',
+  'itemCount': '즐겨찾기 {{count}}개',
+  'categoryCount': '리스트 {{count}}개',
+  'tagCount': '태그 {{count}}개',
 };
 

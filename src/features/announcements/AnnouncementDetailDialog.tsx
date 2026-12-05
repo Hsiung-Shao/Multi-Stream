@@ -7,17 +7,9 @@
  */
 
 import { useTranslation } from 'react-i18next';
-import { Megaphone } from 'lucide-react';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '../../components/ui/dialog';
+import { Dialog } from '../../components/ui/dialog';
+import { AppDialogBody, AppDialogContent, AppDialogFooter, AppDialogHeader } from '../../components/ui/app-dialog';
 import { Button } from '../../components/ui/button';
-import { ScrollArea } from '../../components/ui/scroll-area';
 import type { Announcement } from './types';
 
 interface Props {
@@ -44,42 +36,26 @@ export function AnnouncementDetailDialog({ announcement, open, onClose, onDismis
 
     return (
         <Dialog open={open} onOpenChange={handleOpenChange}>
-            <DialogContent className="sm:max-w-lg">
-                <DialogHeader>
-                    <div className="flex items-start gap-3">
-                        <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                            <Megaphone className="size-4" />
-                        </div>
-                        <div className="min-w-0 space-y-1 text-left">
-                            <DialogDescription className="text-[11px] uppercase tracking-wider">
-                                {t('announcement.title', '系統公告')}
-                            </DialogDescription>
-                            <DialogTitle className="text-base leading-snug">
-                                {announcement.title}
-                            </DialogTitle>
-                        </div>
-                    </div>
-                </DialogHeader>
+            <AppDialogContent className="sm:max-w-[480px]">
+                <AppDialogHeader title={announcement.title} description={t('announcement.title', '系統公告')} />
 
                 {announcement.body && (
-                    /* max-h 必須下在 Radix viewport 而非 Root:Root 高度 auto 時
-                       viewport 的 h-full 解析不到,內容會被裁切且無捲軸 */
-                    <ScrollArea className="[&>[data-radix-scroll-area-viewport]]:max-h-[55vh]">
-                        <p className="whitespace-pre-line text-sm leading-relaxed text-foreground pr-3">
+                    <AppDialogBody>
+                        <p className="whitespace-pre-line break-words text-[13px] leading-relaxed text-muted-foreground">
                             {announcement.body}
                         </p>
-                    </ScrollArea>
+                    </AppDialogBody>
                 )}
 
-                <DialogFooter>
-                    <Button variant="outline" onClick={handleDismissForever}>
+                <AppDialogFooter>
+                    <Button variant="outline" size="sm" className="text-[13px]" onClick={handleDismissForever}>
                         {t('dontShowAgain', '不再顯示')}
                     </Button>
-                    <Button onClick={onClose}>
+                    <Button size="sm" className="text-[13px]" onClick={onClose}>
                         {t('close', '關閉')}
                     </Button>
-                </DialogFooter>
-            </DialogContent>
+                </AppDialogFooter>
+            </AppDialogContent>
         </Dialog>
     );
 }

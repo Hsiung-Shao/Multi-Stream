@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { isConfirmDialogOpen } from '../../utils/confirmOpen';
 
 export interface RoomHotkeyHandlers {
     onTogglePalette: () => void;
@@ -19,9 +20,10 @@ export function useRoomHotkeys(handlers: RoomHotkeyHandlers, enabled = true): vo
         const onKey = (e: KeyboardEvent) => {
             if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
                 e.preventDefault();
-                ref.current.onTogglePalette();
+                if (!isConfirmDialogOpen()) ref.current.onTogglePalette();
                 return;
             }
+            if (isConfirmDialogOpen()) return;
             if (e.ctrlKey || e.metaKey || e.altKey || isTyping(e.target)) return;
             if (e.key === 'g' || e.key === 'G') ref.current.onToggleMode();
             else if (/^[1-9]$/.test(e.key)) ref.current.onFocusIndex(Number(e.key) - 1);

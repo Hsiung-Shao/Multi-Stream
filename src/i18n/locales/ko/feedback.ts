@@ -6,6 +6,7 @@ const feedback = {
   'usageTimeLabel': '주로 언제 사용하시나요? (다중 선택)',
   'usageDurationLabel': '사용 기간은 얼마나 되셨나요? (단일 선택)',
   'ratingLabel': '전체적인 만족도 (1-5점)',
+  'ratingStar': '별 {{n}}개',
   'part2': 'Part 2',
   'coreFeedback': '핵심 피드백',
   'feedbackTypeLabel': '피드백 유형 (단일 선택)',

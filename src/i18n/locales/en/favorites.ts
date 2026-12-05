@@ -119,6 +119,7 @@ export default {
   'settingsPage.nav_appearance': 'Appearance',
   'settingsPage.nav_account': 'Account',
   'settingsPage.nav': 'Settings sections',
+  'settingsPage.interface': 'Interface',
   'settingsPage.title': 'Settings',
   'island.add_to_canvas': 'Add to canvas',
   'island.selected': '{{count}} selected',
@@ -200,7 +201,8 @@ export default {
   online_only: 'Online Only',
   added_count: 'Added {{count}} channels',
   no_streams_in_category: 'No channels in category',
-  confirm_load_large: 'Are you sure you want to load {{count}} channels? This may cause lag.',
+  confirm_load_large_title: 'Load {{count}} channels?',
+  confirm_load_large_desc: 'This may cause lag.',
   load_selected_count: 'Load {{count}} channels',
   load_category_all: 'Load all in category',
   no_streams_to_save: 'No streams to save',
@@ -291,4 +293,10 @@ export default {
   'addToCanvas': 'Add to canvas',
   'urlPlaceholder': 'twitch.tv/shroud or youtube.com/@...',
   'layout_manager.more': 'More actions for {{name}}',
+  // 收藏表格與管理頁的數量說明
+  'colName': 'Name',
+  'listMeta': 'Total: {{count}} · live: {{live}}',
+  'itemCount': 'Favorites: {{count}}',
+  'categoryCount': 'Lists: {{count}}',
+  'tagCount': 'Tags: {{count}}',
 };

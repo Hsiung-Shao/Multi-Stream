@@ -6,9 +6,10 @@
 import { useEffect, useId, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Check, Code2, Copy, Download, Link2, Moon, Sun } from 'lucide-react';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../../components/ui/dialog';
-import { ScrollArea } from '../../components/ui/scroll-area';
+import { Check, Code2, Download, Link2 } from 'lucide-react';
+import { Dialog } from '../../components/ui/dialog';
+import { AppDialogBody, AppDialogContent, AppDialogHeader } from '../../components/ui/app-dialog';
+import { SegmentedControl } from '../settings/settingsUi';
 import { fetchEmbedUsage } from './embedUsage';
 import { SEO_SITE_URL } from '../../seo/defaults';
 import { urlLangOf, withLang } from '../../../functions/lib/locale.js';
@@ -127,14 +128,14 @@ function ActionButton({ label, hint, icon, onAction, status }: { label: string; 
             aria-label={label}
             aria-describedby={hintId}
             onClick={() => void onAction()}
-            className="flex w-full items-center gap-3 rounded-xl border border-border px-4 py-3 text-left transition-colors hover:bg-foreground/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex w-full items-center gap-3 rounded-lg border border-border bg-background p-3 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-            <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-foreground">{icon}</span>
+            <span className="flex shrink-0 text-muted-foreground">{icon}</span>
             <span className="min-w-0 flex-1">
-                <span className="block font-semibold">{label}</span>
-                <span id={hintId} className="block text-xs text-muted-foreground">{hint}</span>
+                <span className="block text-[13px] font-medium leading-5">{label}</span>
+                <span id={hintId} className="block text-xs leading-[18px] text-muted-foreground">{hint}</span>
             </span>
-            <span className="shrink-0 text-xs font-medium text-muted-foreground">{status}</span>
+            {status && <span className="shrink-0 text-xs font-medium text-muted-foreground">{status}</span>}
         </button>
     );
 }
@@ -147,7 +148,7 @@ function CopyButton({ label, hint, text, icon, onCopied }: { label: string; hint
         const id = window.setTimeout(() => setDone(false), 2000);
         return () => window.clearTimeout(id);
     }, [done]);
-    const status = done ? <span className="inline-flex items-center gap-1 text-emerald-600"><Check size={14} aria-hidden="true" />{t('embed.copied')}</span> : <Copy size={14} aria-hidden="true" />;
+    const status = done ? <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400"><Check size={14} aria-hidden="true" />{t('embed.copied')}</span> : undefined;
     return (
         <ActionButton
             label={label}
@@ -166,12 +167,12 @@ function CopyButton({ label, hint, text, icon, onCopied }: { label: string; hint
 function DownloadButton({ fileName, src, onDownloaded }: { fileName: string; src: string; onDownloaded?: () => void }) {
     const { t } = useTranslation('schedule');
     const [state, setState] = useState<'idle' | 'busy' | 'failed'>('idle');
-    const status = state === 'busy' ? t('embed.downloading') : state === 'failed' ? <span className="text-destructive">{t('embed.downloadFailed')}</span> : <Download size={14} aria-hidden="true" />;
+    const status = state === 'busy' ? t('embed.downloading') : state === 'failed' ? <span className="text-red-600 dark:text-red-400">{t('embed.downloadFailed')}</span> : undefined;
     return (
         <ActionButton
             label={t('embed.download')}
             hint={t('embed.downloadHint')}
-            icon={<Download size={18} aria-hidden="true" />}
+            icon={<Download size={16} aria-hidden="true" />}
             status={status}
             onAction={async () => {
                 if (state === 'busy') return;
@@ -185,24 +186,6 @@ function DownloadButton({ fileName, src, onDownloaded }: { fileName: string; src
                 }
             }}
         />
-    );
-}
-
-function Segmented<T extends string | number>({ label, value, options, onChange, render }: { label: string; value: T; options: readonly T[]; onChange: (v: T) => void; render: (v: T) => React.ReactNode }) {
-    return (
-        <div className="inline-flex rounded-lg border border-border p-0.5" role="group" aria-label={label}>
-            {options.map((v) => (
-                <button
-                    key={String(v)}
-                    type="button"
-                    onClick={() => onChange(v)}
-                    aria-pressed={value === v}
-                    className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium ${value === v ? 'bg-foreground text-background' : 'text-muted-foreground hover:text-foreground'}`}
-                >
-                    {render(v)}
-                </button>
-            ))}
-        </div>
     );
 }
 
@@ -229,59 +212,42 @@ export function EmbedScheduleDialog({ open, onOpenChange, target }: { open: bool
     const analytics = { kind: target.kind, theme, days, lang };
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-lg">
-                {/* 捲動容器用 ScrollArea（專案慣例）；max-h 要下在 viewport 才會捲 */}
-                <ScrollArea className="-mr-3 pr-3 [&>[data-radix-scroll-area-viewport]]:max-h-[85svh]">
-                <div className="flex flex-col gap-4">
-                <DialogHeader>
-                    <DialogTitle>{t('embed.title')}</DialogTitle>
-                    <DialogDescription>{t('embed.description', { name })}</DialogDescription>
+            <AppDialogContent className="sm:max-w-[560px]">
+                <AppDialogHeader title={t('embed.title')} description={t('embed.description', { name })} />
+                <AppDialogBody>
                     {typeof sites === 'number' && sites > 0 && <p className="text-xs text-muted-foreground">{t('embed.sites', { count: sites })}</p>}
-                </DialogHeader>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                    <Segmented label={t('embed.preview')} value={view} options={['web', 'image'] as const} onChange={setView} render={(v) => t(`embed.preview.${v}`)} />
-                    <div className="flex flex-wrap items-center gap-2">
-                        <Segmented label={t('embed.days')} value={days} options={EMBED_DAYS_OPTIONS} onChange={setDays} render={(v) => t('embed.daysOption', { count: v })} />
-                        <Segmented
-                            label={t('embed.theme')}
-                            value={theme}
-                            options={['light', 'dark'] as const}
-                            onChange={setTheme}
-                            render={(v) => (
-                                <>
-                                    {v === 'light' ? <Sun size={13} aria-hidden="true" /> : <Moon size={13} aria-hidden="true" />}
-                                    {t(`embed.theme.${v}`)}
-                                </>
-                            )}
-                        />
+                    <div className="flex flex-wrap items-center gap-3">
+                        <SegmentedControl label={t('embed.preview')} value={view} onChange={setView} options={(['web', 'image'] as const).map((v) => ({ id: v, label: t(`embed.preview.${v}`) }))} />
+                        <SegmentedControl label={t('embed.days')} value={String(days)} onChange={(v) => setDays(Number(v) as EmbedDays)} options={EMBED_DAYS_OPTIONS.map((v) => ({ id: String(v), label: t('embed.daysOption', { count: v }) }))} />
+                        <SegmentedControl label={t('embed.theme')} value={theme} onChange={setTheme} options={(['light', 'dark'] as const).map((v) => ({ id: v, label: t(`embed.theme.${v}`) }))} />
                     </div>
-                </div>
-                <div className="relative">
-                    {!loaded && <div className="absolute inset-0 animate-pulse rounded-xl bg-muted" aria-hidden="true" />}
-                    {view === 'web' ? (
-                        <iframe
-                            key={previewSrc}
-                            src={previewSrc}
-                            title={t('embed.preview')}
-                            className="relative w-full rounded-xl border border-border"
-                            style={{ height: EMBED_DEFAULT_HEIGHT }}
-                            loading="lazy"
-                            onLoad={() => setLoaded(true)}
-                        />
-                    ) : (
-                        <img key={cardSrc} src={cardSrc} alt={t('embed.preview.image')} width={CARD_W} height={CARD_H} className="relative w-full rounded-xl border border-border" onLoad={() => setLoaded(true)} onError={() => setLoaded(true)} />
-                    )}
-                </div>
-                <div className="flex flex-col gap-2">
-                    <CopyButton label={t('embed.copyUrl')} hint={t('embed.copyUrlHint')} text={url} icon={<Link2 size={18} aria-hidden="true" />} onCopied={() => track.embedCopy('url', analytics)} />
-                    <CopyButton label={t('embed.copyCode')} hint={t('embed.copyCodeHint')} text={code} icon={<Code2 size={18} aria-hidden="true" />} onCopied={() => track.embedCopy('code', analytics)} />
-                    <DownloadButton fileName={downloadFileName(target)} src={cardSrc} onDownloaded={() => track.embedDownload(analytics)} />
-                </div>
-                <p className="break-all text-xs text-muted-foreground">{t('embed.imageCaption', { url: pageUrl })}</p>
-                <p className="text-xs text-muted-foreground">{t('embed.note')}</p>
-                </div>
-                </ScrollArea>
-            </DialogContent>
+                    <div className="relative">
+                        {!loaded && <div className="absolute inset-0 animate-pulse rounded-xl bg-muted" aria-hidden="true" />}
+                        {view === 'web' ? (
+                            <iframe
+                                key={previewSrc}
+                                src={previewSrc}
+                                title={t('embed.preview')}
+                                className="relative w-full rounded-xl border border-border"
+                                style={{ height: EMBED_DEFAULT_HEIGHT }}
+                                loading="lazy"
+                                onLoad={() => setLoaded(true)}
+                            />
+                        ) : (
+                            <img key={cardSrc} src={cardSrc} alt={t('embed.preview.image')} width={CARD_W} height={CARD_H} className="relative w-full rounded-xl border border-border" onLoad={() => setLoaded(true)} onError={() => setLoaded(true)} />
+                        )}
+                    </div>
+                    <div className="flex flex-col gap-2">
+                        <CopyButton label={t('embed.copyUrl')} hint={t('embed.copyUrlHint')} text={url} icon={<Link2 size={16} aria-hidden="true" />} onCopied={() => track.embedCopy('url', analytics)} />
+                        <CopyButton label={t('embed.copyCode')} hint={t('embed.copyCodeHint')} text={code} icon={<Code2 size={16} aria-hidden="true" />} onCopied={() => track.embedCopy('code', analytics)} />
+                        <DownloadButton fileName={downloadFileName(target)} src={cardSrc} onDownloaded={() => track.embedDownload(analytics)} />
+                    </div>
+                    <div className="text-xs leading-[18px] text-muted-foreground">
+                        <p className="break-all">{t('embed.imageCaption', { url: pageUrl })}</p>
+                        <p>{t('embed.note')}</p>
+                    </div>
+                </AppDialogBody>
+            </AppDialogContent>
         </Dialog>
     );
 }

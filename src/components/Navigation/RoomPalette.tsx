@@ -1,13 +1,15 @@
 import { useCallback, useEffect } from 'react';
-import { Loader2, Twitch as TwitchIcon, Youtube as YoutubeIcon } from 'lucide-react';
+import { Loader2, Twitch as TwitchIcon, Youtube as YoutubeIcon, type LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Dialog, DialogContent, DialogTitle } from '../ui/dialog';
 import { useStreamSearch } from './useStreamSearch';
 import { SearchResultsList } from './SearchResultsList';
+import { Kbd } from './Kbd';
 
 export interface RoomCommand {
     id: string;
     label: string;
+    icon: LucideIcon;
     hint?: string;
     run: () => void;
 }
@@ -42,66 +44,74 @@ export function RoomPalette({ open, onOpenChange, commands }: RoomPaletteProps) 
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent
                 showCloseButton={false}
-                className="top-[14vh] translate-y-0 sm:max-w-[620px] p-0 gap-0 overflow-hidden border-white/10 bg-[#0f1119] text-white"
+                aria-describedby={undefined}
+                className="dark top-[14vh] translate-y-0 grid-cols-[minmax(0,1fr)] sm:max-w-[620px] p-0 gap-0 overflow-hidden rounded-xl border-border bg-card text-foreground shadow-2xl"
                 onOpenAutoFocus={(e) => { e.preventDefault(); s.inputRef.current?.focus(); }}
             >
                 <DialogTitle className="sr-only">{t('room.palette_label')}</DialogTitle>
-                <form
-                    onSubmit={(e) => { e.preventDefault(); void s.submit(); }}
-                    className="flex items-center gap-3 h-14 px-4 border-b border-white/10"
-                >
-                    <button
-                        type="button"
-                        onClick={s.togglePlatform}
-                        className="shrink-0 size-8 flex items-center justify-center rounded-full hover:bg-white/10"
-                        title={s.platform === 'twitch' ? t('navbar:twitch') : t('navbar:youtube')}
-                        aria-label={s.platform === 'twitch' ? t('navbar:twitch') : t('navbar:youtube')}
+                <div className="border-b border-border p-3">
+                    <form
+                        onSubmit={(e) => { e.preventDefault(); void s.submit(); }}
+                        className="flex h-11 items-center gap-2 rounded-lg border border-border bg-background pl-1 pr-3 focus-within:border-primary"
                     >
-                        {s.platform === 'twitch'
-                            ? <TwitchIcon size={17} className="text-[#9146FF]" />
-                            : <YoutubeIcon size={17} className="text-[#FF0000]" />}
-                    </button>
-                    <input
-                        ref={s.inputRef}
-                        value={s.query}
-                        onChange={(e) => s.changeQuery(e.target.value)}
-                        onKeyDown={s.handleKeyDown}
-                        placeholder={t('room.palette_placeholder')}
-                        aria-label={t('room.palette_placeholder')}
-                        className="flex-1 min-w-0 bg-transparent outline-none text-[15px] placeholder:text-white/45"
-                    />
-                    {(s.isSearching || s.isSubmitting) && <Loader2 className="animate-spin text-white/50" size={16} />}
-                </form>
+                        <button
+                            type="button"
+                            onClick={s.togglePlatform}
+                            className="flex size-8 shrink-0 items-center justify-center rounded-lg hover:bg-muted"
+                            title={s.platform === 'twitch' ? t('navbar:twitch') : t('navbar:youtube')}
+                            aria-label={s.platform === 'twitch' ? t('navbar:twitch') : t('navbar:youtube')}
+                        >
+                            {s.platform === 'twitch'
+                                ? <TwitchIcon size={16} className="text-[#b58bff]" />
+                                : <YoutubeIcon size={16} className="text-[#ff6b6b]" />}
+                        </button>
+                        <input
+                            ref={s.inputRef}
+                            value={s.query}
+                            onChange={(e) => s.changeQuery(e.target.value)}
+                            onKeyDown={s.handleKeyDown}
+                            placeholder={t('room.palette_placeholder')}
+                            aria-label={t('room.palette_placeholder')}
+                            className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+                        />
+                        {(s.isSearching || s.isSubmitting) && <Loader2 className="shrink-0 animate-spin text-muted-foreground" size={16} />}
+                    </form>
+                </div>
 
-                <div ref={s.containerRef}>
+                <div ref={s.containerRef} className="min-w-0">
                     {hasResults && (
                         <SearchResultsList
+                            appearance="palette"
                             results={s.results}
                             selectedIndex={s.selectedIndex}
                             onSelect={s.selectResult}
                             onHover={s.setSelectedIndex}
-                            heightClass="h-72"
+                            heightClass="[&>[data-radix-scroll-area-viewport]]:max-h-72 [&>[data-radix-scroll-area-viewport]>div]:!block"
                         />
                     )}
                     {showCommands && (
                         <div className="p-2">
-                            <div className="px-2 pt-1 pb-1.5 text-[11px] text-white/55">{t('room.palette_commands')}</div>
-                            {commands.map(c => (
+                            <div className="px-2 py-1 text-xs text-muted-foreground">{t('room.palette_commands')}</div>
+                            {commands.map(({ id, label, hint, icon: Icon, run }) => (
                                 <button
-                                    key={c.id}
+                                    key={id}
                                     type="button"
-                                    onClick={() => { close(); c.run(); }}
-                                    className="w-full h-10 flex items-center gap-3 px-3 rounded-lg text-left text-sm hover:bg-white/10 focus-visible:bg-white/10 outline-none"
+                                    onClick={() => { close(); run(); }}
+                                    className="flex min-h-9 w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-[13px] outline-none hover:bg-muted focus-visible:bg-muted"
                                 >
-                                    <span className="flex-1">{c.label}</span>
-                                    {c.hint && <kbd className="text-[10px] text-white/55 border border-white/25 rounded px-1">{c.hint}</kbd>}
+                                    <Icon aria-hidden className="size-4 shrink-0" strokeWidth={1.5} />
+                                    <span className="min-w-0 flex-1">{label}</span>
+                                    {hint && <Kbd>{hint}</Kbd>}
                                 </button>
                             ))}
                         </div>
                     )}
                 </div>
 
-                <div className="px-4 py-2.5 border-t border-white/10 text-[11px] text-white/55">{t('room.palette_hint')}</div>
+                <div className="flex flex-wrap items-center gap-2 border-t border-border px-3 py-2 text-xs text-muted-foreground">
+                    <Kbd>Enter</Kbd><span>{t('room.palette_hint_add')}</span>
+                    <Kbd className="ml-2">Esc</Kbd><span>{t('common.close')}</span>
+                </div>
             </DialogContent>
         </Dialog>
     );

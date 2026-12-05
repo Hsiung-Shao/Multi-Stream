@@ -26,6 +26,11 @@ const MULTIVIEW_GUIDES = [
     { slug: 'watch-multiple-youtube-streams', labelKey: 'landing.guides.youtube' },
 ] as const;
 
+// 「更多」下拉的外觀，與 ui/app-dialog 的 appMenuClass／appMenuItemClass 相同；
+// 這裡抄一份而不 import，免得首頁首屏多載整組彈窗元件
+const moreMenuClass = 'min-w-40 rounded-[10px] border-border bg-card p-1 text-foreground shadow-xl';
+const moreItemClass = 'min-h-9 gap-2.5 rounded-md px-2 text-[13px]';
+
 export function LandingPage() {
     const { t, i18n } = useTranslation();
     const tx = t as unknown as (key: string, options?: Record<string, unknown>) => string;
@@ -84,25 +89,25 @@ export function LandingPage() {
                                     <ChevronDown className="size-3.5" aria-hidden="true" />
                                 </Button>
                             </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end" className="min-w-40">
-                                <DropdownMenuItem asChild>
+                            <DropdownMenuContent align="end" className={moreMenuClass}>
+                                <DropdownMenuItem asChild className={moreItemClass}>
                                     <RouteLink to="about">{t('landing.footer.about')}</RouteLink>
                                 </DropdownMenuItem>
-                                <DropdownMenuItem asChild>
+                                <DropdownMenuItem asChild className={moreItemClass}>
                                     <RouteLink to="instructions">{t('landing.footer.tutorial')}</RouteLink>
                                 </DropdownMenuItem>
-                                <DropdownMenuItem asChild>
+                                <DropdownMenuItem asChild className={moreItemClass}>
                                     <RouteLink to="faq">{t('landing.footer.faq')}</RouteLink>
                                 </DropdownMenuItem>
-                                <DropdownMenuItem asChild>
+                                <DropdownMenuItem asChild className={moreItemClass}>
                                     <RouteLink to="support">{t('landing.footer.support', '支持我們')}</RouteLink>
                                 </DropdownMenuItem>
                                 <DropdownMenuSeparator />
-                                <DropdownMenuItem asChild>
+                                <DropdownMenuItem asChild className={moreItemClass}>
                                     <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer">Discord</a>
                                 </DropdownMenuItem>
                                 {/* sm～lg 頂列的 GitHub 圖示收起，改放這裡 */}
-                                <DropdownMenuItem asChild className="lg:hidden">
+                                <DropdownMenuItem asChild className={`${moreItemClass} lg:hidden`}>
                                     <a href={GITHUB_REPO_URL} target="_blank" rel="noopener noreferrer">
                                         <Github className="size-4" aria-hidden="true" />
                                         GitHub

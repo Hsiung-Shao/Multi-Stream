@@ -121,13 +121,15 @@ describe('DynamicIsland', () => {
         expect(mockClearCanvasItems).toHaveBeenCalled();
     });
 
-    it('does not clear when the dialog is cancelled', async () => {
+    it('does not clear when the dialog is cancelled, and focus returns to the clear button', async () => {
         render(<DynamicIsland />);
-        fireEvent.click(screen.getByTitle('清空畫面'));
+        const trigger = screen.getByTitle('清空畫面');
+        fireEvent.click(trigger);
         await screen.findByText('確定要清空所有視窗嗎？');
 
         fireEvent.click(screen.getByText('取消'));
         expect(mockClearCanvasItems).not.toHaveBeenCalled();
+        await waitFor(() => expect(document.activeElement).toBe(trigger));
     });
 
     it('quick-saves every stream on the canvas as a favourite', async () => {

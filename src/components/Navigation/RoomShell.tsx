@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState, forwardRef } from 'react';
-import { Plus, Columns2, RectangleHorizontal, Volume2, Star, MoreHorizontal, SlidersHorizontal } from 'lucide-react';
+import {
+    Plus, Columns2, RectangleHorizontal, Volume2, Star, MoreHorizontal, SlidersHorizontal,
+    LayoutGrid, Share2, Maximize, Minimize, CircleHelp, Settings, ArrowLeft, Trash2, X,
+} from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useUIStore } from '../../store/useUIStore';
 import { useStreamStore } from '../../store/useStreamStore';
@@ -18,10 +21,8 @@ import {
     DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
     DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuSubContent,
 } from '../ui/dropdown-menu';
-import {
-    AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
-    AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
-} from '../ui/alert-dialog';
+import { appMenuClass, appMenuItemClass } from '../ui/app-dialog';
+import { ClearCanvasConfirm } from './ClearCanvasConfirm';
 
 /**
  * 使用者正在看或操作候場：滑鼠停在候場上（在 iframe 裡移動網頁收不到，不能靠計時判斷），
@@ -133,13 +134,16 @@ export const RoomShell = () => {
     const toggleAudio = () => useUIStore.getState().setAudioFollowsFocus(!audioFollowsFocus);
     const modeLabel = roomMode === 'stage' ? t('room.mode_grid') : t('room.mode_stage');
 
+    const FullscreenIcon = isFullscreen ? Minimize : Maximize;
+    const fullscreenLabel = isFullscreen ? t('common.exit_fullscreen') : t('common.fullscreen');
+
     const commands: RoomCommand[] = [
-        { id: 'mode', label: modeLabel, hint: 'G', run: toggleRoomMode },
-        { id: 'audio', label: t('room.audio_follow'), run: toggleAudio },
-        { id: 'share', label: t('common.share_canvas'), run: handleShareCanvas },
-        { id: 'fullscreen', label: isFullscreen ? t('common.exit_fullscreen') : t('common.fullscreen'), run: toggleFullscreen },
-        { id: 'help', label: t('canvas.help_button'), hint: 'Ctrl /', run: () => useUIStore.getState().setHotkeyHelpOpen(true) },
-        { id: 'settings', label: t('common.settings'), run: () => useUIStore.getState().openModal('favorites', 'global_settings') },
+        { id: 'mode', label: modeLabel, icon: roomMode === 'stage' ? LayoutGrid : RectangleHorizontal, hint: 'G', run: toggleRoomMode },
+        { id: 'audio', label: t('room.audio_follow'), icon: Volume2, run: toggleAudio },
+        { id: 'share', label: t('common.share_canvas'), icon: Share2, run: handleShareCanvas },
+        { id: 'fullscreen', label: fullscreenLabel, icon: FullscreenIcon, run: toggleFullscreen },
+        { id: 'help', label: t('canvas.help_button'), icon: CircleHelp, hint: 'Ctrl /', run: () => useUIStore.getState().setHotkeyHelpOpen(true) },
+        { id: 'settings', label: t('common.settings'), icon: Settings, run: () => useUIStore.getState().openModal('favorites', 'global_settings') },
     ];
 
     return (
@@ -202,42 +206,35 @@ export const RoomShell = () => {
                     <DropdownMenuTrigger asChild>
                         <BarButton><MoreHorizontal size={16} /> {t('room.more')}</BarButton>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent side="top" align="end" className="bg-[#0f1119] border-white/10 text-white z-[60] min-w-[220px]">
-                        <DropdownMenuItem onSelect={handleShareCanvas}>{t('common.share_canvas')}</DropdownMenuItem>
+                    <DropdownMenuContent side="top" align="end" className={cn('dark', appMenuClass, 'z-[60] min-w-[240px]')}>
+                        <DropdownMenuItem className={appMenuItemClass} onSelect={handleShareCanvas}><Share2 />{t('common.share_canvas')}</DropdownMenuItem>
                         <DropdownMenuSub>
-                            <DropdownMenuSubTrigger>{t('room.remove_stream')}</DropdownMenuSubTrigger>
-                            <DropdownMenuSubContent className="bg-[#0f1119] border-white/10 text-white z-[61]">
+                            <DropdownMenuSubTrigger className={cn(appMenuItemClass, '[&>svg]:size-4 [&>svg]:shrink-0 [&>svg:first-child]:text-muted-foreground')}>
+                                <X />{t('room.remove_stream')}
+                            </DropdownMenuSubTrigger>
+                            <DropdownMenuSubContent className={cn('dark', appMenuClass, 'z-[61] max-w-[280px]')}>
                                 <RemoveStreamItems />
                             </DropdownMenuSubContent>
                         </DropdownMenuSub>
-                        <DropdownMenuItem onSelect={toggleFullscreen}>{isFullscreen ? t('common.exit_fullscreen') : t('common.fullscreen')}</DropdownMenuItem>
-                        <DropdownMenuSeparator className="bg-white/10" />
-                        <DropdownMenuItem onSelect={() => useUIStore.getState().openModal('favorites', 'global_settings')}>{t('auth.account_and_sign_in')}</DropdownMenuItem>
-                        <DropdownMenuItem onSelect={() => useUIStore.getState().openModal('favorites', 'global_settings')}>{t('common.settings')}</DropdownMenuItem>
-                        <DropdownMenuItem onSelect={() => useUIStore.getState().setHotkeyHelpOpen(true)}>{t('canvas.help_button')}</DropdownMenuItem>
-                        <DropdownMenuItem onSelect={() => useUIStore.getState().setPage('home')}>{t('common.home')}</DropdownMenuItem>
-                        <DropdownMenuSeparator className="bg-white/10" />
-                        <DropdownMenuItem className="text-red-300 focus:text-red-200" onSelect={() => setClearOpen(true)}>{t('common.clear_screen')}</DropdownMenuItem>
+                        <DropdownMenuItem className={appMenuItemClass} onSelect={toggleFullscreen}><FullscreenIcon />{fullscreenLabel}</DropdownMenuItem>
+                        <DropdownMenuSeparator className="mx-2" />
+                        <DropdownMenuItem className={appMenuItemClass} onSelect={() => useUIStore.getState().openModal('favorites', 'global_settings')}><Settings />{t('auth.account_and_sign_in')}</DropdownMenuItem>
+                        <DropdownMenuItem className={appMenuItemClass} onSelect={() => useUIStore.getState().openModal('favorites', 'global_settings')}><SlidersHorizontal />{t('common.settings')}</DropdownMenuItem>
+                        <DropdownMenuItem className={appMenuItemClass} onSelect={() => useUIStore.getState().setHotkeyHelpOpen(true)}><CircleHelp />{t('canvas.help_button')}</DropdownMenuItem>
+                        <DropdownMenuItem className={appMenuItemClass} onSelect={() => useUIStore.getState().setPage('home')}><ArrowLeft />{t('common.home')}</DropdownMenuItem>
+                        <DropdownMenuSeparator className="mx-2" />
+                        <DropdownMenuItem variant="destructive" className={appMenuItemClass} onSelect={() => setClearOpen(true)}><Trash2 />{t('common.clear_screen')}</DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>
             </nav>
 
             <RoomPalette open={paletteOpen} onOpenChange={setPaletteOpen} commands={commands} />
 
-            <AlertDialog open={clearOpen} onOpenChange={setClearOpen}>
-                <AlertDialogContent className="z-[60]">
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>{t('common.confirm_clear_title')}</AlertDialogTitle>
-                        <AlertDialogDescription>{t('common.confirm_clear_desc')}</AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
-                        <AlertDialogAction onClick={() => useStreamStore.getState().clearCanvasItems()} className="bg-red-500 hover:bg-red-600">
-                            {t('common.confirm')}
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+            <ClearCanvasConfirm
+                open={clearOpen}
+                onClose={() => setClearOpen(false)}
+                onConfirm={() => useStreamStore.getState().clearCanvasItems()}
+            />
         </>
     );
 };
@@ -251,8 +248,8 @@ function RemoveStreamItems() {
                 const item = canvasItems.find(it => it.type === 'stream' && it.contentId === id);
                 const st = streams.find(x => x.id === id);
                 return item ? (
-                    <DropdownMenuItem key={item.i} onSelect={() => removeRoomItem(item.i)}>
-                        {st?.displayName || st?.channelId || st?.videoId || String(id)}
+                    <DropdownMenuItem key={item.i} className={appMenuItemClass} onSelect={() => removeRoomItem(item.i)}>
+                        <span className="truncate">{st?.displayName || st?.channelId || st?.videoId || String(id)}</span>
                     </DropdownMenuItem>
                 ) : null;
             })}

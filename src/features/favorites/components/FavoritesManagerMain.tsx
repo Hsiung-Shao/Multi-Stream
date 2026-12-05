@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useUIStore } from '../../../store/useUIStore';
-import { Dialog, DialogContent, DialogTitle, DialogDescription } from '../../../components/ui/dialog';
+import { Dialog, DialogClose, DialogContent, DialogTitle, DialogDescription } from '../../../components/ui/dialog';
 import { useTranslation } from 'react-i18next';
 import { FavoritesSidebar, type FavoritesView } from './FavoritesSidebar';
 import { FavoritesToolbar } from './FavoritesToolbar';
@@ -19,13 +19,12 @@ import { twitchService } from '../../twitch/TwitchService';
 import { tagsService } from '../TagsService';
 import { favoritesLoader } from '../FavoritesLoader';
 import { logEvent } from '../../../utils/analytics';
-import { ScrollArea } from '../../../components/ui/scroll-area';
 import { Button } from '../../../components/ui/button';
 import { cn } from '../../../components/ui/utils';
 import { useFavorites } from '../../../hooks/useFavorites';
 import { useLastValue } from '../../../hooks/useLastValue';
 import { useTwitchAuth } from '../../../hooks/useTwitchAuth';
-import { Menu, Plus, RotateCw, Star } from 'lucide-react';
+import { Menu, Plus, RotateCw, Star, X } from 'lucide-react';
 import { useLiveStatusCheck } from '../useLiveStatusCheck';
 import { showLiveRefreshToast } from '../liveRefreshToast';
 
@@ -131,6 +130,8 @@ export function FavoritesManagerMain({ onClose }: FavoritesManagerMainProps) {
 
         return result;
     }, [favorites, activeFilter, searchQuery]);
+
+    const liveCount = useMemo(() => filteredFavorites.filter(f => f.isLive).length, [filteredFavorites]);
 
     // 批次操作只作用在看得到的勾選：切清單或搜尋後藏起來的勾選留著，但不會被一起刪掉或改掉
     const visibleSelected = useMemo(
@@ -254,6 +255,7 @@ export function FavoritesManagerMain({ onClose }: FavoritesManagerMainProps) {
     return (
         <Dialog open={true} onOpenChange={(open) => !open && onClose()}>
             <DialogContent
+                showCloseButton={false}
                 className="flex h-[80vh] max-h-[800px] w-full flex-col gap-0 overflow-hidden rounded-[14px] border-border bg-card p-0 shadow-2xl sm:max-w-5xl"
                 // 就地編輯的輸入框按 Esc 是取消編輯，不是關掉整個視窗
                 onEscapeKeyDown={(e) => { if (e.target instanceof HTMLElement && 'escLocal' in e.target.dataset) e.preventDefault(); }}
@@ -286,22 +288,22 @@ export function FavoritesManagerMain({ onClose }: FavoritesManagerMainProps) {
                         <button
                             type="button"
                             onClick={() => setSideOpen(true)}
-                            className="mx-4 mt-3 flex h-8 shrink-0 items-center gap-2 self-start rounded-lg border border-border px-3 text-[13px] text-foreground md:hidden"
+                            className="mx-4 mt-4 flex h-8 shrink-0 items-center gap-2 self-start rounded-lg border border-border px-3 text-[13px] text-foreground md:hidden"
                         >
                             <Menu className="size-4" />
                             {t(nav.view === 'settings' ? 'settings' : 'favoritesManager')}
                         </button>
 
                         {nav.view === 'list' && (
-                            <div className="flex min-h-0 flex-1 flex-col gap-3 px-4 pt-5 md:px-8">
-                                <ViewHeader title={filterTitle}>
+                            <div className="flex min-h-0 flex-1 flex-col">
+                                <ViewHeader title={filterTitle} meta={t('listMeta', { count: filteredFavorites.length, live: liveCount })}>
                                     {activeFilter === 'live' && (
-                                        <Button variant="outline" size="sm" onClick={handleCheckLiveStatus} disabled={isRefreshing}>
+                                        <Button variant="outline" size="sm" className="text-[13px]" onClick={handleCheckLiveStatus} disabled={isRefreshing}>
                                             <RotateCw className={cn('size-4', isRefreshing && 'animate-spin')} />
                                             {isRefreshing ? t('navbar:resolvingLive') : t('refreshLiveStatus')}
                                         </Button>
                                     )}
-                                    <Button size="sm" onClick={() => { setEditingFavorite(null); setIsAddDialogOpen(true); }}>
+                                    <Button size="sm" className="text-[13px]" onClick={() => { setEditingFavorite(null); setIsAddDialogOpen(true); }}>
                                         <Plus className="size-4" />
                                         {t('addFavorite')}
                                     </Button>
@@ -320,46 +322,40 @@ export function FavoritesManagerMain({ onClose }: FavoritesManagerMainProps) {
                                     tags={tags}
                                     favorites={favorites}
                                     onRefresh={loadData}
-                                />
-
-                                {/* [&>div>div]:!block:Radix ScrollArea viewport 內預設 display:table 的子層會被長收藏名稱撐寬,
-                                    導致卡片寬=內容寬、truncate 失效;改 block 讓卡片寬=viewport 寬,名稱才會正確省略 */}
-                                <ScrollArea className="min-h-0 flex-1 [&>div>div]:!block">
-                                    <div className="flex flex-col gap-2 pb-6">
-                                        {filteredFavorites.length > 0 ? (
-                                            filteredFavorites.map(fav => (
-                                                <FavoriteListItem
-                                                    key={fav.id}
-                                                    favorite={fav}
-                                                    categories={categories}
-                                                    tags={tags}
-                                                    isSelected={selectedIds.has(fav.id)}
-                                                    onSelect={handleSelect}
-                                                    onStartEdit={(f) => {
-                                                        setEditingFavorite(f);
-                                                        setIsAddDialogOpen(true);
-                                                    }}
-                                                    onDelete={(id) => setPendingDelete({ ids: [id], batch: false, fromEdit: false })}
-                                                    onLoad={handleLoad}
-                                                />
-                                            ))
-                                        ) : (
-                                            <div className="flex min-h-60 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border text-muted-foreground">
-                                                <Star className="size-6" />
-                                                <p className="text-sm">{t('noFavorites')}</p>
-                                            </div>
-                                        )}
-                                    </div>
-                                </ScrollArea>
+                                >
+                                    {filteredFavorites.length > 0 ? (
+                                        filteredFavorites.map(fav => (
+                                            <FavoriteListItem
+                                                key={fav.id}
+                                                favorite={fav}
+                                                categories={categories}
+                                                tags={tags}
+                                                isSelected={selectedIds.has(fav.id)}
+                                                onSelect={handleSelect}
+                                                onStartEdit={(f) => {
+                                                    setEditingFavorite(f);
+                                                    setIsAddDialogOpen(true);
+                                                }}
+                                                onDelete={(id) => setPendingDelete({ ids: [id], batch: false, fromEdit: false })}
+                                                onLoad={handleLoad}
+                                            />
+                                        ))
+                                    ) : (
+                                        <div className="flex min-h-60 flex-col items-center justify-center gap-3 px-4 text-center text-muted-foreground">
+                                            <Star className="size-8" />
+                                            <p className="text-sm">{t('noFavorites')}</p>
+                                        </div>
+                                    )}
+                                </FavoritesToolbar>
                             </div>
                         )}
 
                         {nav.view === 'categories' && (
-                            <CategoryManagerView categories={categories} onChanged={loadData} onDeleted={resetFilterIf} />
+                            <CategoryManagerView categories={categories} favorites={favorites} onChanged={loadData} onDeleted={resetFilterIf} />
                         )}
 
                         {nav.view === 'tags' && (
-                            <TagManagerView tags={tags} onChanged={loadData} onDeleted={(id) => resetFilterIf(`tag:${id}`)} />
+                            <TagManagerView tags={tags} favorites={favorites} onChanged={loadData} onDeleted={(id) => resetFilterIf(`tag:${id}`)} />
                         )}
 
                         {nav.view === 'layouts' && <LayoutManagerSection />}
@@ -375,6 +371,13 @@ export function FavoritesManagerMain({ onClose }: FavoritesManagerMainProps) {
                         )}
                     </div>
                 </div>
+
+                {/* 視窗關閉鈕：32px，中心與各畫面標題列對齊（ViewHeader 與設定各頁都在右側留位置） */}
+                <DialogClose asChild>
+                    <Button variant="ghost" size="icon" className="absolute right-4 top-4 size-8 text-muted-foreground" aria-label={t('common:common.close')} title={t('common:common.close')}>
+                        <X className="size-4" />
+                    </Button>
+                </DialogClose>
 
                 <AddFavoriteDialog
                     open={isAddDialogOpen}

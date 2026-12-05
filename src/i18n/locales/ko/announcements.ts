@@ -10,6 +10,7 @@ const announcements = {
     'poll.alreadyVoted': '이미 투표하셨습니다',
     'poll.results': '현재 결과',
     'poll.totalVotes': '총 {{count}}표',
+    'poll.voteCount': '{{n}}표 ({{percent}}%)',
     'poll.singleSelect': '하나의 옵션을 선택하세요',
     'poll.multiSelect': '복수 선택 가능',
     'poll.submitError': '제출에 실패했습니다. 나중에 다시 시도해 주세요',

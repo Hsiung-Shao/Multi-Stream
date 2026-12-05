@@ -1,13 +1,7 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '../../components/ui/dialog';
+import { Dialog } from '../../components/ui/dialog';
+import { AppDialogBody, AppDialogContent, AppDialogFooter, AppDialogHeader } from '../../components/ui/app-dialog';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
@@ -32,32 +26,26 @@ export const SaveLayoutDialog: React.FC<SaveLayoutDialogProps> = ({ open, onOpen
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-[425px]">
-                <DialogHeader>
-                    <DialogTitle>{t('common.save_layout')}</DialogTitle>
-                    <DialogDescription>
-                        {t('layout.save_dialog_desc')}
-                    </DialogDescription>
-                </DialogHeader>
-                <div className="grid gap-4 py-4">
-                    <div className="grid grid-cols-4 items-center gap-4">
-                        <Label htmlFor="name" className="text-right">
-                            {t('layout.save_dialog_name')}
-                        </Label>
+            <AppDialogContent>
+                <AppDialogHeader title={t('common.save_layout')} description={t('layout.save_dialog_desc')} />
+                <AppDialogBody>
+                    <div className="flex flex-col gap-1.5">
+                        <Label htmlFor="name" className="text-[13px]">{t('layout.save_dialog_name')}</Label>
                         <Input
                             id="name"
                             value={name}
                             onChange={(e) => setName(e.target.value)}
-                            className="col-span-3"
+                            className="border-border bg-background"
                             placeholder={t('layout.save_dialog_placeholder')}
+                            autoFocus
                         />
                     </div>
-                </div>
-                <DialogFooter>
-                    <Button variant="outline" onClick={() => onOpenChange(false)}>{t('common.cancel')}</Button>
-                    <Button onClick={handleSave} disabled={!name.trim()}>{t('common.save')}</Button>
-                </DialogFooter>
-            </DialogContent>
+                </AppDialogBody>
+                <AppDialogFooter>
+                    <Button size="sm" variant="outline" className="text-[13px]" onClick={() => onOpenChange(false)}>{t('common.cancel')}</Button>
+                    <Button size="sm" className="text-[13px]" onClick={handleSave} disabled={!name.trim()}>{t('common.save')}</Button>
+                </AppDialogFooter>
+            </AppDialogContent>
         </Dialog>
     );
 };

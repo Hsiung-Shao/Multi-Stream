@@ -14,22 +14,17 @@
 
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ClipboardList, X } from 'lucide-react';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '../../components/ui/dialog';
+import { X } from 'lucide-react';
+import { Dialog, DialogDescription } from '../../components/ui/dialog';
+import { AppDialogBody, AppDialogContent, AppDialogFooter, AppDialogHeader } from '../../components/ui/app-dialog';
+import { fieldClass, focusBodyOnOpen } from '../../components/ui/app-form';
 import { Button } from '../../components/ui/button';
+import { cn } from '../../components/ui/utils';
 import { Input } from '../../components/ui/input';
 import { RadioGroup, RadioGroupItem } from '../../components/ui/radio-group';
 import { Checkbox } from '../../components/ui/checkbox';
 import { Textarea } from '../../components/ui/textarea';
 import { Label } from '../../components/ui/label';
-import { ScrollArea } from '../../components/ui/scroll-area';
 import { setFlag } from './storage';
 import { getOrCreateDeviceId } from './deviceId';
 import { submitAnnouncementResponse } from './api';
@@ -60,6 +55,8 @@ function isSurveyPayload(p: unknown): p is SurveyPayload {
 }
 
 type AnswerMap = Record<string, string[] | string>; // qId → option_ids[] 或 text
+
+const optionRowClass = 'flex min-h-9 cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1 hover:bg-muted';
 
 const TEXT_MAX_LEN = 2000;
 const OTHER_TEXT_MAX_LEN = 500; // 對齊 functions/lib/announcements.js OTHER_TEXT_MAX_LEN
@@ -116,7 +113,7 @@ export function AnnouncementSurveyChip({
             value={otherTexts[qId] ?? ''}
             onChange={(e) => setOtherText(qId, e.target.value)}
             maxLength={OTHER_TEXT_MAX_LEN}
-            className="ml-7 w-auto h-8 text-sm"
+            className={cn(fieldClass, 'h-9')}
         />
     );
 
@@ -204,182 +201,174 @@ export function AnnouncementSurveyChip({
 
     return (
         <>
-            <button
-                type="button"
-                onClick={() => setOpen(true)}
-                className={`${chipClassName} flex items-center gap-2 rounded-full bg-primary text-primary-foreground shadow-lg pl-4 pr-2 py-2 text-sm hover:bg-primary/90 transition-colors max-w-[calc(100vw-2rem)]`}
-                aria-label={announcement.title}
-            >
-                <ClipboardList className="size-4 shrink-0" />
-                <span className="truncate">
+            {/* 開啟與「不再顯示」是兩顆並排的按鈕（按鈕裡不能再包按鈕） */}
+            <div className={`${chipClassName} inline-flex h-10 w-fit max-w-[calc(100vw-2rem)] items-center rounded-full border border-border bg-card pr-1 text-[13px] text-foreground shadow-lg`}>
+                <button
+                    type="button"
+                    onClick={() => setOpen(true)}
+                    className="h-full min-w-0 truncate rounded-full pl-4 pr-2 hover:text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    aria-label={announcement.title}
+                >
                     {t('survey.openButton', '我們有問題想問你')}
-                </span>
-                <span
-                    role="button"
-                    tabIndex={0}
+                </button>
+                <Button
+                    variant="ghost"
+                    size="icon"
+                    className="size-8 shrink-0 rounded-full text-muted-foreground"
                     aria-label={t('dontShowAgain', '不再顯示')}
-                    className="ml-1 inline-flex items-center justify-center rounded-full p-1 hover:bg-primary-foreground/20"
-                    onClick={(e) => {
-                        e.stopPropagation();
-                        dismissChip();
-                    }}
-                    onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault();
-                            dismissChip();
-                        }
-                    }}
+                    title={t('dontShowAgain', '不再顯示')}
+                    onClick={dismissChip}
                 >
                     <X className="size-3.5" />
-                </span>
-            </button>
+                </Button>
+            </div>
 
             <Dialog open={open} onOpenChange={handleOpenChange}>
-                {/* 用 grid rows 約束中段高度讓 ScrollArea 可捲,題目多時 Header/Footer 固定 */}
-                <DialogContent className="sm:max-w-lg max-h-[85vh] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden">
-                    <DialogHeader>
-                        <DialogTitle>{announcement.title}</DialogTitle>
-                    </DialogHeader>
+                <AppDialogContent
+                    className="sm:max-w-[480px]"
+                    onOpenAutoFocus={focusBodyOnOpen}
+                    {...(announcement.body && !done ? {} : { 'aria-describedby': undefined })}
+                >
+                    {/* 填完後只剩「謝謝填寫」與關閉 */}
+                    <AppDialogHeader title={done ? t('survey.thanks', '謝謝填寫') : announcement.title} />
 
-                    {/* body 放進捲動區:header 是 auto row 不可捲,長 body 會把中段壓到 0、footer 被裁 */}
-                    <ScrollArea className="-mr-3 pr-3">
-                    {announcement.body && (
-                        <DialogDescription className="whitespace-pre-line mb-4">
-                            {announcement.body}
-                        </DialogDescription>
+                    {!done && (
+                        <AppDialogBody>
+                            {/* 內文放在捲動區:標題列不可捲,長內文放那裡會把題目擠到看不見 */}
+                            {announcement.body && (
+                                <DialogDescription className="whitespace-pre-line break-words text-[13px]">
+                                    {announcement.body}
+                                </DialogDescription>
+                            )}
+                            <div className="flex flex-col gap-5">
+                                {questions.map((q, idx) => {
+                                    const qid = `survey-${announcement.id}-${q.id}`;
+                                    return (
+                                        <div key={q.id} className="flex flex-col gap-2">
+                                            <Label htmlFor={qid} className="flex flex-col items-start gap-1 text-[13px] leading-5">
+                                                <span className="text-xs font-normal text-muted-foreground">
+                                                    {t('survey.questionCount', '第 {{current}} / {{total}} 題', {
+                                                        current: idx + 1,
+                                                        total: questions.length,
+                                                    })}
+                                                </span>
+                                                <span className="break-words">{q.label}</span>
+                                            </Label>
+
+                                            {q.type === 'text' && (
+                                                <Textarea
+                                                    className={fieldClass}
+                                                    id={qid}
+                                                    placeholder={t('survey.textPlaceholder', '請在此輸入你的回答…')}
+                                                    value={typeof answers[q.id] === 'string' ? (answers[q.id] as string) : ''}
+                                                    onChange={(e) => setText(q.id, e.target.value)}
+                                                    maxLength={TEXT_MAX_LEN}
+                                                    rows={3}
+                                                />
+                                            )}
+
+                                            {q.type === 'single' && (
+                                                <RadioGroup
+                                                    value={
+                                                        Array.isArray(answers[q.id]) && (answers[q.id] as string[]).length > 0
+                                                            ? (answers[q.id] as string[])[0]
+                                                            : ''
+                                                    }
+                                                    onValueChange={(v: string) => setSingle(q.id, v)}
+                                                    className="grid grid-cols-1 gap-0.5"
+                                                >
+                                                    {(q.options ?? []).map((opt) => {
+                                                        const oid = `${qid}-${opt.id}`;
+                                                        const selected =
+                                                            Array.isArray(answers[q.id]) &&
+                                                            (answers[q.id] as string[]).includes(opt.id);
+                                                        return (
+                                                            <div key={opt.id} className="grid gap-1.5">
+                                                                <label
+                                                                    htmlFor={oid}
+                                                                    className={optionRowClass}
+                                                                >
+                                                                    <RadioGroupItem value={opt.id} id={oid} className="data-[state=checked]:border-primary" />
+                                                                    <span className="min-w-0 break-words text-[13px]">{opt.label}</span>
+                                                                </label>
+                                                                {opt.is_other === true && selected && renderOtherInput(q.id)}
+                                                            </div>
+                                                        );
+                                                    })}
+                                                </RadioGroup>
+                                            )}
+
+                                            {q.type === 'multi' && (
+                                                <div className="grid grid-cols-1 gap-0.5">
+                                                    {(q.options ?? []).map((opt) => {
+                                                        const checked =
+                                                            Array.isArray(answers[q.id]) &&
+                                                            (answers[q.id] as string[]).includes(opt.id);
+                                                        const oid = `${qid}-${opt.id}`;
+                                                        return (
+                                                            <div key={opt.id} className="grid gap-1.5">
+                                                                <label
+                                                                    htmlFor={oid}
+                                                                    className={optionRowClass}
+                                                                >
+                                                                    <Checkbox
+                                                                        id={oid}
+                                                                        checked={checked}
+                                                                        onCheckedChange={() => toggleMulti(q.id, opt.id)}
+                                                                    />
+                                                                    <span className="min-w-0 break-words text-[13px]">{opt.label}</span>
+                                                                </label>
+                                                                {opt.is_other === true && checked && renderOtherInput(q.id)}
+                                                            </div>
+                                                        );
+                                                    })}
+                                                </div>
+                                            )}
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        </AppDialogBody>
                     )}
-                    {done ? (
-                        <div className="py-8 text-center">
-                            <p className="text-base font-medium">
-                                {t('survey.thanks', '謝謝填寫')}
-                            </p>
-                        </div>
-                    ) : (
-                        <div className="flex flex-col gap-5">
-                            {questions.map((q, idx) => {
-                                const qid = `survey-${announcement.id}-${q.id}`;
-                                return (
-                                    <div key={q.id} className="flex flex-col gap-2">
-                                        <Label htmlFor={qid} className="text-sm">
-                                            <span className="text-muted-foreground text-xs mr-2">
-                                                {t('survey.questionCount', '第 {{current}} / {{total}} 題', {
-                                                    current: idx + 1,
-                                                    total: questions.length,
-                                                })}
-                                            </span>
-                                            <span>{q.label}</span>
-                                        </Label>
 
-                                        {q.type === 'text' && (
-                                            <Textarea
-                                                id={qid}
-                                                placeholder={t('survey.textPlaceholder', '請在此輸入你的回答…')}
-                                                value={typeof answers[q.id] === 'string' ? (answers[q.id] as string) : ''}
-                                                onChange={(e) => setText(q.id, e.target.value)}
-                                                maxLength={TEXT_MAX_LEN}
-                                                rows={3}
-                                            />
-                                        )}
-
-                                        {q.type === 'single' && (
-                                            <RadioGroup
-                                                value={
-                                                    Array.isArray(answers[q.id]) && (answers[q.id] as string[]).length > 0
-                                                        ? (answers[q.id] as string[])[0]
-                                                        : ''
-                                                }
-                                                onValueChange={(v: string) => setSingle(q.id, v)}
-                                                className="grid gap-1.5"
-                                            >
-                                                {(q.options ?? []).map((opt) => {
-                                                    const oid = `${qid}-${opt.id}`;
-                                                    const selected =
-                                                        Array.isArray(answers[q.id]) &&
-                                                        (answers[q.id] as string[]).includes(opt.id);
-                                                    return (
-                                                        <div key={opt.id} className="grid gap-1.5">
-                                                            <label
-                                                                htmlFor={oid}
-                                                                className="flex items-center gap-3 rounded-md border border-border p-2.5 cursor-pointer hover:bg-accent/40"
-                                                            >
-                                                                <RadioGroupItem value={opt.id} id={oid} />
-                                                                <span className="text-sm">{opt.label}</span>
-                                                            </label>
-                                                            {opt.is_other === true && selected && renderOtherInput(q.id)}
-                                                        </div>
-                                                    );
-                                                })}
-                                            </RadioGroup>
-                                        )}
-
-                                        {q.type === 'multi' && (
-                                            <div className="grid gap-1.5">
-                                                {(q.options ?? []).map((opt) => {
-                                                    const checked =
-                                                        Array.isArray(answers[q.id]) &&
-                                                        (answers[q.id] as string[]).includes(opt.id);
-                                                    const oid = `${qid}-${opt.id}`;
-                                                    return (
-                                                        <div key={opt.id} className="grid gap-1.5">
-                                                            <label
-                                                                htmlFor={oid}
-                                                                className="flex items-center gap-3 rounded-md border border-border p-2.5 cursor-pointer hover:bg-accent/40"
-                                                            >
-                                                                <Checkbox
-                                                                    id={oid}
-                                                                    checked={checked}
-                                                                    onCheckedChange={() => toggleMulti(q.id, opt.id)}
-                                                                />
-                                                                <span className="text-sm">{opt.label}</span>
-                                                            </label>
-                                                            {opt.is_other === true && checked && renderOtherInput(q.id)}
-                                                        </div>
-                                                    );
-                                                })}
-                                            </div>
-                                        )}
-                                    </div>
-                                );
-                            })}
-
+                    {/* 提示/錯誤放捲動區外(按鈕列上方),送出失敗時使用者一定看得到 */}
+                    {!done && (errorMsg || !canSubmit) && (
+                        <div className="flex shrink-0 flex-col gap-1 px-5 pt-3">
+                            {errorMsg && (
+                                <p className="text-[13px] text-red-600 dark:text-red-400" role="alert">
+                                    {errorMsg}
+                                </p>
+                            )}
+                            {!canSubmit && (
+                                <p className="text-xs text-muted-foreground">
+                                    {t('survey.requiredHint', '請完成所有題目後再送出')}
+                                </p>
+                            )}
                         </div>
                     )}
-                    </ScrollArea>
-
-                    {/* 提示/錯誤放捲動區外(footer 上方),送出失敗時使用者一定看得到 */}
-                    <div className="flex flex-col gap-2">
-                        {!done && errorMsg && (
-                            <p className="text-xs text-destructive" role="alert">
-                                {errorMsg}
-                            </p>
-                        )}
-                        {!done && !canSubmit && (
-                            <p className="text-xs text-muted-foreground">
-                                {t('survey.requiredHint', '請完成所有題目後再送出')}
-                            </p>
-                        )}
-                        <DialogFooter>
+                    <AppDialogFooter>
                         {done ? (
-                            <Button onClick={() => handleOpenChange(false)}>
+                            <Button size="sm" className="text-[13px]" onClick={() => handleOpenChange(false)}>
                                 {t('close', '關閉')}
                             </Button>
                         ) : (
                             <>
                                 <Button
                                     variant="outline"
+                                    size="sm"
+                                    className="text-[13px]"
                                     onClick={() => handleOpenChange(false)}
                                     disabled={submitting}
                                 >
                                     {t('cancel', '取消')}
                                 </Button>
-                                <Button onClick={handleSubmit} disabled={!canSubmit || submitting}>
+                                <Button size="sm" className="text-[13px]" onClick={handleSubmit} disabled={!canSubmit || submitting}>
                                     {submitting ? t('loading', '處理中…') : t('submit', '送出')}
                                 </Button>
                             </>
                         )}
-                        </DialogFooter>
-                    </div>
-                </DialogContent>
+                    </AppDialogFooter>
+                </AppDialogContent>
             </Dialog>
         </>
     );

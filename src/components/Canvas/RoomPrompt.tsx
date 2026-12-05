@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useUIStore } from '../../store/useUIStore';
 import { track } from '../../utils/analytics';
 import { applyRoomLayout } from '../Navigation/roomActions';
+import { Button } from '../ui/button';
 import { CANVAS_TOUR_DONE_KEY } from './CanvasTour';
 
 const tourDone = () => {
@@ -44,18 +45,19 @@ export const RoomPrompt = () => {
         <div
             role="dialog"
             aria-labelledby="room-prompt-title"
+            aria-describedby="room-prompt-desc"
             // z-[45]：要低於 Dialog（z-50），否則會蓋住設定視窗右上角的按鈕
-            className="fixed top-4 right-4 z-[45] w-[340px] max-w-[calc(100%-32px)] rounded-xl border border-violet-500/60 bg-[#0f1119]/97 p-4 text-white shadow-[0_18px_50px_rgba(0,0,0,0.6)]"
+            className="dark fixed top-4 right-4 z-[45] w-[352px] max-w-[calc(100%-32px)] rounded-[14px] border border-border bg-card px-5 py-4 text-foreground shadow-2xl"
         >
-            <h2 id="room-prompt-title" className="text-sm font-semibold">{t('room.prompt_title')}</h2>
-            <p className="mt-1.5 text-xs leading-relaxed text-white/70">{t('room.prompt_desc')}</p>
-            <div className="mt-3 flex gap-2">
-                <button type="button" onClick={accept} className="h-9 px-3 rounded-lg bg-violet-600 hover:bg-violet-500 text-xs font-semibold">
-                    {t('room.prompt_accept')}
-                </button>
-                <button type="button" onClick={dismiss} className="h-9 px-3 rounded-lg border border-white/15 hover:bg-white/10 text-xs">
+            <h2 id="room-prompt-title" className="text-base font-semibold leading-6">{t('room.prompt_title')}</h2>
+            <p id="room-prompt-desc" className="mt-1 text-[13px] leading-5 text-muted-foreground">{t('room.prompt_desc')}</p>
+            <div className="mt-4 flex flex-wrap justify-end gap-2">
+                <Button variant="outline" size="sm" className="text-[13px]" onClick={dismiss}>
                     {t('room.prompt_dismiss')}
-                </button>
+                </Button>
+                <Button size="sm" className="text-[13px]" onClick={accept}>
+                    {t('room.prompt_accept')}
+                </Button>
             </div>
         </div>
     );

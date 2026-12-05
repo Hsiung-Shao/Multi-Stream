@@ -2,6 +2,7 @@ import { useEffect, useCallback } from 'react';
 import { useUIStore } from '../store/useUIStore';
 import { useStreamStore } from '../store/useStreamStore';
 import { LayoutType } from '../utils/layoutUtils';
+import { isConfirmDialogOpen } from '../utils/confirmOpen';
 
 export const useHotkeys = () => {
     // Stores
@@ -41,6 +42,12 @@ export const useHotkeys = () => {
 
         const key = e.key.toLowerCase();
         // const code = e.code; // Unused
+
+        // 確認框開著：快捷鍵不在框後面動作（Esc 由彈窗自己處理）；仍擋掉瀏覽器的存檔／搜尋
+        if (isConfirmDialogOpen()) {
+            if (e.ctrlKey && ['s', 'k', 'm', '/'].includes(key)) e.preventDefault();
+            return;
+        }
 
         // Global Shortcuts
 

@@ -12,7 +12,7 @@ const tags = {
   'tagList': '태그 목록',
   'isLive': '방송 중',
   'noTagsSelected': '태그가 선택되지 않음',
-  'editTagMode': '편집 모드 (위의 표를 수정하고 업데이트 클릭)',
+  'editTagMode': '태그 편집 중 (위 항목을 수정한 뒤 저장을 클릭)',
   'tags': '태그',
   'noTags': '태그가 없습니다. "태그 추가"에서 만들 수 있습니다',
 };

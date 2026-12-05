@@ -3,7 +3,7 @@ import type { ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
     Search, Plus, Layout, Tv, Tv2, Star, FolderHeart, Maximize, Minimize, Trash2, Home, Settings,
-    LayoutGrid, MessageSquare, ArrowLeft, ChevronLeft, ChevronRight, ExternalLink, AlertTriangle, Share2, CircleHelp,
+    LayoutGrid, MessageSquare, ArrowLeft, ChevronLeft, ChevronRight, ExternalLink, Share2, CircleHelp,
 } from 'lucide-react';
 import { useUIStore } from '../../store/useUIStore';
 import { useStreamStore } from '../../store/useStreamStore';
@@ -13,17 +13,7 @@ import { IslandFavoritesMenu } from './IslandFavoritesMenu';
 import { IslandLayoutPicker } from './IslandLayoutPicker';
 import { MediaControlPanel } from './MediaControlPanel';
 import { ScrollArea } from '../ui/scroll-area';
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-    AlertDialogTrigger,
-} from '../ui/alert-dialog';
+import { ClearCanvasConfirm } from './ClearCanvasConfirm';
 import { FN, ISLAND_PANEL_STYLE, islandHeaderChipStyle } from './islandTokens';
 
 // 凸起三段尺寸(對照 mockup 已驗證過的比例)
@@ -35,7 +25,7 @@ const SIZE_PX: Record<'sm' | 'md' | 'lg', { w: number; h: number; icon: number }
 
 type ViewKey = 'list' | 'search' | 'add' | 'layout' | 'media';
 
-// 清單列(圖示 chip + 標籤 + 尾端標記);用 forwardRef + rest 展開讓 Radix asChild(AlertDialogTrigger / PopoverTrigger)
+// 清單列(圖示 chip + 標籤 + 尾端標記);用 forwardRef + rest 展開讓 Radix asChild(PopoverTrigger)
 // 能正確轉發 props/ref,對齊 DynamicIsland.tsx 裡 IslandBtn 的既有寫法。
 const FunctionRow = forwardRef<
     HTMLButtonElement,
@@ -99,6 +89,7 @@ export const DynamicIslandEdgeDock = () => {
     const [, setFavMenuOpen] = useState(false);
     const [, setSaveDialogOpen] = useState(false);
     const [clearDialogOpen, setClearDialogOpen] = useState(false);
+    const clearRowRef = useRef<HTMLButtonElement>(null);
 
     const dragState = useRef({ dragging: false, moved: false, startX: 0, startY: 0, startYPercent: 0 });
     const dims = SIZE_PX[size];
@@ -266,48 +257,22 @@ export const DynamicIslandEdgeDock = () => {
                                     label={isFullscreen ? (t('common.exit_fullscreen') || '退出全螢幕') : (t('common.fullscreen') || '全螢幕')}
                                     onClick={toggleFullscreen}
                                 />
-                                <AlertDialog open={clearDialogOpen} onOpenChange={setClearDialogOpen}>
-                                    <AlertDialogTrigger asChild>
-                                        <FunctionRow
-                                            icon={Trash2}
-                                            color={FN.clear.c}
-                                            label={t('common.clear_screen') || '清空畫面'}
-                                            trailing={<span className="text-xs font-bold" style={{ color: FN.clear.c }}>!</span>}
-                                        />
-                                    </AlertDialogTrigger>
-                                    <AlertDialogContent className="z-[60]">
-                                        <AlertDialogHeader>
-                                            <div className="flex items-center gap-3">
-                                                <span
-                                                    className="flex items-center justify-center shrink-0"
-                                                    style={{
-                                                        width: 40,
-                                                        height: 40,
-                                                        borderRadius: 11,
-                                                        background: 'rgba(248,113,113,0.14)',
-                                                        color: '#f87171',
-                                                        boxShadow: 'inset 0 0 0 1px rgba(248,113,113,0.35)',
-                                                    }}
-                                                >
-                                                    <AlertTriangle size={20} />
-                                                </span>
-                                                <AlertDialogTitle>{t('common.confirm_clear_title') || '確定要清空所有視窗嗎？'}</AlertDialogTitle>
-                                            </div>
-                                            <AlertDialogDescription>
-                                                {t('common.confirm_clear_desc') || '此動作將會移除畫布上所有的直播視窗與聊天室。'}
-                                            </AlertDialogDescription>
-                                        </AlertDialogHeader>
-                                        <AlertDialogFooter>
-                                            <AlertDialogCancel>{t('common.cancel') || '取消'}</AlertDialogCancel>
-                                            <AlertDialogAction
-                                                onClick={() => clearCanvasItems()}
-                                                className="bg-red-500 hover:bg-red-600"
-                                            >
-                                                {t('common.confirm') || '確定清空'}
-                                            </AlertDialogAction>
-                                        </AlertDialogFooter>
-                                    </AlertDialogContent>
-                                </AlertDialog>
+                                <FunctionRow
+                                    ref={clearRowRef}
+                                    icon={Trash2}
+                                    color={FN.clear.c}
+                                    label={t('common.clear_screen') || '清空畫面'}
+                                    trailing={<span className="text-xs font-bold" style={{ color: FN.clear.c }}>!</span>}
+                                    aria-haspopup="dialog"
+                                    aria-expanded={clearDialogOpen}
+                                    onClick={() => setClearDialogOpen(true)}
+                                />
+                                <ClearCanvasConfirm
+                                    open={clearDialogOpen}
+                                    onClose={() => setClearDialogOpen(false)}
+                                    onConfirm={() => clearCanvasItems()}
+                                    returnFocusRef={clearRowRef}
+                                />
 
                                 <div className="my-1 border-t border-white/[0.08]" />
 

@@ -3,23 +3,14 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { Button } from '../../components/ui/button';
 import { Switch } from '../../components/ui/switch';
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from '../../components/ui/alert-dialog';
+import { AppConfirmDialog, dangerGhostClass } from '../../components/ui/app-dialog';
 import { CONSENT_CHANGE_EVENT, isTrackingEnabled, logEvent, setTrackingConsent } from '../../utils/analytics';
 import { loadAdSense } from '../../utils/adsense';
 import { useFavorites } from '../../hooks/useFavorites';
 import { useBackupActions } from '../favorites/components/BackupSection';
 import { BatchImportSection } from '../favorites/components/BatchImportSection';
 import { TwitchImportPanel } from '../favorites/components/TwitchImportPanel';
-import { Card, Group, Row, SegmentedControl } from './settingsUi';
+import { Line, Lines, Section, SegmentedControl } from './settingsUi';
 import type { ImportSource } from './settingsCategories';
 
 /** 分析與廣告 Cookie 的同意：跟 Cookie 橫幅同一份設定，隨時可改 */
@@ -32,13 +23,13 @@ function CookieRow() {
         return () => window.removeEventListener(CONSENT_CHANGE_EVENT, sync);
     }, []);
     return (
-        <Row label={t('cookie.settings_label')} desc={t('cookie.settings_desc')}>
+        <Line label={t('cookie.settings_label')} desc={t('cookie.settings_desc')}>
             <Switch
                 aria-label={t('cookie.settings_label')}
                 checked={on}
                 onCheckedChange={(v: boolean) => { setTrackingConsent(v); if (v) loadAdSense(); }}
             />
-        </Row>
+        </Line>
     );
 }
 
@@ -48,8 +39,7 @@ function ClearAllDataRow() {
     const [open, setOpen] = useState(false);
     const [clearing, setClearing] = useState(false);
 
-    const handleConfirm = async (e: React.MouseEvent) => {
-        e.preventDefault(); // 清除完成前不要讓 AlertDialogAction 關閉對話框
+    const handleConfirm = async () => {
         setClearing(true);
         logEvent('FavoritesSettings', 'clear_all_data');
         try {
@@ -61,37 +51,23 @@ function ClearAllDataRow() {
     };
 
     return (
-        <Row label={t('favorites:settings.clear_all_data')} desc={t('favorites:settings.clear_all_data_desc')}>
-            <AlertDialog open={open} onOpenChange={(v) => { if (!clearing) setOpen(v); }}>
-                <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setOpen(true)}
-                    className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                >
-                    {t('favorites:settings.clear_all_data_button')}
-                </Button>
-                <AlertDialogContent className="border-border bg-card text-foreground">
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>{t('favorites:settings.clear_all_data_confirm_title')}</AlertDialogTitle>
-                        <AlertDialogDescription className="text-muted-foreground">
-                            {t('favorites:settings.clear_all_data_confirm_desc')}
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel disabled={clearing}>{t('common:common.cancel')}</AlertDialogCancel>
-                        <AlertDialogAction
-                            onClick={handleConfirm}
-                            disabled={clearing}
-                            className="bg-destructive text-white hover:bg-destructive/90"
-                        >
-                            {t('favorites:settings.clear_all_data_button')}
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
-        </Row>
+        <Line label={t('favorites:settings.clear_all_data')} desc={t('favorites:settings.clear_all_data_desc')}>
+            <Button type="button" variant="outline" size="sm" onClick={() => setOpen(true)} className={dangerGhostClass}>
+                {t('favorites:settings.clear_all_data_button')}
+            </Button>
+            {/* 清除中不能關閉；完成後整頁重新載入 */}
+            <AppConfirmDialog
+                open={open}
+                title={t('favorites:settings.clear_all_data_confirm_title')}
+                description={t('favorites:settings.clear_all_data_confirm_desc')}
+                confirmLabel={t('favorites:settings.clear_all_data_button')}
+                cancelLabel={t('common:common.cancel')}
+                keepOpenOnConfirm
+                pending={clearing}
+                onConfirm={() => { void handleConfirm(); }}
+                onCancel={() => setOpen(false)}
+            />
+        </Line>
     );
 }
 
@@ -112,10 +88,11 @@ export function DataPane({ source, onSource, onImported, autoLoadFollows }: Data
     });
 
     return (
-        <div className="flex flex-col gap-6">
-            <Group title={t('favorites:io.import_title')}>
-                <div className="mb-1">
+        <div className="divide-y divide-border">
+            <Section title={t('favorites:io.import_title')}>
+                <div className="mb-3">
                     <SegmentedControl
+                        fill
                         label={t('favorites:io.source')}
                         value={source}
                         onChange={onSource}
@@ -147,15 +124,15 @@ export function DataPane({ source, onSource, onImported, autoLoadFollows }: Data
                         </Button>
                     </div>
                 )}
-            </Group>
+            </Section>
 
-            <Group title={t('favorites:io.export_title')}>
-                <Card>
-                    <Row label={t('favorites:export')} desc={t('favorites:backup.export_desc')}>
+            <Section title={t('favorites:io.export_title')}>
+                <Lines>
+                    <Line label={t('favorites:export')} desc={t('favorites:backup.export_desc')}>
                         <Button type="button" variant="outline" size="sm" onClick={handleExportJSON}>{t('favorites:export')}</Button>
-                    </Row>
+                    </Line>
                     {switchBackups.map(b => (
-                        <Row
+                        <Line
                             key={b.key}
                             label={t('favorites:backup.switch_title')}
                             desc={`${new Date(b.savedAt).toLocaleString()} · ${t('favorites:backup.switch_count', { count: b.favoritesCount })}`}
@@ -163,17 +140,17 @@ export function DataPane({ source, onSource, onImported, autoLoadFollows }: Data
                             <Button type="button" variant="outline" size="sm" onClick={() => handleMergeSwitchBackup(b)}>
                                 {t('favorites:backup.switch_merge')}
                             </Button>
-                        </Row>
+                        </Line>
                     ))}
-                </Card>
-            </Group>
+                </Lines>
+            </Section>
 
-            <Group title={t('favorites:io.device_title')}>
-                <Card>
+            <Section title={t('favorites:io.device_title')}>
+                <Lines>
                     <CookieRow />
                     <ClearAllDataRow />
-                </Card>
-            </Group>
+                </Lines>
+            </Section>
         </div>
     );
 }

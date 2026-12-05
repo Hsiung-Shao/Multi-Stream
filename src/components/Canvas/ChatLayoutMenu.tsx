@@ -5,13 +5,15 @@
  * 收合後焦點交給右緣的展開標籤；從標籤展開回來時焦點回到這顆按鈕（見 chatFocusIntent）。
  */
 import { memo, useCallback, useEffect, useRef } from 'react';
-import { ArrowLeftRight, PanelRightClose } from 'lucide-react';
+import { ArrowLeftRight, Check } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useStreamStore } from '../../store/useStreamStore';
 import { CHAT_WIDTH_STEPS } from '../../utils/layoutPresets';
 import { chatsCollapsed, hasBottomChat } from '../../utils/canvasItemOps';
 import { requestChatFocus, consumeChatFocus } from './chatFocusIntent';
 import { Button } from '../ui/button';
+import { appMenuClass, appMenuItemClass } from '../ui/app-dialog';
+import { cn } from '../ui/utils';
 import {
     DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem,
     DropdownMenuSeparator, DropdownMenuTrigger,
@@ -19,6 +21,9 @@ import {
 
 // 工具列本身是拖曳把手：擋掉 pointerdown，點選單時才不會順手拖動視窗
 const stopPointerDown = (e: React.PointerEvent) => e.stopPropagation();
+
+// 目前寬度：主色底＋右側打勾（蓋掉 RadioItem 內建的左側圓點）
+const levelItemClass = cn(appMenuItemClass, 'group pl-2 [&>span:first-child]:hidden data-[state=checked]:bg-purple-500/15 data-[state=checked]:text-primary-text');
 
 const LEVEL_KEY = {
     3: 'canvas.chat_width_narrow',
@@ -70,17 +75,17 @@ export const ChatLayoutMenu = memo(function ChatLayoutMenu() {
                     <ArrowLeftRight size={12} />
                 </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="z-[120] min-w-36 border-white/10 bg-slate-900 text-white">
+            <DropdownMenuContent align="end" className={cn('dark', appMenuClass, 'z-[120] min-w-[264px] max-w-[calc(100vw-16px)]')}>
                 <DropdownMenuRadioGroup value={String(width)} onValueChange={setWidth}>
                     {CHAT_WIDTH_STEPS.map(w => (
-                        <DropdownMenuRadioItem key={w} value={String(w)} className="text-xs focus:bg-white/10 focus:text-white">
-                            {t(levelKey[w])}
+                        <DropdownMenuRadioItem key={w} value={String(w)} className={levelItemClass}>
+                            <span className="flex-1">{t(levelKey[w])}</span>
+                            <Check aria-hidden className="size-4 opacity-0 group-data-[state=checked]:opacity-100" />
                         </DropdownMenuRadioItem>
                     ))}
                 </DropdownMenuRadioGroup>
-                <DropdownMenuSeparator className="bg-white/10" />
-                <DropdownMenuItem onSelect={collapse} className="text-xs focus:bg-white/10 focus:text-white">
-                    <PanelRightClose size={12} aria-hidden />
+                <DropdownMenuSeparator className="mx-2" />
+                <DropdownMenuItem onSelect={collapse} className={appMenuItemClass}>
                     {t('canvas.toolbar_collapse_chat')}
                 </DropdownMenuItem>
             </DropdownMenuContent>

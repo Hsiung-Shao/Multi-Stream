@@ -10,6 +10,7 @@ const announcements = {
     'poll.alreadyVoted': '你已投過票',
     'poll.results': '目前結果',
     'poll.totalVotes': '共 {{count}} 票',
+    'poll.voteCount': '{{n}} 票（{{percent}}%）',
     'poll.singleSelect': '請選擇一個選項',
     'poll.multiSelect': '可以複選',
     'poll.submitError': '送出失敗，請稍後再試',

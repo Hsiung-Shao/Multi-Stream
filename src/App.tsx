@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode, type ComponentType } from 'react';
 import { useIsMobile } from './hooks/useIsMobile';
 import { useTranslation } from 'react-i18next';
 import { useUIStore, type PageType } from './store/useUIStore';
@@ -27,16 +27,22 @@ import { userSegmentationManager } from './utils/userSegmentation';
 import { useCanvasRetention } from './hooks/useCanvasRetention';
 import { useAppliedTheme } from './hooks/useAppliedTheme';
 import { SEO } from './components/SEO'; // Default SEO for App? Or remove?
-import { YouTubeRiskDialog } from './components/YouTubeRiskDialog';
 import { useHotkeys } from './hooks/useHotkeys';
 import { useStreamHeartbeat } from './hooks/useStreamHeartbeat';
-import { RestoreSessionPrompt } from './components/Dialogs/RestoreSessionPrompt';
 import type { StreamData } from './utils/streamUtils';
 import type { CanvasItem } from './types/canvas';
 import { initAuth } from './features/auth/authStore';
 import { startCloudSync } from './features/favorites/cloudSync/syncEngine';
 // 手機殼層只在手機的畫布／收藏等分頁用到：lazy 載入，桌機與所有預渲染頁都不下載
 const MobileApp = lazy(() => import('./components/Mobile/MobileApp').then(module => ({ 'default': module.MobileApp })));
+
+// 兩個少見的彈窗用到彈窗骨架與 ScrollArea：lazy 且要顯示時才掛載，不進首屏 JS。
+// 它們是自己跳出來的提醒：chunk 載不到（部署換版後的舊分頁）就當作沒有，不能讓整個 App 白屏
+const lazyOptionalDialog = <P extends object>(load: () => Promise<ComponentType<P>>) => lazy(() => load()
+  .then(dialog => ({ 'default': dialog }))
+  .catch(() => ({ 'default': (() => null) as ComponentType<P> })));
+const YouTubeRiskDialog = lazyOptionalDialog(() => import('./components/YouTubeRiskDialog').then(module => module.YouTubeRiskDialog));
+const RestoreSessionPrompt = lazyOptionalDialog(() => import('./components/Dialogs/RestoreSessionPrompt').then(module => module.RestoreSessionPrompt));
 
 // Pages
 import { LandingPage } from './components/Pages/LandingPage';
@@ -275,12 +281,16 @@ export default function App() {
         <Suspense fallback={<div className="h-dvh bg-background" />}>
           <MobileApp />
         </Suspense>
-        <RestoreSessionPrompt
-          open={!!pendingRestore && currentPage === 'canvas'}
-          streamCount={pendingRestore?.streams.length ?? 0}
-          onRestore={handleRestoreSession}
-          onDiscard={handleDiscardSession}
-        />
+        {pendingRestore && currentPage === 'canvas' && (
+          <Suspense fallback={null}>
+            <RestoreSessionPrompt
+              open
+              streamCount={pendingRestore.streams.length}
+              onRestore={handleRestoreSession}
+              onDiscard={handleDiscardSession}
+            />
+          </Suspense>
+        )}
       </>
     );
   }
@@ -712,21 +722,29 @@ export default function App() {
         </Suspense>
       )}
 
-      <YouTubeRiskDialog
-        open={showYTRiskDialog}
-        streamCount={currentYTRiskCount}
-        onClose={() => setShowYTRiskDialog(false)}
-        onPauseOthers={handlePauseOtherYouTubeStreams}
-        onDontRemind={handleRiskDontRemind}
-      />
+      {showYTRiskDialog && (
+        <Suspense fallback={null}>
+          <YouTubeRiskDialog
+            open
+            streamCount={currentYTRiskCount}
+            onClose={() => setShowYTRiskDialog(false)}
+            onPauseOthers={handlePauseOtherYouTubeStreams}
+            onDontRemind={handleRiskDontRemind}
+          />
+        </Suspense>
+      )}
 
       {/* 只在 /canvas 彈出：在 About/教學等頁面被問「要恢復畫布嗎」很突兀；資料先留著，使用者進 canvas 時再問 */}
-      <RestoreSessionPrompt
-        open={!!pendingRestore && currentPage === 'canvas'}
-        streamCount={pendingRestore?.streams.length ?? 0}
-        onRestore={handleRestoreSession}
-        onDiscard={handleDiscardSession}
-      />
+      {pendingRestore && currentPage === 'canvas' && (
+        <Suspense fallback={null}>
+          <RestoreSessionPrompt
+            open
+            streamCount={pendingRestore.streams.length}
+            onRestore={handleRestoreSession}
+            onDiscard={handleDiscardSession}
+          />
+        </Suspense>
+      )}
 
       {/* 常駐但非首屏所需的全域元件，延後載入以縮小首屏 entry（見 DeferredGlobals.tsx） */}
       <ChunkSuspense chunk={DeferredGlobals} fallback={null}>

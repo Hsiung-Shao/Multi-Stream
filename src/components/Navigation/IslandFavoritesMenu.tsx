@@ -1,15 +1,16 @@
-
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
-import { RefreshCw, Filter, ChevronDown, Check, X } from 'lucide-react';
+import { RefreshCw, Filter, ChevronDown, ArrowLeft } from 'lucide-react';
 import { useFavorites } from '../../hooks/useFavorites';
 import { loadFavoritesToCanvas } from '../../features/favorites/loadFavoritesToCanvas';
 import { visibleFavorites } from '../../features/favorites/visibleFavorites';
 import { cn } from '../ui/utils';
+import { Button } from '../ui/button';
 import { ScrollArea } from '../ui/scroll-area';
 import { Checkbox } from '../ui/checkbox';
-import { Tag } from '../../features/favorites/types';
+import { AppConfirmDialog, chipClass } from '../ui/app-dialog';
+import { FavoriteStream, Tag } from '../../features/favorites/types';
 import { tagsService } from '../../features/favorites/TagsService';
 import {
     Popover,
@@ -18,104 +19,60 @@ import {
 } from '../ui/popover';
 import { useLiveStatusCheck } from '../../features/favorites/useLiveStatusCheck';
 import { showLiveRefreshToast } from '../../features/favorites/liveRefreshToast';
-import { SOLID_PANEL_STYLE } from './islandTokens';
 
-// 灰階面板＋單一強調色（紫）＋直播紅點；數字用等寬字
-const ACCENT = '#7c3aed';
-const LIVE_RED = '#e5484d';
-const MONO = "'JetBrains Mono', ui-monospace, monospace";
-const HAIRLINE = '1px solid rgba(237,237,237,0.06)';
+/** 一次載入超過這個數量要先確認 */
+const LARGE_LOAD = 9;
 
-// 標題列下方的小鈕（分類、標籤）
-const chipStyle = (active: boolean): React.CSSProperties => ({
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: 6,
-    height: 28,
-    padding: '0 10px',
-    borderRadius: 6,
-    border: `1px solid ${active ? 'rgba(237,237,237,0.24)' : 'rgba(237,237,237,0.08)'}`,
-    background: '#232325',
-    color: active ? '#ededed' : '#a1a1a6',
-    fontSize: 13,
-    cursor: 'pointer',
-    whiteSpace: 'nowrap',
-});
+// 標題列下方的分類、標籤鈕；有套用篩選時以主色框標示
+const filterBtnClass = (active: boolean) => cn(
+    'h-8 min-w-0 gap-1.5 px-3 text-[13px]',
+    active && 'border-primary bg-purple-500/15 dark:border-primary dark:bg-purple-500/15',
+);
 
-const chooserRowStyle = (active: boolean): React.CSSProperties => ({
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    width: '100%',
-    height: 36,
-    padding: '0 10px',
-    borderRadius: 8,
-    border: 0,
-    cursor: 'pointer',
-    textAlign: 'left',
-    background: active ? '#232325' : 'transparent',
-    color: active ? '#ededed' : '#a1a1a6',
-    fontSize: 13,
-});
+const segClass = (active: boolean) => cn(
+    'inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring',
+    active ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground',
+);
 
-const quietBtnStyle: React.CSSProperties = {
-    height: 32,
-    padding: '0 12px',
-    borderRadius: 8,
-    border: '1px solid rgba(237,237,237,0.08)',
-    background: '#232325',
-    color: '#ededed',
-    fontSize: 13,
-    cursor: 'pointer',
-};
-const textBtnStyle: React.CSSProperties = { ...quietBtnStyle, background: 'transparent', border: 0, color: '#a1a1a6' };
-const primaryBtnStyle: React.CSSProperties = { ...quietBtnStyle, border: 0, background: ACCENT, color: '#fff', fontWeight: 500 };
+const footerClass = 'flex shrink-0 items-center justify-end gap-2 border-t border-border px-3 py-2';
+const emptyHintClass = 'px-2 py-3 text-center text-xs text-muted-foreground';
 
-const segBtnStyle = (active: boolean): React.CSSProperties => ({
-    height: 28,
-    padding: '0 12px',
-    border: 0,
-    borderRadius: 6,
-    background: active ? '#2c2c2f' : 'transparent',
-    color: active ? '#ededed' : '#a1a1a6',
-    fontSize: 13,
-    cursor: 'pointer',
-    whiteSpace: 'nowrap',
-});
-
-// 面板內選擇器殼（分類、標籤）：標題＋返回、可捲動內容、底列
+// 面板內選擇器殼（分類、標籤）：返回＋標題、可捲動內容、底列
 const FavChooser = ({
     title,
-    onClose,
+    backRef,
+    onBack,
     footer,
     children,
 }: {
     title: string;
-    onClose: () => void;
-    footer?: React.ReactNode;
+    backRef: React.Ref<HTMLButtonElement>;
+    onBack: () => void;
+    footer: React.ReactNode;
     children: React.ReactNode;
 }) => {
     const { t } = useTranslation('common');
     return (
-        <div style={{ borderTop: HAIRLINE }}>
-            <div className="flex items-center justify-between" style={{ padding: '10px 12px 6px 16px' }}>
-                <span style={{ fontSize: 13, color: '#a1a1a6' }}>{title}</span>
-                <button
-                    type="button"
-                    onClick={onClose}
+        <>
+            <div className="flex min-h-12 shrink-0 items-center gap-2 border-b border-border px-2">
+                <Button
+                    ref={backRef}
+                    variant="ghost"
+                    size="icon"
+                    onClick={onBack}
                     title={t('common.back')}
                     aria-label={t('common.back')}
-                    className="inline-flex items-center justify-center"
-                    style={{ width: 28, height: 28, borderRadius: 6, border: 0, background: 'transparent', color: '#85858b', cursor: 'pointer' }}
+                    className="size-8 shrink-0 text-muted-foreground"
                 >
-                    <X size={16} strokeWidth={1.5} />
-                </button>
+                    <ArrowLeft className="size-4" />
+                </Button>
+                <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">{title}</h2>
             </div>
-            <div className="flex flex-col" style={{ maxHeight: 240, overflowY: 'auto', padding: '0 8px 8px', gap: 2 }}>
-                {children}
-            </div>
-            {footer && <div style={{ padding: '12px 16px', borderTop: HAIRLINE }}>{footer}</div>}
-        </div>
+            <ScrollArea className="[&>[data-radix-scroll-area-viewport]]:max-h-60 [&>[data-radix-scroll-area-viewport]>div]:!block">
+                <div className="p-2">{children}</div>
+            </ScrollArea>
+            <div className={footerClass}>{footer}</div>
+        </>
     );
 };
 
@@ -141,6 +98,26 @@ export const IslandFavoritesMenu = ({
 
     const [tags, setTags] = useState<Tag[]>([]);
     const [selectedTags, setSelectedTags] = useState<string[]>([]);
+
+    // 子面板整個換掉原內容，原本聚焦的按鈕會卸載：進去時焦點給返回鈕，回來時還給開它的那顆
+    const catButtonRef = useRef<HTMLButtonElement>(null);
+    const tagButtonRef = useRef<HTMLButtonElement>(null);
+    const backButtonRef = useRef<HTMLButtonElement>(null);
+    const openedMenu = useRef<'cat' | 'tag' | null>(null);
+    useEffect(() => {
+        if (menu) {
+            openedMenu.current = menu;
+            backButtonRef.current?.focus();
+        } else if (openedMenu.current) {
+            (openedMenu.current === 'cat' ? catButtonRef : tagButtonRef).current?.focus();
+            openedMenu.current = null;
+        }
+    }, [menu]);
+
+    // 一次載入太多時的確認框。清單另外留著，關閉動畫期間標題的數字不會變 0
+    const [largeLoad, setLargeLoad] = useState<FavoriteStream[]>([]);
+    const [confirmOpen, setConfirmOpen] = useState(false);
+    const loadCategoryRef = useRef<HTMLButtonElement>(null);
 
     useEffect(() => {
         const loadTags = () => setTags(tagsService.getAllTags());
@@ -180,6 +157,13 @@ export const IslandFavoritesMenu = ({
         onOpenChange?.(false);
     };
 
+    const loadMany = async (list: FavoriteStream[]) => {
+        const addedCount = await loadFavoritesToCanvas(list);
+        toast.success(t('favorites:added_count', { count: addedCount }));
+        setIsOpen(false);
+        onOpenChange?.(false);
+    };
+
     const handleLoadCategory = async (catId: string) => {
         const catStreams = favorites.filter(f => f.categoryId === catId);
         if (catStreams.length === 0) {
@@ -187,86 +171,58 @@ export const IslandFavoritesMenu = ({
             return;
         }
 
-        if (catStreams.length > 9) {
-            if (!confirm(t('favorites:confirm_load_large', { count: catStreams.length }))) {
-                return;
-            }
+        if (catStreams.length > LARGE_LOAD) {
+            setLargeLoad(catStreams);
+            setConfirmOpen(true);
+            return;
         }
 
-        const addedCount = await loadFavoritesToCanvas(catStreams);
-        toast.success(t('favorites:added_count', { count: addedCount }));
-        setIsOpen(false);
-        onOpenChange?.(false);
+        await loadMany(catStreams);
+    };
+
+    const closeConfirm = () => {
+        setConfirmOpen(false);
+        // 受控的 AlertDialog 沒有 Trigger，焦點要自己還給按鈕（等確認框解除焦點鎖）
+        window.setTimeout(() => loadCategoryRef.current?.focus(), 0);
+    };
+
+    const handleOpenChange = (open: boolean) => {
+        setIsOpen(open);
+        onOpenChange?.(open);
+        if (!open) {
+            openedMenu.current = null;
+            setMenu(null);
+            setConfirmOpen(false);
+        }
     };
 
     // 直播中、沒有其他篩選、卻一個都沒有：專屬空狀態（可一鍵切到全部）
     const noneLive = showOnlineOnly && !filterCategory && selectedTags.length === 0 && liveCount === 0 && favorites.length > 0;
 
     return (
-        <Popover open={isOpen} onOpenChange={(open: boolean) => { setIsOpen(open); onOpenChange?.(open); if (!open) setMenu(null); }}>
+        <Popover open={isOpen} onOpenChange={handleOpenChange}>
             <PopoverTrigger asChild>
                 {children}
             </PopoverTrigger>
             <PopoverContent
-                className="w-[400px] max-w-[calc(100vw-24px)] p-0 overflow-hidden"
+                className="dark flex w-[400px] max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-xl border-border bg-card p-0 text-foreground shadow-2xl"
                 side="top"
                 align="center"
                 sideOffset={16}
-                style={{ ...SOLID_PANEL_STYLE, color: '#ededed' }}
             >
-                <div className="flex items-center justify-between" style={{ height: 52, padding: '0 12px 0 16px' }}>
-                    <h2 style={{ margin: 0, fontSize: 15, fontWeight: 500 }}>
-                        {t('favorites:island.title')}{' '}
-                        <span style={{ fontFamily: MONO, fontSize: 12, color: '#85858b', fontWeight: 400 }}>{favorites.length}</span>
-                    </h2>
-                    <button
-                        type="button"
-                        onClick={handleRefresh}
-                        disabled={isRefreshing}
-                        className="inline-flex items-center hover:!text-[#ededed] disabled:opacity-50"
-                        style={{ height: 28, padding: '0 8px', gap: 6, border: 0, borderRadius: 6, background: 'transparent', color: '#85858b', fontSize: 12, cursor: 'pointer' }}
-                    >
-                        <RefreshCw size={14} strokeWidth={1.5} className={cn(isRefreshing && 'animate-spin')} />
-                        {t('common.refresh')}
-                    </button>
-                </div>
-
-                <div className="flex items-center justify-between" style={{ gap: 8, padding: '0 16px 12px' }}>
-                    <div role="group" aria-label={t('favorites:island.scope')} className="flex" style={{ padding: 2, borderRadius: 8, background: '#141415', border: HAIRLINE }}>
-                        <button type="button" aria-pressed={!showOnlineOnly} onClick={() => setShowOnlineOnly(false)} style={segBtnStyle(!showOnlineOnly)}>
-                            {t('favorites:island.scope_all')}
-                        </button>
-                        <button type="button" aria-pressed={showOnlineOnly} onClick={() => setShowOnlineOnly(true)} style={segBtnStyle(showOnlineOnly)}>
-                            {t('favorites:island.scope_live')}{' '}
-                            <span style={{ fontFamily: MONO, color: liveCount > 0 ? LIVE_RED : '#85858b' }}>{liveCount}</span>
-                        </button>
-                    </div>
-                    <div className="flex" style={{ gap: 6, minWidth: 0 }}>
-                        <button type="button" aria-expanded={menu === 'cat'} onClick={() => setMenu(menu === 'cat' ? null : 'cat')} style={chipStyle(!!filterCategory || menu === 'cat')}>
-                            <span className="truncate" style={{ maxWidth: 96 }}>{categoryName(filterCategory) ?? t('common.category', '分類')}</span>
-                            <ChevronDown size={14} strokeWidth={1.5} />
-                        </button>
-                        <button type="button" aria-expanded={menu === 'tag'} onClick={() => setMenu(menu === 'tag' ? null : 'tag')} style={chipStyle(selectedTags.length > 0 || menu === 'tag')}>
-                            {t('tags:tags', '標籤')}{selectedTags.length > 0 ? ` ${selectedTags.length}` : ''}
-                            <ChevronDown size={14} strokeWidth={1.5} />
-                        </button>
-                    </div>
-                </div>
-
                 {menu === 'cat' ? (
                     <FavChooser
                         title={t('favorites:select_category', '選擇分類')}
-                        onClose={() => setMenu(null)}
+                        backRef={backButtonRef}
+                        onBack={() => setMenu(null)}
                         footer={
-                            <button type="button" onClick={() => { setFilterCategory(null); setMenu(null); }} style={quietBtnStyle}>
+                            <Button variant="ghost" size="sm" className="text-[13px] text-muted-foreground" onClick={() => { setFilterCategory(null); setMenu(null); }}>
                                 {t('favorites:all_categories', '全部分類')}
-                            </button>
+                            </Button>
                         }
                     >
                         {categories.length === 0 ? (
-                            <div style={{ padding: '12px 8px', fontSize: 12, color: '#85858b', textAlign: 'center' }}>
-                                {t('favorites:no_categories', '沒有分類')}
-                            </div>
+                            <div className={emptyHintClass}>{t('favorites:no_categories', '沒有分類')}</div>
                         ) : (
                             categories.map(cat => {
                                 const active = filterCategory === cat.id;
@@ -278,13 +234,11 @@ export const IslandFavoritesMenu = ({
                                         aria-pressed={active}
                                         // 再次點選已選分類 → 取消選擇(回到全部);與標籤多選的 toggle 一致
                                         onClick={() => { setFilterCategory(active ? null : cat.id); setMenu(null); }}
-                                        style={chooserRowStyle(active)}
+                                        className="flex min-h-9 w-full items-center gap-2.5 rounded-lg px-2 text-left text-[13px] outline-none hover:bg-muted focus-visible:bg-muted"
                                     >
-                                        <span className="truncate">{cat.name}</span>
-                                        <span className="flex items-center" style={{ gap: 8 }}>
-                                            <span style={{ fontFamily: MONO, fontSize: 12, color: '#85858b' }}>{n}</span>
-                                            {active && <Check size={14} strokeWidth={1.5} style={{ color: ACCENT }} />}
-                                        </span>
+                                        <span aria-hidden className={cn('size-4 shrink-0 rounded-full border', active ? 'border-[5px] border-primary bg-white' : 'border-white/30')} />
+                                        <span className="min-w-0 flex-1 truncate">{cat.name}</span>
+                                        <span className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground">{n}</span>
                                     </button>
                                 );
                             })
@@ -292,25 +246,24 @@ export const IslandFavoritesMenu = ({
                     </FavChooser>
                 ) : menu === 'tag' ? (
                     <FavChooser
-                        title={t('favorites:select_tags_multi', '選擇標籤(可多選)')}
-                        onClose={() => setMenu(null)}
+                        title={t('favorites:select_tags_multi', '選擇標籤（可多選）')}
+                        backRef={backButtonRef}
+                        onBack={() => setMenu(null)}
                         footer={
-                            <div className="flex justify-end" style={{ gap: 8 }}>
-                                <button type="button" onClick={() => setSelectedTags([])} style={textBtnStyle}>
+                            <>
+                                <Button variant="ghost" size="sm" className="text-[13px] text-muted-foreground" onClick={() => setSelectedTags([])}>
                                     {t('common.clear', '清除')}
-                                </button>
-                                <button type="button" onClick={() => setMenu(null)} style={primaryBtnStyle}>
+                                </Button>
+                                <Button size="sm" className="text-[13px]" onClick={() => setMenu(null)}>
                                     {t('common.done', '完成')}
-                                </button>
-                            </div>
+                                </Button>
+                            </>
                         }
                     >
                         {tags.length === 0 ? (
-                            <div style={{ padding: '12px 8px', fontSize: 12, color: '#85858b', textAlign: 'center' }}>
-                                {t('tags:noTagsFound', '沒有標籤')}
-                            </div>
+                            <div className={emptyHintClass}>{t('tags:noTagsFound', '沒有標籤')}</div>
                         ) : (
-                            <div className="flex flex-wrap" style={{ gap: 6, padding: '2px 2px 6px' }}>
+                            <div className="flex flex-wrap gap-2 p-1">
                                 {tags.map(tag => {
                                     const active = selectedTags.includes(tag.id);
                                     return (
@@ -321,98 +274,145 @@ export const IslandFavoritesMenu = ({
                                             onClick={() => setSelectedTags(prev =>
                                                 prev.includes(tag.id) ? prev.filter(id => id !== tag.id) : [...prev, tag.id]
                                             )}
-                                            style={{ ...chipStyle(active), background: active ? '#2c2c2f' : '#232325' }}
+                                            className={chipClass(active)}
                                         >
-                                            <span className="rounded-full" style={{ width: 6, height: 6, background: tag.color }} />
-                                            {tag.name}
-                                            {active && <Check size={12} strokeWidth={1.5} />}
+                                            <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: tag.color }} />
+                                            <span className="truncate">{tag.name}</span>
                                         </button>
                                     );
                                 })}
                             </div>
                         )}
                     </FavChooser>
-                ) : noneLive ? (
-                    <div className="flex flex-col items-center text-center" style={{ borderTop: HAIRLINE, padding: '32px 24px', gap: 12 }}>
-                        <span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: 5, border: '1.5px solid #5c5c61' }} />
-                        <p style={{ margin: 0, fontSize: 14 }}>{t('favorites:island.none_live', { count: favorites.length })}</p>
-                        <p style={{ margin: 0, fontSize: 12, color: '#85858b' }}>{t('favorites:island.none_live_hint')}</p>
-                        <button type="button" onClick={() => setShowOnlineOnly(false)} style={{ ...quietBtnStyle, marginTop: 4 }}>
-                            {t('favorites:island.show_all')}
-                        </button>
-                    </div>
                 ) : (
-                    <ScrollArea className="h-[288px]" style={{ borderTop: HAIRLINE }}>
-                        <div className="flex flex-col" style={{ padding: '6px 8px', gap: 2 }}>
-                            {filteredFavorites.length === 0 ? (
-                                <div className="flex flex-col items-center justify-center" style={{ height: 160, gap: 8, fontSize: 12, color: '#85858b' }}>
-                                    <Filter size={18} strokeWidth={1.5} />
-                                    {t('common.no_data', '沒有符合的資料')}
-                                </div>
-                            ) : (
-                                filteredFavorites.map(fav => {
-                                    const selected = selectedStreams.includes(fav.id);
-                                    const meta = fav.gameName || fav.liveTitle || categoryName(fav.categoryId) || fav.platform;
-                                    return (
-                                        <div
-                                            key={fav.id}
-                                            className={cn('grid items-center cursor-pointer rounded-[10px]', !selected && 'hover:bg-[#1f1f21]')}
-                                            style={{ gridTemplateColumns: '20px 32px minmax(0,1fr) auto', columnGap: 10, height: 48, padding: '0 8px', background: selected ? '#232325' : undefined }}
-                                            onClick={() => handleSelect(fav.id)}
-                                        >
-                                            <Checkbox
-                                                checked={selected}
-                                                onCheckedChange={() => handleSelect(fav.id)}
-                                                onClick={(e: React.MouseEvent) => e.stopPropagation()}
-                                                aria-label={fav.name}
-                                                className="border-white/25 data-[state=checked]:bg-[#7c3aed] data-[state=checked]:border-[#7c3aed] data-[state=checked]:text-white"
-                                            />
-                                            <span
-                                                aria-hidden="true"
-                                                className="relative flex items-center justify-center"
-                                                style={{ width: 32, height: 32, borderRadius: 16, background: '#2c2c2f', color: '#a1a1a6', fontSize: 13 }}
-                                            >
-                                                {Array.from(fav.name)[0] ?? '?'}
-                                                {fav.isLive && (
-                                                    <span className="absolute" style={{ right: -1, bottom: -1, width: 10, height: 10, borderRadius: 5, background: LIVE_RED, boxShadow: '0 0 0 2px #19191b' }} />
-                                                )}
-                                            </span>
-                                            <span className="flex flex-col" style={{ minWidth: 0, gap: 2 }}>
-                                                <span className="truncate" style={{ fontSize: 14 }}>{fav.name}</span>
-                                                <span className="truncate" style={{ fontSize: 12, color: '#85858b' }}>{meta}</span>
-                                            </span>
-                                            <span style={{ fontFamily: MONO, fontVariantNumeric: 'tabular-nums', fontSize: 12, color: '#a1a1a6' }}>
-                                                {fav.isLive && fav.viewerCount != null ? fav.viewerCount.toLocaleString(i18n.language) : ''}
-                                            </span>
+                    <>
+                        <div className="flex min-h-12 shrink-0 items-center gap-2 border-b border-border pl-4 pr-2">
+                            <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">
+                                {t('favorites:island.title')}{' '}
+                                <span className="ml-1 font-mono text-xs font-normal tabular-nums text-muted-foreground">{favorites.length}</span>
+                            </h2>
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={handleRefresh}
+                                disabled={isRefreshing}
+                                title={t('common.refresh')}
+                                aria-label={t('common.refresh')}
+                                className="size-8 shrink-0 text-muted-foreground"
+                            >
+                                <RefreshCw className={cn('size-4', isRefreshing && 'animate-spin')} />
+                            </Button>
+                        </div>
+
+                        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 p-3 pb-1">
+                            <div role="group" aria-label={t('favorites:island.scope')} className="flex shrink-0 gap-0.5 rounded-[10px] border border-border bg-background p-0.5">
+                                <button type="button" aria-pressed={!showOnlineOnly} onClick={() => setShowOnlineOnly(false)} className={segClass(!showOnlineOnly)}>
+                                    {t('favorites:island.scope_all')}
+                                </button>
+                                <button type="button" aria-pressed={showOnlineOnly} onClick={() => setShowOnlineOnly(true)} className={segClass(showOnlineOnly)}>
+                                    {t('favorites:island.scope_live')}{' '}
+                                    <span className={cn('font-mono tabular-nums', liveCount > 0 ? 'text-red-400' : 'text-muted-foreground')}>{liveCount}</span>
+                                </button>
+                            </div>
+                            <div className="flex min-w-0 gap-2">
+                                <Button ref={catButtonRef} variant="outline" size="sm" onClick={() => setMenu('cat')} className={filterBtnClass(!!filterCategory)}>
+                                    <span className="max-w-24 truncate">{categoryName(filterCategory) ?? t('common.category', '分類')}</span>
+                                    <ChevronDown className="size-4" />
+                                </Button>
+                                <Button ref={tagButtonRef} variant="outline" size="sm" onClick={() => setMenu('tag')} className={filterBtnClass(selectedTags.length > 0)}>
+                                    {t('tags:tags', '標籤')}{selectedTags.length > 0 ? ` ${selectedTags.length}` : ''}
+                                    <ChevronDown className="size-4" />
+                                </Button>
+                            </div>
+                        </div>
+
+                        {noneLive ? (
+                            <div className="flex flex-col items-center gap-2 px-6 py-8 text-center">
+                                <p className="text-sm">{t('favorites:island.none_live', { count: favorites.length })}</p>
+                                <p className="text-xs text-muted-foreground">{t('favorites:island.none_live_hint')}</p>
+                                <Button variant="outline" size="sm" className="mt-1 text-[13px]" onClick={() => setShowOnlineOnly(false)}>
+                                    {t('favorites:island.show_all')}
+                                </Button>
+                            </div>
+                        ) : (
+                            <ScrollArea className="h-72 [&>[data-radix-scroll-area-viewport]>div]:!block">
+                                <div className="flex flex-col gap-0.5 p-2">
+                                    {filteredFavorites.length === 0 ? (
+                                        <div className="flex h-40 flex-col items-center justify-center gap-2 text-xs text-muted-foreground">
+                                            <Filter className="size-[18px]" />
+                                            {t('common.no_data', '沒有符合的資料')}
                                         </div>
-                                    );
-                                })
-                            )}
-                        </div>
-                    </ScrollArea>
+                                    ) : (
+                                        filteredFavorites.map(fav => {
+                                            const selected = selectedStreams.includes(fav.id);
+                                            const meta = fav.gameName || fav.liveTitle || categoryName(fav.categoryId) || fav.platform;
+                                            return (
+                                                <div
+                                                    key={fav.id}
+                                                    className={cn('grid min-h-12 cursor-pointer grid-cols-[16px_28px_minmax(0,1fr)_auto] items-center gap-x-2.5 rounded-lg px-2 py-1.5', selected ? 'bg-muted' : 'hover:bg-muted/60')}
+                                                    onClick={() => handleSelect(fav.id)}
+                                                >
+                                                    <Checkbox
+                                                        checked={selected}
+                                                        onCheckedChange={() => handleSelect(fav.id)}
+                                                        onClick={(e: React.MouseEvent) => e.stopPropagation()}
+                                                        aria-label={fav.name}
+                                                        className="border-white/30"
+                                                    />
+                                                    <span aria-hidden="true" className="relative flex size-7 items-center justify-center rounded-full bg-muted text-xs ring-1 ring-border">
+                                                        {Array.from(fav.name)[0] ?? '?'}
+                                                        {fav.isLive && (
+                                                            <span className="absolute -bottom-px -right-px size-2.5 rounded-full bg-red-500 ring-2 ring-card" />
+                                                        )}
+                                                    </span>
+                                                    <span className="flex min-w-0 flex-col">
+                                                        <span className="truncate text-[13px] leading-5">{fav.name}</span>
+                                                        <span className="truncate text-xs text-muted-foreground">{meta}</span>
+                                                    </span>
+                                                    <span className="font-mono text-xs tabular-nums text-muted-foreground">
+                                                        {fav.isLive && fav.viewerCount != null ? fav.viewerCount.toLocaleString(i18n.language) : ''}
+                                                    </span>
+                                                </div>
+                                            );
+                                        })
+                                    )}
+                                </div>
+                            </ScrollArea>
+                        )}
+
+                        {selectedStreams.length > 0 && (
+                            <div className={footerClass}>
+                                <span className="min-w-0 flex-1 truncate pl-1 text-[13px]">{t('favorites:island.selected', { count: selectedStreams.length })}</span>
+                                <Button variant="ghost" size="sm" className="text-[13px] text-muted-foreground" onClick={() => setSelectedStreams([])}>
+                                    {t('common.clear', '清除')}
+                                </Button>
+                                <Button size="sm" className="text-[13px]" onClick={handleBulkLoad}>
+                                    {t('favorites:island.add_to_canvas')}
+                                </Button>
+                            </div>
+                        )}
+
+                        {selectedStreams.length === 0 && filterCategory && (
+                            <div className={footerClass}>
+                                <Button ref={loadCategoryRef} variant="outline" size="sm" className="w-full text-[13px]" onClick={() => handleLoadCategory(filterCategory)}>
+                                    {t('favorites:load_category_all', '載入此分類所有頻道')}
+                                </Button>
+                            </div>
+                        )}
+                    </>
                 )}
 
-                {menu === null && selectedStreams.length > 0 && (
-                    <div className="flex items-center justify-between" style={{ gap: 12, padding: '12px 16px', borderTop: HAIRLINE }}>
-                        <span style={{ fontSize: 13, color: '#a1a1a6' }}>{t('favorites:island.selected', { count: selectedStreams.length })}</span>
-                        <div className="flex" style={{ gap: 8 }}>
-                            <button type="button" onClick={() => setSelectedStreams([])} style={textBtnStyle}>
-                                {t('common.clear', '清除')}
-                            </button>
-                            <button type="button" onClick={handleBulkLoad} style={primaryBtnStyle}>
-                                {t('favorites:island.add_to_canvas')}
-                            </button>
-                        </div>
-                    </div>
-                )}
-
-                {menu === null && selectedStreams.length === 0 && filterCategory && (
-                    <div style={{ padding: '12px 16px', borderTop: HAIRLINE }}>
-                        <button type="button" onClick={() => handleLoadCategory(filterCategory)} style={{ ...quietBtnStyle, width: '100%' }}>
-                            {t('favorites:load_category_all', '載入此分類所有頻道')}
-                        </button>
-                    </div>
-                )}
+                {/* 放在浮層的 React 子樹裡：點確認框、焦點移過去都不算「點到浮層外」，浮層（與動態島的釘住狀態）維持開啟 */}
+                <AppConfirmDialog
+                    open={confirmOpen}
+                    title={t('favorites:confirm_load_large_title', { count: largeLoad.length })}
+                    description={t('favorites:confirm_load_large_desc')}
+                    confirmLabel={t('common.confirm')}
+                    tone="primary"
+                    onConfirm={() => { void loadMany(largeLoad); }}
+                    onCancel={closeConfirm}
+                    className="z-[60]"
+                />
             </PopoverContent>
         </Popover>
     );

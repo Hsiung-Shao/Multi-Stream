@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { versionHistoryData } from '../../../config/versionHistoryData';
+import { Section } from '../../settings/settingsUi';
 
 /** 版本紀錄清單（放在「關於」裡，跟著外層一起捲動） */
 export function VersionHistorySection() {
@@ -7,14 +8,10 @@ export function VersionHistorySection() {
     const tx = t as unknown as (key: string) => string;
 
     return (
-        <section className="flex flex-col gap-2">
-            <h3 className="text-sm font-medium text-foreground">
-                {tx('versionHistory:title')}
-                <span className="mt-0.5 block text-xs font-normal text-muted-foreground">{tx('versionHistory:description')}</span>
-            </h3>
-            <ol className="divide-y divide-border rounded-xl border border-border bg-card">
+        <Section title={tx('versionHistory:title')} note={tx('versionHistory:description')}>
+            <ol className="divide-y divide-border">
                 {versionHistoryData.map(v => (
-                    <li key={v.version} className="flex flex-col gap-2 p-4">
+                    <li key={v.version} className="flex flex-col gap-2 py-4 first:pt-0 last:pb-0">
                         <div className="flex items-baseline gap-3">
                             <h4 className="text-sm font-semibold text-foreground">{v.version}</h4>
                             <span className="text-xs tabular-nums text-muted-foreground">{tx(v.dateKey)}</span>
@@ -25,6 +22,6 @@ export function VersionHistorySection() {
                     </li>
                 ))}
             </ol>
-        </section>
+        </Section>
     );
 }

@@ -10,6 +10,7 @@ const announcements = {
     'poll.alreadyVoted': 'You have already voted',
     'poll.results': 'Current results',
     'poll.totalVotes': '{{count}} votes total',
+    'poll.voteCount': 'Votes: {{n}} ({{percent}}%)',
     'poll.singleSelect': 'Please select one option',
     'poll.multiSelect': 'Multiple selections allowed',
     'poll.submitError': 'Submission failed, please try again later',

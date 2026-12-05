@@ -1,6 +1,6 @@
-import { useEffect, useState, forwardRef } from 'react';
+import { useEffect, useRef, useState, forwardRef } from 'react';
 import type { ComponentType } from 'react';
-import { Home, Plus, Layout, Settings, Star, Tv, Trash2, FolderHeart, Maximize, Minimize, AlertTriangle, Share2, CircleHelp } from 'lucide-react';
+import { Home, Plus, Layout, Settings, Star, Tv, Trash2, FolderHeart, Maximize, Minimize, Share2, CircleHelp, LayoutGrid, Monitor, MessageSquare } from 'lucide-react';
 import { useUIStore } from '../../store/useUIStore';
 import { useStreamStore } from '../../store/useStreamStore';
 import { hasChatUnderIsland } from '../../utils/canvasItemOps';
@@ -18,18 +18,8 @@ import { IslandFavoritesMenu } from './IslandFavoritesMenu';
 import { IslandLayoutPicker } from './IslandLayoutPicker';
 import { cn } from '../ui/utils';
 import { useTranslation } from 'react-i18next';
-
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-    AlertDialogTrigger,
-} from '../../components/ui/alert-dialog';
+import { appMenuClass, appMenuItemClass } from '../ui/app-dialog';
+import { ClearCanvasConfirm } from './ClearCanvasConfirm';
 
 const QUIET_REVEAL_PX = 8;
 
@@ -51,7 +41,7 @@ interface IslandBtnProps {
 }
 
 // 共用島按鈕:語意色 + hover/active glow + active 指示條(對齊設計 IslandBtn L129-152)
-// 用 forwardRef + spread 讓 Radix asChild 的 trigger(dropdown/popover/alert-dialog)能正常轉發 props/ref。
+// 用 forwardRef + spread 讓 Radix asChild 的 trigger(dropdown/popover)能正常轉發 props/ref。
 const IslandBtn = forwardRef<HTMLButtonElement, IslandBtnProps & React.ButtonHTMLAttributes<HTMLButtonElement>>(
     ({ fn, icon: Icon, title, active = false, fill = false, onClick, ...rest }, ref) => {
         const [hover, setHover] = useState(false);
@@ -130,6 +120,7 @@ export const DynamicIsland = () => {
     // portal 彈出 UI 的 open 狀態 + 搜尋聚焦:任一為真即「使用中」,釘住動態島不隱藏
     const [addMenuOpen, setAddMenuOpen] = useState(false);
     const [clearDialogOpen, setClearDialogOpen] = useState(false);
+    const clearButtonRef = useRef<HTMLButtonElement>(null);
     const [favMenuOpen, setFavMenuOpen] = useState(false);
     const [searchActive, setSearchActive] = useState(false);
     const [saveDialogOpen, setSaveDialogOpen] = useState(false);
@@ -193,15 +184,15 @@ export const DynamicIsland = () => {
                             <DropdownMenuTrigger asChild>
                                 <IslandBtn fn="add" icon={Plus} title={t('common.add_window') || '新增視窗'} />
                             </DropdownMenuTrigger>
-                            <DropdownMenuContent side="top" align="center" className="bg-black/90 border-white/10 backdrop-blur-md text-white z-[60]">
-                                <DropdownMenuItem className="focus:bg-white/20 focus:text-white cursor-pointer" onClick={() => addEmptyGroup()}>
-                                    {t('common.add_combination') || "新增組合"}
+                            <DropdownMenuContent side="top" align="center" className={cn('dark', appMenuClass, 'z-[60] min-w-[200px]')}>
+                                <DropdownMenuItem className={appMenuItemClass} onSelect={() => addEmptyGroup()}>
+                                    <LayoutGrid />{t('common.add_combination')}
                                 </DropdownMenuItem>
-                                <DropdownMenuItem className="focus:bg-white/20 focus:text-white cursor-pointer" onClick={() => addCanvasItem('stream', null)}>
-                                    {t('common.add_stream_window') || "新增串流視窗"}
+                                <DropdownMenuItem className={appMenuItemClass} onSelect={() => addCanvasItem('stream', null)}>
+                                    <Monitor />{t('common.add_stream_window')}
                                 </DropdownMenuItem>
-                                <DropdownMenuItem className="focus:bg-white/20 focus:text-white cursor-pointer" onClick={() => addCanvasItem('chat', null)}>
-                                    {t('common.add_chat_window') || "新增聊天室視窗"}
+                                <DropdownMenuItem className={appMenuItemClass} onSelect={() => addCanvasItem('chat', null)}>
+                                    <MessageSquare />{t('common.add_chat_window')}
                                 </DropdownMenuItem>
                             </DropdownMenuContent>
                         </DropdownMenu>
@@ -262,43 +253,21 @@ export const DynamicIsland = () => {
                         />
 
                         {/* 7. Clear Canvas */}
-                        <AlertDialog open={clearDialogOpen} onOpenChange={setClearDialogOpen}>
-                            <AlertDialogTrigger asChild>
-                                <IslandBtn fn="clear" icon={Trash2} title={t('common.clear_screen') || '清空畫面'} />
-                            </AlertDialogTrigger>
-                            <AlertDialogContent className="z-[60]">
-                                <AlertDialogHeader>
-                                    <div className="flex items-center gap-3">
-                                        <span
-                                            className="flex items-center justify-center shrink-0"
-                                            style={{
-                                                width: 40,
-                                                height: 40,
-                                                borderRadius: 11,
-                                                background: 'rgba(248,113,113,0.14)',
-                                                color: '#f87171',
-                                                boxShadow: 'inset 0 0 0 1px rgba(248,113,113,0.35)',
-                                            }}
-                                        >
-                                            <AlertTriangle size={20} />
-                                        </span>
-                                        <AlertDialogTitle>{t('common.confirm_clear_title') || '確定要清空所有視窗嗎？'}</AlertDialogTitle>
-                                    </div>
-                                    <AlertDialogDescription>
-                                        {t('common.confirm_clear_desc') || '此動作將會移除畫布上所有的直播視窗與聊天室。'}
-                                    </AlertDialogDescription>
-                                </AlertDialogHeader>
-                                <AlertDialogFooter>
-                                    <AlertDialogCancel>{t('common.cancel') || '取消'}</AlertDialogCancel>
-                                    <AlertDialogAction
-                                        onClick={() => clearCanvasItems()}
-                                        className="bg-red-500 hover:bg-red-600"
-                                    >
-                                        {t('common.confirm') || '確定清空'}
-                                    </AlertDialogAction>
-                                </AlertDialogFooter>
-                            </AlertDialogContent>
-                        </AlertDialog>
+                        <IslandBtn
+                            ref={clearButtonRef}
+                            fn="clear"
+                            icon={Trash2}
+                            title={t('common.clear_screen') || '清空畫面'}
+                            aria-haspopup="dialog"
+                            aria-expanded={clearDialogOpen}
+                            onClick={() => setClearDialogOpen(true)}
+                        />
+                        <ClearCanvasConfirm
+                            open={clearDialogOpen}
+                            onClose={() => setClearDialogOpen(false)}
+                            onConfirm={() => clearCanvasItems()}
+                            returnFocusRef={clearButtonRef}
+                        />
 
                         <IslandDivider />
 

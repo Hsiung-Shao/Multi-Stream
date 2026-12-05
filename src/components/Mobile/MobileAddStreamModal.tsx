@@ -1,7 +1,12 @@
 import { useState, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { X, Plus, Link as LinkIcon } from 'lucide-react';
+import { X } from 'lucide-react';
+import { Dialog, DialogClose, DialogDescription, DialogTitle } from '../ui/dialog';
+import { AppDialogBody, AppDialogContent } from '../ui/app-dialog';
+import { fieldClass } from '../ui/app-form';
 import { Button } from '../ui/button';
+import { Input } from '../ui/input';
+import { cn } from '../ui/utils';
 import { useStreamStore, MAX_STREAMS, MAX_STREAMS_REACHED } from '../../store/useStreamStore';
 
 interface MobileAddStreamModalProps {
@@ -38,69 +43,72 @@ export function MobileAddStreamModal({ open, onClose }: MobileAddStreamModalProp
         }
     }, [url, addStream, onClose, t]);
 
-    if (!open) return null;
-
     return (
-        <div className="fixed inset-0 z-[60] flex flex-col bg-gray-950/98 backdrop-blur-sm animate-in fade-in duration-200">
-            {/* Header */}
-            <div className="flex items-center justify-between px-4 h-14 border-b border-white/10">
-                <h2 className="text-lg font-semibold text-white">
-                    {t('mobile.add_stream.title', '新增串流')}
-                </h2>
-                <button onClick={onClose} className="p-2 text-muted-foreground hover:text-white transition-colors">
-                    <X className="w-5 h-5" />
-                </button>
-            </div>
+        <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
+            {/* 全螢幕、固定深色（手機畫布殼層是深色的） */}
+            <AppDialogContent
+                className="dark left-0 top-0 z-[60] h-dvh max-h-none w-full max-w-none translate-x-0 translate-y-0 rounded-none border-0 sm:max-w-none"
+                // 全螢幕沒有「外面」；點到浮在上面的 toast 不能把畫面關掉
+                onInteractOutside={(e) => e.preventDefault()}
+            >
+                {/* Header */}
+                <div className="flex min-h-14 shrink-0 items-center gap-2 border-b border-border pl-4 pr-2">
+                    <DialogTitle className="min-w-0 flex-1 text-base font-semibold">
+                        {t('mobile.add_stream.title', '新增串流')}
+                    </DialogTitle>
+                    <DialogClose asChild>
+                        <Button variant="ghost" size="icon" className="size-10 text-muted-foreground" aria-label={t('common.close')} title={t('common.close')}>
+                            <X className="size-5" />
+                        </Button>
+                    </DialogClose>
+                </div>
 
-            {/* Content */}
-            <div className="flex-1 flex flex-col p-4 gap-4">
-                <p className="text-sm text-muted-foreground">
-                    {t('mobile.add_stream.desc', '輸入 Twitch 或 YouTube 頻道網址、頻道名稱或影片 ID')}
-                </p>
+                {/* Content */}
+                <AppDialogBody className="px-4">
+                    <DialogDescription className="text-[13px] leading-5">
+                        {t('mobile.add_stream.desc', '輸入 Twitch 或 YouTube 頻道網址、頻道名稱或影片 ID')}
+                    </DialogDescription>
 
-                <div className="relative">
-                    <LinkIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                    <input
+                    <Input
                         type="url"
                         value={url}
                         onChange={(e) => { setUrl(e.target.value); setError(''); }}
                         placeholder="twitch.tv/channel 或 youtube.com/watch?v=..."
-                        className="w-full h-12 pl-10 pr-4 rounded-xl bg-gray-900 border border-white/10 text-white placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary/50 text-sm"
+                        aria-label={t('mobile.add_stream.desc', '輸入 Twitch 或 YouTube 頻道網址、頻道名稱或影片 ID')}
+                        className={cn(fieldClass, 'h-11')}
                         autoFocus
                         onKeyDown={(e) => e.key === 'Enter' && handleSubmit()}
                     />
-                </div>
 
-                {error && (
-                    <p className="text-sm text-red-400">{error}</p>
-                )}
+                    {error && (
+                        <p role="alert" className="break-words text-[13px] text-red-400">{error}</p>
+                    )}
 
-                <Button
-                    onClick={handleSubmit}
-                    disabled={!url.trim() || loading}
-                    className="h-12 rounded-xl text-base font-semibold"
-                    size="lg"
-                >
-                    <Plus className="w-5 h-5 mr-2" />
-                    {loading
-                        ? t('mobile.add_stream.loading', '新增中...')
-                        : t('mobile.add_stream.submit', '新增串流')
-                    }
-                </Button>
+                    <Button
+                        onClick={handleSubmit}
+                        disabled={!url.trim() || loading}
+                        className="h-11 w-full shrink-0"
+                    >
+                        {loading
+                            ? t('mobile.add_stream.loading', '新增中...')
+                            : t('mobile.add_stream.submit', '新增串流')
+                        }
+                    </Button>
 
-                {/* Quick tips */}
-                <div className="mt-4 p-4 rounded-xl bg-gray-900/50 border border-white/5">
-                    <p className="text-xs font-medium text-muted-foreground mb-2">
-                        {t('mobile.add_stream.tips_title', '支援格式')}
-                    </p>
-                    <ul className="space-y-1.5 text-xs text-muted-foreground/70">
-                        <li>• twitch.tv/channelname</li>
-                        <li>• youtube.com/watch?v=VIDEO_ID</li>
-                        <li>• youtube.com/@channelname/live</li>
-                        <li>• {t('mobile.add_stream.tips_direct', '直接輸入 Twitch 頻道名稱')}</li>
-                    </ul>
-                </div>
-            </div>
-        </div>
+                    {/* Quick tips */}
+                    <div className="rounded-lg border border-border p-3 text-xs">
+                        <p className="mb-1.5">
+                            {t('mobile.add_stream.tips_title', '支援格式')}
+                        </p>
+                        <ul className="flex flex-col gap-1.5 break-all text-muted-foreground">
+                            <li className="font-mono">twitch.tv/channelname</li>
+                            <li className="font-mono">youtube.com/watch?v=VIDEO_ID</li>
+                            <li className="font-mono">youtube.com/@channelname/live</li>
+                            <li>{t('mobile.add_stream.tips_direct', '直接輸入 Twitch 頻道名稱')}</li>
+                        </ul>
+                    </div>
+                </AppDialogBody>
+            </AppDialogContent>
+        </Dialog>
     );
 }

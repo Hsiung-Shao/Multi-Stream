@@ -6,6 +6,7 @@ const feedback = {
   'usageTimeLabel': '主に利用する時間帯は？ (複数選択)',
   'usageDurationLabel': '利用期間は？ (単一選択)',
   'ratingLabel': '全体的な評価 (1-5つ星)',
+  'ratingStar': '星 {{n}}',
   'part2': 'Part 2',
   'coreFeedback': '核となるフィードバック',
   'feedbackTypeLabel': 'フィードバックの種類 (単一選択)',

@@ -12,7 +12,7 @@ const tags = {
   'tagList': 'Tag List',
   'isLive': 'Live',
   'noTagsSelected': 'No tags selected',
-  'editTagMode': 'Edit Mode (Modify table above and click Update)',
+  'editTagMode': 'Editing tag (change the fields above, then click Save)',
   'tags': 'Tags',
   'noTags': 'No tags yet. Create one under "Add Tag".',
 };

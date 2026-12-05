@@ -6,6 +6,7 @@ import { Button } from '../../components/ui/button';
 import { ScrollArea } from '../../components/ui/scroll-area';
 import { getSupabase } from '../../lib/supabase';
 import { useUIStore } from '../../store/useUIStore';
+import { Section, lineClass } from '../settings/settingsUi';
 import { useAuthStore, linkProvider, unlinkProvider, type AuthProvider } from './authStore';
 import { goToLogin } from './loginReturn';
 
@@ -28,15 +29,17 @@ export function LinkedProviders({ providers }: { providers: string[] }) {
         fn().catch(() => setFailed(true)).finally(() => setBusy(false));
     };
     return (
-        <div className="space-y-2">
-            <p className="text-sm font-medium text-foreground">{t('auth.link_title')}</p>
-            <ul className="space-y-1.5">
+        <Section title={t('auth.link_title')}>
+            <ul className="divide-y divide-border">
                 {LINKABLE.map(p => {
                     const linked = providers.includes(p.id);
                     const label = t(linked ? 'auth.unlink' : 'auth.link', { provider: p.label });
                     return (
-                        <li key={p.id} className="flex items-center justify-between gap-2 text-sm">
-                            <span className="text-foreground">{p.label}<span className="ml-2 text-xs text-muted-foreground">{linked ? t('auth.linked') : ''}</span></span>
+                        <li key={p.id} className={lineClass}>
+                            <span className="min-w-0 flex-1 text-sm text-foreground">
+                                {p.label}
+                                {linked && <span className="mt-0.5 block text-xs text-muted-foreground">{t('auth.linked')}</span>}
+                            </span>
                             <Button type="button" size="sm" variant="outline" aria-label={label}
                                 disabled={busy || (linked && providers.length < 2)}
                                 onClick={() => run(() => (linked ? unlinkProvider(p.id) : linkProvider(p.id)))}>
@@ -46,11 +49,11 @@ export function LinkedProviders({ providers }: { providers: string[] }) {
                     );
                 })}
             </ul>
-            {providers.length === 1 && <p className="text-xs text-muted-foreground">{t('auth.unlink_last')}</p>}
+            {providers.length === 1 && <p className="mt-2 text-xs text-muted-foreground">{t('auth.unlink_last')}</p>}
             {(failed || linkError) && (
-                <p role="alert" className="text-sm text-red-500">{t(linkError === 'identity_already_exists' ? 'auth.link_taken' : 'auth.link_failed')}</p>
+                <p role="alert" className="mt-2 text-[13px] text-red-600 dark:text-red-400">{t(linkError === 'identity_already_exists' ? 'auth.link_taken' : 'auth.link_failed')}</p>
             )}
-        </div>
+        </Section>
     );
 }
 
@@ -92,26 +95,26 @@ export function MySubmissions() {
     }, [userId]);
     const fmt = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium' });
     return (
-        <div className="space-y-2">
-            <p className="text-sm font-medium text-foreground">{t('auth.my_submissions')}</p>
-            {failed ? <p className="text-xs text-red-500">{t('auth.sub_load_failed')}</p>
-                : rows === null ? <p className="text-xs text-muted-foreground">{t('auth.sub_loading')}</p>
-                    : rows.length === 0 ? <p className="text-xs text-muted-foreground">{t('auth.sub_empty')}</p>
+        <Section title={t('auth.my_submissions')}>
+            {failed ? <p className="text-[13px] text-red-600 dark:text-red-400">{t('auth.sub_load_failed')}</p>
+                : rows === null ? <p className="text-[13px] text-muted-foreground">{t('auth.sub_loading')}</p>
+                    : rows.length === 0 ? <p className="text-[13px] text-muted-foreground">{t('auth.sub_empty')}</p>
                         : (
-                            <ScrollArea className="[&>[data-radix-scroll-area-viewport]]:max-h-60">
-                            <ul className="space-y-1 pr-3">
-                                {rows.map(r => (
-                                    <li key={`${r.kind}:${r.id}`} className="flex items-center gap-2 text-xs">
-                                        <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-muted-foreground">{t(KIND_KEY[r.kind as keyof typeof KIND_KEY] ?? 'auth.sub_kind_vtuber')}</span>
-                                        <span className="min-w-0 flex-1 truncate text-foreground">{r.title}</span>
-                                        <span className="shrink-0 text-muted-foreground">{t(STATUS_KEY[STATUS_GROUP[r.status] ?? 'pending'])}</span>
-                                        <span className="shrink-0 text-muted-foreground">{fmt.format(new Date(r.created_at))}</span>
-                                    </li>
-                                ))}
-                            </ul>
+                            // [&>div>div]:!block：Radix viewport 的子層預設 display:table，長標題會撐寬、truncate 失效
+                            <ScrollArea className="[&>[data-radix-scroll-area-viewport]]:max-h-60 [&>div>div]:!block">
+                                <ul className="divide-y divide-border pr-3">
+                                    {rows.map(r => (
+                                        <li key={`${r.kind}:${r.id}`} className="flex items-center gap-2 py-2 text-xs first:pt-0 last:pb-0">
+                                            <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-muted-foreground">{t(KIND_KEY[r.kind as keyof typeof KIND_KEY] ?? 'auth.sub_kind_vtuber')}</span>
+                                            <span className="min-w-0 flex-1 truncate text-foreground">{r.title}</span>
+                                            <span className="shrink-0 text-muted-foreground">{t(STATUS_KEY[STATUS_GROUP[r.status] ?? 'pending'])}</span>
+                                            <span className="shrink-0 text-muted-foreground">{fmt.format(new Date(r.created_at))}</span>
+                                        </li>
+                                    ))}
+                                </ul>
                             </ScrollArea>
                         )}
-        </div>
+        </Section>
     );
 }
 

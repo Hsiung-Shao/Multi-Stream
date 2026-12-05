@@ -6,6 +6,7 @@ const feedback = {
   'usageTimeLabel': '您通常在哪个时段使用? (复选)',
   'usageDurationLabel': '您使用这个工具多久了? (单选)',
   'ratingLabel': '整体使用体验评分 (1-5星)',
+  'ratingStar': '{{n}} 星',
   'part2': 'Part 2',
   'coreFeedback': '核心反馈',
   'feedbackTypeLabel': '反馈类型 (单选)',

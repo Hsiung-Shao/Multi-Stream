@@ -4,7 +4,7 @@ import { useUIStore } from '../../store/useUIStore';
 import { logEvent } from '../../utils/analytics';
 import { GITHUB_REPO_URL, DISCORD_URL, X_URL, COFFEE_URL, PATREON_URL } from '../../config/links';
 import { VersionHistorySection } from '../favorites/components/VersionHistorySection';
-import { Card, Row } from './settingsUi';
+import { Section } from './settingsUi';
 
 // 品牌 icon（lucide 無 Discord / X 品牌標誌，沿用收藏管理舊版自繪 SVG）
 const DiscordIcon = (props: React.SVGProps<SVGSVGElement>) => (
@@ -45,34 +45,30 @@ export function AboutPane() {
     ];
 
     return (
-        <div className="flex flex-col gap-6">
-            <Card>
-                <Row label={t('settingsPage.version')}>
-                    <span className="text-[13px] tabular-nums text-muted-foreground">v{__APP_VERSION__}</span>
-                </Row>
-                <div className="space-y-3 p-4">
-                    <p className="text-sm leading-relaxed text-muted-foreground">{t('settings.about_desc')}</p>
-                    <div className="flex flex-wrap gap-2">
-                        {socialLinks.map(({ key, url, Icon, label, event }) => (
-                            <a
-                                key={key}
-                                href={url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                onClick={() => logEvent('FavoritesSettings', 'click_social', event)}
-                                className={LINK_CLASS}
-                            >
-                                <Icon className="size-4 text-muted-foreground" />
-                                <span>{label}</span>
-                            </a>
-                        ))}
-                        <button type="button" onClick={handleFeedbackClick} className={LINK_CLASS}>
-                            <MessageSquare className="size-4 text-muted-foreground" />
-                            <span>{t('settings.feedback')}</span>
-                        </button>
-                    </div>
+        <div className="divide-y divide-border">
+            <Section title={t('settingsPage.version')}>
+                <p className="text-sm tabular-nums text-foreground">v{__APP_VERSION__}</p>
+                <p className="mt-0.5 text-[13px] leading-relaxed text-muted-foreground">{t('settings.about_desc')}</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                    {socialLinks.map(({ key, url, Icon, label, event }) => (
+                        <a
+                            key={key}
+                            href={url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={() => logEvent('FavoritesSettings', 'click_social', event)}
+                            className={LINK_CLASS}
+                        >
+                            <Icon className="size-4 text-muted-foreground" />
+                            <span>{label}</span>
+                        </a>
+                    ))}
+                    <button type="button" onClick={handleFeedbackClick} className={LINK_CLASS}>
+                        <MessageSquare className="size-4 text-muted-foreground" />
+                        <span>{t('settings.feedback')}</span>
+                    </button>
                 </div>
-            </Card>
+            </Section>
             <VersionHistorySection />
         </div>
     );

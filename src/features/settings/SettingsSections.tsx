@@ -34,7 +34,7 @@ function SectionBody({ id, variant, importSource, onImportSource, onImported }: 
 }) {
     switch (id) {
         case 'account':
-            return <div className="rounded-xl border border-border bg-card p-5"><AccountSection /></div>;
+            return <AccountSection />;
         case 'appearance':
             return <AppearancePane />;
         case 'playback':
@@ -63,7 +63,10 @@ export function SettingsSections(props: SettingsSectionsProps) {
                 {SETTINGS_SECTION_IDS.map(id => (
                     <section key={id} id={id} aria-labelledby={`settings-${id}`} className="flex scroll-mt-6 flex-col gap-3">
                         <h2 id={`settings-${id}`} className="text-lg font-medium text-foreground">{tx(SETTINGS_NAV_KEY[id])}</h2>
-                        <SectionBody id={id} variant="page" importSource={pageSource} onImportSource={setPageSource} />
+                        {/* 獨立頁：每一類裝在一張卡裡（段落間細線由各 pane 畫）；帳號未登入時不要卡中卡 */}
+                        <div className="rounded-xl border border-border bg-card px-4 md:px-6 [&_[data-slot=account-signed-out]]:border-0 [&_[data-slot=account-signed-out]]:p-0">
+                            <SectionBody id={id} variant="page" importSource={pageSource} onImportSource={setPageSource} />
+                        </div>
                     </section>
                 ))}
             </div>
@@ -73,9 +76,9 @@ export function SettingsSections(props: SettingsSectionsProps) {
     const { section = 'account', importSource = pageSource, onImportSource = setPageSource, onImported } = props;
     return (
         <div className="flex min-h-0 flex-1 flex-col">
-            {/* pr-14：右上角留給視窗的關閉鈕 */}
-            <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 pb-4 pt-5 pr-14 md:px-8 md:pr-14">
-                <h2 id={`settings-${section}`} className="text-xl font-medium text-foreground">{tx(SETTINGS_NAV_KEY[section])}</h2>
+            {/* 與收藏管理各畫面的標題列同高；md 以上右側留給視窗的關閉鈕（FavoritesManagerMain 放在 top-4 right-4） */}
+            <div className="flex min-h-16 shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-border px-4 py-[15px] md:pl-6 md:pr-14">
+                <h2 id={`settings-${section}`} className="text-lg font-semibold text-foreground">{tx(SETTINGS_NAV_KEY[section])}</h2>
                 {/* 同分頁切過去（串流留在記憶體，回畫布會接著播）；不開新分頁：兩個分頁會互相覆寫收藏、版面與設定 */}
                 <RouteLink
                     to="settings"
@@ -89,7 +92,7 @@ export function SettingsSections(props: SettingsSectionsProps) {
             </div>
             {/* key：切換分類時回到最上面 */}
             <ScrollArea key={section} className="min-h-0 flex-1 [&>div>div]:!block">
-                <section id={section} aria-labelledby={`settings-${section}`} className="px-4 pb-6 pt-1 md:px-8">
+                <section id={section} aria-labelledby={`settings-${section}`} className="px-4 pb-6 md:px-6">
                     <SectionBody id={section} variant="modal" importSource={importSource} onImportSource={onImportSource} onImported={onImported} />
                 </section>
             </ScrollArea>

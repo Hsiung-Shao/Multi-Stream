@@ -120,6 +120,7 @@ export default {
   'settingsPage.nav_appearance': '外觀',
   'settingsPage.nav_account': '帳號',
   'settingsPage.nav': '設定分類',
+  'settingsPage.interface': '介面',
   'settingsPage.title': '設定',
   'island.add_to_canvas': '加入畫布',
   'island.selected': '已選 {{count}} 個',
@@ -202,7 +203,8 @@ export default {
   online_only: '僅顯示直播中',
   added_count: '已載入 {{count}} 個頻道',
   no_streams_in_category: '分類中沒有頻道',
-  confirm_load_large: '確定要載入 {{count}} 個頻道嗎？可能會造成卡頓',
+  confirm_load_large_title: '確定要載入 {{count}} 個頻道嗎？',
+  confirm_load_large_desc: '可能會造成卡頓',
   load_selected_count: '載入 {{count}} 個頻道',
   load_category_all: '載入此分類所有頻道',
   no_streams_to_save: '沒有可收藏的串流',
@@ -293,5 +295,11 @@ export default {
   'addToCanvas': '加入畫布',
   'urlPlaceholder': 'twitch.tv/shroud 或 youtube.com/@...',
   'layout_manager.more': '{{name}} 的更多操作',
+  // 收藏表格與管理頁的數量說明
+  'colName': '名稱',
+  'listMeta': '{{count}} 個 · 直播中 {{live}}',
+  'itemCount': '{{count}} 個收藏',
+  'categoryCount': '{{count}} 個分類',
+  'tagCount': '{{count}} 個標籤',
 };
 

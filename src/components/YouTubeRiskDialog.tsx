@@ -1,13 +1,9 @@
 import React from 'react';
-import {
-    Dialog,
-    DialogContent,
-    DialogHeader,
-    DialogTitle,
-    DialogFooter,
-} from './ui/dialog';
+import { Dialog } from './ui/dialog';
+import { AppDialogBody, AppDialogContent, AppDialogFooter, AppDialogHeader } from './ui/app-dialog';
+import { NoteBox } from './ui/app-form';
 import { Button } from './ui/button';
-import { AlertTriangle, Info, AlertOctagon } from 'lucide-react';
+import { AlertTriangle, AlertOctagon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 interface YouTubeRiskDialogProps {
@@ -40,61 +36,44 @@ export const YouTubeRiskDialog: React.FC<YouTubeRiskDialogProps> = ({
 
     return (
         <Dialog open={open} onOpenChange={(val) => !val && onClose()}>
-            <DialogContent className={`sm:max-w-[500px] border-t-[6px] ${isStrongWarning ? 'border-t-red-500' : 'border-t-yellow-500'} gap-4`}>
-                <DialogHeader>
-                    <DialogTitle className="flex items-center gap-2 text-xl">
-                        {isStrongWarning ? (
-                            <AlertOctagon className="text-red-500" />
-                        ) : (
-                            <AlertTriangle className="text-yellow-500" />
-                        )}
-                        {t('title' as any)}
-                    </DialogTitle>
-                </DialogHeader>
+            <AppDialogContent className="sm:max-w-[480px]" aria-describedby="youtube-risk-body">
+                <AppDialogHeader title={t('title' as any)} />
 
-                <div className="space-y-4 py-2">
-                    <div className="text-base">
+                <AppDialogBody>
+                    {/* 4 路以上改紅色加重提醒 */}
+                    <NoteBox
+                        id="youtube-risk-body"
+                        data-tone={isStrongWarning ? 'red' : 'amber'}
+                        tone={isStrongWarning ? 'red' : 'amber'}
+                        icon={isStrongWarning ? <AlertOctagon aria-hidden="true" /> : <AlertTriangle aria-hidden="true" />}
+                    >
                         {formatText('body' as any, { n: streamCount })}
-                    </div>
+                    </NoteBox>
 
-                    <div className="bg-muted/50 p-4 rounded-lg text-sm border">
-                        <h4 className="flex items-center gap-2 font-semibold mb-2">
-                            <Info size={16} className="text-blue-500" />
-                            {t('disclaimer.title' as any)}
-                        </h4>
-                        <ul className="space-y-2 list-none m-0 p-0 text-muted-foreground">
+                    <div className="text-xs leading-[18px] text-muted-foreground">
+                        <h4 className="mb-1 font-medium text-foreground">{t('disclaimer.title' as any)}</h4>
+                        <ul className="list-disc pl-[18px]">
                             <li>{t('disclaimer.item1' as any)}</li>
                             <li>{t('disclaimer.item2' as any)}</li>
                             <li>{t('disclaimer.item3' as any)}</li>
                         </ul>
                     </div>
-                </div>
+                </AppDialogBody>
 
-                <DialogFooter className="flex-col sm:flex-col gap-3 items-stretch">
-                    <div className="flex justify-end gap-2 w-full">
-                        {onPauseOthers && (
-                            <Button
-                                variant="outline"
-                                onClick={onPauseOthers}
-                                className="border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800"
-                            >
-                                {t('pauseOthers' as any)}
-                            </Button>
-                        )}
-                        <Button onClick={onClose}>
-                            {t('confirm' as any)}
-                        </Button>
-                    </div>
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={onDontRemind}
-                        className="text-xs text-muted-foreground self-center h-auto py-1"
-                    >
+                <AppDialogFooter>
+                    <Button variant="ghost" size="sm" onClick={onDontRemind} className="-ml-3 mr-auto text-[13px]">
                         {t('sessionIgnore' as any)}
                     </Button>
-                </DialogFooter>
-            </DialogContent>
+                    {onPauseOthers && (
+                        <Button variant="outline" size="sm" className="text-[13px]" onClick={onPauseOthers}>
+                            {t('pauseOthers' as any)}
+                        </Button>
+                    )}
+                    <Button size="sm" className="text-[13px]" onClick={onClose}>
+                        {t('confirm' as any)}
+                    </Button>
+                </AppDialogFooter>
+            </AppDialogContent>
         </Dialog>
     );
 };

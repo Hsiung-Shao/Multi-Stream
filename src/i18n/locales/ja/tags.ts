@@ -12,7 +12,7 @@ const tags = {
   'tagList': 'タグリスト',
   'isLive': '配信中',
   'noTagsSelected': 'タグ未選択',
-  'editTagMode': '編集モード (上の表を変更して更新をクリック)',
+  'editTagMode': 'タグを編集中（上の項目を変更して「保存」をクリック）',
   'tags': 'タグ',
   'noTags': 'タグはまだありません。「タグを追加」から作成できます',
 };

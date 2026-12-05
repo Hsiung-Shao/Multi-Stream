@@ -1,24 +1,20 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Folder, Tag as TagIcon, ChevronDown } from 'lucide-react';
+import { Folder, Hash, ChevronDown } from 'lucide-react';
 import { Button } from '../../../components/ui/button';
 import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuItem,
     DropdownMenuTrigger,
-    DropdownMenuSeparator,
     DropdownMenuLabel,
 } from '../../../components/ui/dropdown-menu';
+import { Dialog } from '../../../components/ui/dialog';
 import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogHeader,
-    DialogTitle,
-    DialogFooter,
-} from '../../../components/ui/dialog';
+    AppDialogBody, AppDialogContent, AppDialogFooter, AppDialogHeader, appMenuClass, appMenuItemClass, chipClass,
+} from '../../../components/ui/app-dialog';
 import { cn } from '../../../components/ui/utils';
+import { focusBodyOnOpen } from '../../../components/ui/app-form';
 
 import type { FavoriteCategory, Tag, FavoriteStream } from '../types';
 import { favoritesService } from '../FavoritesService';
@@ -117,84 +113,77 @@ export function BulkFavoritesActions({
 
     const categoryName = categories.find(c => c.id === targetCategory)?.name ?? t('uncategorized');
     const toggleTag = (id: string) => setTargetTags(prev => (prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]));
-    const chipClass = (on: boolean) => cn(
-        'inline-flex h-7 max-w-full items-center gap-1.5 rounded-md border px-2.5 text-[13px] text-foreground transition-colors',
-        on ? 'border-primary bg-purple-500/20' : 'border-border bg-background hover:bg-muted',
-    );
-
     return (
         <>
             <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                    <Button variant="outline" size="sm">
+                    <Button variant="ghost" size="sm" className="text-[13px] text-foreground">
                         {t('batchEdit')}
                         <ChevronDown className="size-3.5 opacity-60" />
                     </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                    <DropdownMenuLabel>{t('batchOperations')}</DropdownMenuLabel>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem onSelect={() => { setTargetCategory('uncategorized'); setIsCategoryDialogOpen(true); }}>
+                <DropdownMenuContent align="end" className={cn(appMenuClass, 'w-44')}>
+                    <DropdownMenuLabel className="px-2 py-1 text-xs font-normal text-muted-foreground">{t('batchOperations')}</DropdownMenuLabel>
+                    <DropdownMenuItem className={appMenuItemClass} onSelect={() => { setTargetCategory('uncategorized'); setIsCategoryDialogOpen(true); }}>
                         <Folder className="size-4" />
                         {t('setCategory')}
                     </DropdownMenuItem>
-                    <DropdownMenuItem onSelect={() => { setTargetTags([]); setIsTagDialogOpen(true); }}>
-                        <TagIcon className="size-4" />
+                    <DropdownMenuItem className={appMenuItemClass} onSelect={() => { setTargetTags([]); setIsTagDialogOpen(true); }}>
+                        <Hash className="size-4" />
                         {t('addTags')}
                     </DropdownMenuItem>
                 </DropdownMenuContent>
             </DropdownMenu>
 
             <Dialog open={isCategoryDialogOpen} onOpenChange={setIsCategoryDialogOpen}>
-                <DialogContent className="border-border bg-card text-foreground sm:max-w-md">
-                    <DialogHeader>
-                        <DialogTitle>{t('setCategory')}</DialogTitle>
-                        <DialogDescription>
-                            {t('batchSetCategoryConfirm', { count: selectedIds.length, category: categoryName })}
-                        </DialogDescription>
-                    </DialogHeader>
-                    <div role="radiogroup" aria-label={t('category')} className="flex flex-wrap gap-2">
-                        {[{ id: 'uncategorized', name: t('uncategorized') }, ...categories].map(cat => (
-                            <button
-                                key={cat.id}
-                                type="button"
-                                role="radio"
-                                aria-checked={targetCategory === cat.id}
-                                onClick={() => setTargetCategory(cat.id)}
-                                className={chipClass(targetCategory === cat.id)}
-                            >
-                                <span className="min-w-0 truncate">{cat.name}</span>
-                            </button>
-                        ))}
-                    </div>
-                    <DialogFooter>
-                        <Button variant="outline" onClick={() => setIsCategoryDialogOpen(false)}>{t('common:common.cancel')}</Button>
-                        <Button onClick={handleBatchSetCategory}>{t('common:common.confirm')}</Button>
-                    </DialogFooter>
-                </DialogContent>
+                <AppDialogContent onOpenAutoFocus={focusBodyOnOpen}>
+                    <AppDialogHeader
+                        title={t('setCategory')}
+                        description={t('batchSetCategoryConfirm', { count: selectedIds.length, category: categoryName })}
+                    />
+                    <AppDialogBody>
+                        <div role="radiogroup" aria-label={t('category')} className="flex flex-wrap gap-2">
+                            {[{ id: 'uncategorized', name: t('uncategorized') }, ...categories].map(cat => (
+                                <button
+                                    key={cat.id}
+                                    type="button"
+                                    role="radio"
+                                    aria-checked={targetCategory === cat.id}
+                                    onClick={() => setTargetCategory(cat.id)}
+                                    className={chipClass(targetCategory === cat.id)}
+                                >
+                                    <span className="min-w-0 truncate">{cat.name}</span>
+                                </button>
+                            ))}
+                        </div>
+                    </AppDialogBody>
+                    <AppDialogFooter>
+                        <Button size="sm" variant="outline" className="text-[13px]" onClick={() => setIsCategoryDialogOpen(false)}>{t('common:common.cancel')}</Button>
+                        <Button size="sm" className="text-[13px]" onClick={handleBatchSetCategory}>{t('common:common.confirm')}</Button>
+                    </AppDialogFooter>
+                </AppDialogContent>
             </Dialog>
 
             <Dialog open={isTagDialogOpen} onOpenChange={setIsTagDialogOpen}>
-                <DialogContent className="border-border bg-card text-foreground sm:max-w-md">
-                    <DialogHeader>
-                        <DialogTitle>{t('addTags')}</DialogTitle>
-                        <DialogDescription>{t('batchAddTagsDesc', { count: selectedIds.length })}</DialogDescription>
-                    </DialogHeader>
-                    <div className="flex flex-wrap gap-2">
-                        {tags.map(tag => (
-                            <button key={tag.id} type="button" aria-pressed={targetTags.includes(tag.id)} onClick={() => toggleTag(tag.id)} className={chipClass(targetTags.includes(tag.id))}>
-                                <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ backgroundColor: tag.color }} />
-                                <span className="min-w-0 truncate">{tag.name}</span>
-                            </button>
-                        ))}
-                        {tags.length === 0 && <span className="text-sm text-muted-foreground">{t('tags:noTags')}</span>}
-                    </div>
-                    {tags.length > 0 && targetTags.length === 0 && <p className="text-xs text-muted-foreground">{t('tags:noTagsSelected')}</p>}
-                    <DialogFooter>
-                        <Button variant="outline" onClick={() => setIsTagDialogOpen(false)}>{t('common:common.cancel')}</Button>
-                        <Button onClick={handleBatchAddTags} disabled={targetTags.length === 0}>{t('common:common.confirm')}</Button>
-                    </DialogFooter>
-                </DialogContent>
+                <AppDialogContent onOpenAutoFocus={focusBodyOnOpen}>
+                    <AppDialogHeader title={t('addTags')} description={t('batchAddTagsDesc', { count: selectedIds.length })} />
+                    <AppDialogBody>
+                        <div className="flex flex-wrap gap-2">
+                            {tags.map(tag => (
+                                <button key={tag.id} type="button" aria-pressed={targetTags.includes(tag.id)} onClick={() => toggleTag(tag.id)} className={chipClass(targetTags.includes(tag.id))}>
+                                    <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ backgroundColor: tag.color }} />
+                                    <span className="min-w-0 truncate">{tag.name}</span>
+                                </button>
+                            ))}
+                            {tags.length === 0 && <span className="text-[13px] text-muted-foreground">{t('tags:noTags')}</span>}
+                        </div>
+                        {tags.length > 0 && targetTags.length === 0 && <p className="text-xs text-muted-foreground">{t('tags:noTagsSelected')}</p>}
+                    </AppDialogBody>
+                    <AppDialogFooter>
+                        <Button size="sm" variant="outline" className="text-[13px]" onClick={() => setIsTagDialogOpen(false)}>{t('common:common.cancel')}</Button>
+                        <Button size="sm" className="text-[13px]" onClick={handleBatchAddTags} disabled={targetTags.length === 0}>{t('common:common.confirm')}</Button>
+                    </AppDialogFooter>
+                </AppDialogContent>
             </Dialog>
         </>
     );

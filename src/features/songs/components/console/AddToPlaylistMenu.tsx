@@ -3,6 +3,7 @@ import { toast } from 'sonner';
 import { ListMusic, Plus } from 'lucide-react';
 import { Button } from '../../../../components/ui/button';
 import { cn } from '../../../../components/ui/utils';
+import { appMenuClass, appMenuItemClass } from '../../../../components/ui/app-dialog';
 import {
     DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from '../../../../components/ui/dropdown-menu';
@@ -33,11 +34,12 @@ export function AddToPlaylistMenu({ codes, playlists, pill = false, className }:
                     </Button>
                 )}
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="max-w-[260px]">
-                <DropdownMenuLabel>{t('catalog.addToPlaylist')}</DropdownMenuLabel>
+            <DropdownMenuContent align="end" className={cn(appMenuClass, 'min-w-[240px] max-w-[260px]')}>
+                <DropdownMenuLabel className="px-2 py-1 text-xs font-normal text-muted-foreground">{t('catalog.addToPlaylist')}</DropdownMenuLabel>
                 {playlists.map((pl) => (
                     <DropdownMenuItem
                         key={pl.id}
+                        className={appMenuItemClass}
                         onSelect={() => {
                             addToPlaylist(pl.id, codes);
                             track.songPlaylistAdd(codes.length);
@@ -50,6 +52,7 @@ export function AddToPlaylistMenu({ codes, playlists, pill = false, className }:
                 ))}
                 {playlists.length > 0 && <DropdownMenuSeparator />}
                 <DropdownMenuItem
+                    className={appMenuItemClass}
                     onSelect={() => {
                         const name = t('playlists.defaultName', { n: playlists.length + 1 });
                         createPlaylist(name, codes);

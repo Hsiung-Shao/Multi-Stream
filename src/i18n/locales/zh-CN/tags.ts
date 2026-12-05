@@ -12,7 +12,7 @@ const tags = {
   'tagList': '标签列表',
   'isLive': '直播中',
   'noTagsSelected': '未选择标签',
-  'editTagMode': '正在编辑标签 (修改上方表格并点击更新)',
+  'editTagMode': '正在编辑标签（修改上方字段后点击保存）',
   'tags': '标签',
   'noTags': '尚无标签，可到「加入标签」新增',
 };
