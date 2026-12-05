@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../../src/i18n/i18n';
 import { useStreamStore } from '../../src/store/useStreamStore';
@@ -10,6 +10,10 @@ import type { StreamData } from '../../src/utils/streamUtils';
 
 vi.mock('../../src/components/StreamChat', () => ({
     StreamChat: () => <div data-testid="stream-chat">Stream Chat Content</div>,
+}));
+
+vi.mock('../../src/features/chat/MergedChat', () => ({
+    MergedChat: () => <div data-testid="merged-chat">Merged Chat</div>,
 }));
 
 vi.mock('../../src/components/Canvas/WindowParts/StreamIframe', () => ({
@@ -118,17 +122,40 @@ describe('CanvasStreamContent 工具列：放大、設為主畫面、共用聊�
         return trigger;
     };
 
-    it('聊天室標頭是下拉選單：列出畫布上的串流，選另一路只改聊天室的 contentId（i 不變）', () => {
-        polyfillSelect();
+    it('共用聊天室合併開著（預設）：顯示合併聊天室，只有開關、沒有下拉選單', () => {
+        useUIStore.setState({ chatMerge: true });
         render(<CanvasStreamContent stream={mk(1, 'Alpha')} windowType="chat" renderProps={renderProps} windowId="chat" />);
-        const trigger = openSelect();
-        expect(trigger).toHaveTextContent('Alpha');
-        const options = screen.getAllByRole('option');
-        expect(options.map(o => o.textContent)).toEqual(['Alpha', 'Bravo', 'Charlie']);
+        expect(screen.getByTestId('merged-chat')).toBeInTheDocument();
+        expect(screen.queryByTestId('stream-chat')).toBeNull();
+        expect(screen.queryByRole('combobox')).toBeNull();
+        expect(screen.getByRole('switch', { name: '合併 Twitch 聊天室' })).toHaveAttribute('aria-checked', 'true');
+    });
 
-        fireEvent.click(options[2]);
+    it('關掉合併：各頻道分頁，選另一路只改聊天室的 contentId（i 不變）', () => {
+        useUIStore.setState({ chatMerge: false });
+        render(<CanvasStreamContent stream={mk(1, 'Alpha')} windowType="chat" renderProps={renderProps} windowId="chat" />);
+        expect(screen.getByTestId('stream-chat')).toBeInTheDocument();
+        const tabs = within(screen.getByRole('group', { name: '聊天室顯示哪一路' })).getAllByRole('button');
+        expect(tabs.map(b => b.textContent)).toEqual(['Alpha', 'Bravo', 'Charlie']);
+
+        fireEvent.click(tabs[2]);
         const chat = useStreamStore.getState().canvasItems.find(i => i.type === 'chat')!;
         expect(chat).toMatchObject({ i: 'chat', contentId: 3 });
+    });
+
+    it('混合平台、合併開著：YouTube 在旁邊的分頁，點「合併」回到 Twitch', () => {
+        useUIStore.setState({ chatMerge: true });
+        useStreamStore.setState({ streams: [mk(1, 'Alpha'), { ...mk(2, 'Bravo'), platform: 'youtube' }, mk(3, 'Charlie')] });
+        useStreamStore.getState().updateCanvasItem('chat', { contentId: 2 });
+        const { rerender } = render(<CanvasStreamContent stream={{ ...mk(2, 'Bravo'), platform: 'youtube' }} windowType="chat" renderProps={renderProps} windowId="chat" />);
+        const tabs = within(screen.getByRole('group', { name: '聊天室顯示哪一路' })).getAllByRole('button');
+        expect(tabs.map(b => b.textContent)).toEqual(['合併', 'Bravo']);
+        expect(screen.getByTestId('stream-chat')).toBeInTheDocument();
+
+        fireEvent.click(tabs[0]);
+        expect(useStreamStore.getState().canvasItems.find(i => i.i === 'chat')!.contentId).toBe(1);
+        rerender(<CanvasStreamContent stream={mk(1, 'Alpha')} windowType="chat" renderProps={renderProps} windowId="chat" />);
+        expect(screen.getByTestId('merged-chat')).toBeInTheDocument();
     });
 
     it('每路各一聊天室的版面也能用選單切換', () => {

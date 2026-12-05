@@ -9,7 +9,7 @@ import { ArrowLeftRight, PanelRightClose } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useStreamStore } from '../../store/useStreamStore';
 import { CHAT_WIDTH_STEPS } from '../../utils/layoutPresets';
-import { chatsCollapsed } from '../../utils/canvasItemOps';
+import { chatsCollapsed, hasBottomChat } from '../../utils/canvasItemOps';
 import { requestChatFocus, consumeChatFocus } from './chatFocusIntent';
 import { Button } from '../ui/button';
 import {
@@ -26,9 +26,18 @@ const LEVEL_KEY = {
     6: 'canvas.chat_width_wide',
 } as const satisfies Record<(typeof CHAT_WIDTH_STEPS)[number], string>;
 
+// 聊天室在下方（直式版型）時同一組三段改成調高度
+const HEIGHT_KEY = {
+    3: 'canvas.chat_height_short',
+    4: 'canvas.chat_height_standard',
+    6: 'canvas.chat_height_tall',
+} as const satisfies Record<(typeof CHAT_WIDTH_STEPS)[number], string>;
+
 export const ChatLayoutMenu = memo(function ChatLayoutMenu() {
     const { t } = useTranslation('common');
     const width = useStreamStore(s => s.chatColumnWidth);
+    const bottom = useStreamStore(s => hasBottomChat(s.canvasItems));
+    const levelKey = bottom ? HEIGHT_KEY : LEVEL_KEY;
 
     const triggerRef = useRef<HTMLButtonElement>(null);
 
@@ -65,7 +74,7 @@ export const ChatLayoutMenu = memo(function ChatLayoutMenu() {
                 <DropdownMenuRadioGroup value={String(width)} onValueChange={setWidth}>
                     {CHAT_WIDTH_STEPS.map(w => (
                         <DropdownMenuRadioItem key={w} value={String(w)} className="text-xs focus:bg-white/10 focus:text-white">
-                            {t(LEVEL_KEY[w])}
+                            {t(levelKey[w])}
                         </DropdownMenuRadioItem>
                     ))}
                 </DropdownMenuRadioGroup>

@@ -4,10 +4,11 @@ const BOTTOM_THRESHOLD = 80; // px from bottom edge to trigger show
 const HIDE_DELAY = 2000; // ms delay before hiding after leaving
 
 interface UseDynamicIslandProps {
-    idleTime?: number; // kept for API compatibility, no longer used
+    /** 游標離下緣多近（px）就喚出島 */
+    revealDistance?: number;
 }
 
-export const useDynamicIsland = (_props?: UseDynamicIslandProps) => {
+export const useDynamicIsland = ({ revealDistance = BOTTOM_THRESHOLD }: UseDynamicIslandProps = {}) => {
     const [isCollapsed, setIsCollapsed] = useState(true); // default hidden
     const isHoveredRef = useRef(false);
     // 「使用中」釘住:有任一彈出 UI 開啟 / 搜尋框聚焦時為 true,期間不自動隱藏
@@ -36,7 +37,7 @@ export const useDynamicIsland = (_props?: UseDynamicIslandProps) => {
         const handleMouseMove = (e: MouseEvent) => {
             if (isPinnedRef.current) return; // 使用中:不因滑鼠離開底部而隱藏
 
-            const isNearBottom = e.clientY >= window.innerHeight - BOTTOM_THRESHOLD;
+            const isNearBottom = e.clientY >= window.innerHeight - revealDistance;
 
             if (isNearBottom) {
                 clearHideTimer();
@@ -52,7 +53,7 @@ export const useDynamicIsland = (_props?: UseDynamicIslandProps) => {
             window.removeEventListener('mousemove', handleMouseMove);
             clearHideTimer();
         };
-    }, [clearHideTimer, scheduleHide]);
+    }, [clearHideTimer, scheduleHide, revealDistance]);
 
     // Toolbar hover handlers
     const handleMouseEnter = () => {

@@ -4,8 +4,8 @@ import {
     generateColumnLayout, clampChatCols, generateSharedChatLayout, columnLayoutVariants,
 } from '../../src/utils/layoutPresets';
 import {
-    relayoutItems, collapseChats, expandChats, chatsCollapsed, isCollapsedChat, keepChatsCollapsed, sharedChatContentIdOf,
-    chatColumnResizeKeepsLayout,
+    relayoutItems, collapseChats, expandChats, chatsCollapsed, isCollapsedChat, keepChatsCollapsed, sharedChatsOf,
+    chatColumnResizeKeepsLayout, hasBottomChat, hasChatUnderIsland, isSharedChatLayout, isSplitChat, repairSplitChats,
 } from '../../src/utils/canvasItemOps';
 import type { CanvasItem } from '../../src/types/canvas';
 import { resizeLimitsOf } from '../../src/components/Canvas/sizeLimits';
@@ -103,8 +103,8 @@ describe('聊天室收合（寬 0 表示法）', () => {
     });
 
     it('收合時共用聊天室不算「正在顯示某一路」（串流工具列不顯示聊天室圖示）', () => {
-        expect(sharedChatContentIdOf(shared())).toBe(1);
-        expect(sharedChatContentIdOf(collapseChats(shared(), ASPECT))).toBeUndefined();
+        expect(sharedChatsOf(shared()).map(c => c.contentId)).toEqual([1]);
+        expect(sharedChatsOf(collapseChats(shared(), ASPECT))).toEqual([]);
     });
 });
 
@@ -326,5 +326,83 @@ describe('標準欄式排法的判斷與螢幕比例無關', () => {
             item('d', 'stream', 3, 0, 20, 20, 10), item('c', 'chat', 1, 20, 0, 4, 24),
         ];
         expect(chatColumnResizeKeepsLayout(custom, 6)).toBe(false);
+    });
+});
+
+describe('下方的共用聊天室（直式版型）', () => {
+    /** 2 串上下排 + 下方滿寬聊天室（高 8 列） */
+    const bottom = (): CanvasItem[] => [
+        item('s1', 'stream', 1, 0, 0, 24, 8),
+        item('s2', 'stream', 2, 0, 8, 24, 8),
+        item('c', 'chat', 1, 0, 16, 24, 8, { sharedChat: true }),
+    ];
+
+    it('認得出下方聊天室；右側欄不算', () => {
+        expect(hasBottomChat(bottom())).toBe(true);
+        expect(hasBottomChat(shared())).toBe(false);
+    });
+
+    it('收合：串流填滿整個高度，聊天室寬 0 並記住原高度；展開還原', () => {
+        const collapsed = collapseChats(bottom(), 9 / 16);
+        expect(collapsed.find(i => i.i === 'c')!.layout).toEqual({ x: 0, y: 24, w: 0, h: 8 });
+        expect(hasBottomChat(collapsed)).toBe(true);
+        expect(coverage(collapsed.filter(i => !isCollapsedChat(i)).map(i => i.layout)).every(n => n === 1)).toBe(true);
+        const expanded = expandChats(collapsed, 9 / 16, 4);
+        expect(expanded.map(i => i.layout)).toEqual(bottom().map(i => i.layout));
+    });
+
+    it.each([[3, 6], [4, 8], [6, 12]])('寬度段位 %i 換成聊天室高 %i 列', (cols, rows) => {
+        const next = expandChats(bottom(), 9 / 16, cols);
+        expect(next.find(i => i.i === 'c')!.layout).toEqual({ x: 0, y: 24 - rows, w: 24, h: rows });
+        expect(coverage(next.map(i => i.layout)).every(n => n === 1)).toBe(true);
+        expect(next.filter(i => i.type === 'stream').every(i => i.layout.h >= 6)).toBe(true);
+    });
+});
+
+describe('拆成 Twitch 與其他平台的兩個聊天室', () => {
+    const split = (): CanvasItem[] => [
+        item('s1', 'stream', 1, 0, 0, 20, 12),
+        item('s2', 'stream', 2, 0, 12, 20, 12),
+        item('t', 'chat', 1, 20, 0, 4, 12, { sharedChat: true, chatRole: 'twitch' }),
+        item('o', 'chat', 2, 20, 12, 4, 12, { sharedChat: true, chatRole: 'other' }),
+    ];
+    const isTwitch = (id: number) => id === 1;
+
+    it('算共用聊天室版面', () => {
+        expect(isSplitChat(split())).toBe(true);
+        expect(isSharedChatLayout(split())).toBe(true);
+    });
+
+    it('角色都對時原樣回傳', () => {
+        const items = split();
+        expect(repairSplitChats(items, isTwitch)).toBe(items);
+    });
+
+    it('某個平台沒有直播了：移除那個視窗、位置併給另一個、改回一般共用', () => {
+        const onlyTwitch = split().filter(i => i.i !== 's2').map(i => (i.i === 's1' ? { ...i, layout: { x: 0, y: 0, w: 20, h: 24 } } : i));
+        const next = repairSplitChats(onlyTwitch, isTwitch);
+        const chats = next.filter(i => i.type === 'chat');
+        expect(chats).toHaveLength(1);
+        expect(chats[0]).toMatchObject({ i: 't', contentId: 1, sharedChat: true, layout: { x: 20, y: 0, w: 4, h: 24 } });
+        expect(chats[0].chatRole).toBeUndefined();
+    });
+});
+
+describe('hasChatUnderIsland：下緣中間有沒有聊天室', () => {
+    const chatAt = (x: number, y: number, w: number, h: number) => [item('c', 'chat', 1, x, y, w, h)];
+
+    it.each([
+        ['鋪滿下方', chatAt(0, 16, 24, 8), true],
+        ['下緣成排中的一格', chatAt(8, 18, 4, 6), true],
+        ['右側整欄', chatAt(20, 0, 4, 24), false],
+        ['左下角', chatAt(0, 14, 6, 10), false],
+        ['沒貼到下緣', chatAt(0, 0, 24, 8), false],
+        ['收合在下方', chatAt(0, 24, 0, 8), false],
+    ])('%s', (_name, items, expected) => {
+        expect(hasChatUnderIsland(items)).toBe(expected);
+    });
+
+    it('串流貼到下緣不算', () => {
+        expect(hasChatUnderIsland([item('s', 'stream', 1, 0, 0, 24, 24)])).toBe(false);
     });
 });

@@ -15,6 +15,7 @@ function sanitizeSlot(raw: unknown): LayoutSlot | null {
     const slot: LayoutSlot = { x: s.x, y: s.y, w: s.w, h: s.h };
     if (s.type === 'stream' || s.type === 'chat') slot.type = s.type;
     if (s.sharedChat === true) slot.sharedChat = true;
+    if (s.chatRole === 'twitch' || s.chatRole === 'other') slot.chatRole = s.chatRole;
     return slot;
 }
 

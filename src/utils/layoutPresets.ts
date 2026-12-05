@@ -1,5 +1,7 @@
 import type { LayoutType } from './layoutUtils';
+import type { ChatRole } from '../types/canvas';
 import { MIN_STREAM_CELLS, MIN_CHAT_ROWS, MIN_CHAT_COLS, MAX_CHAT_COLS } from '../components/Canvas/sizeLimits';
+import { catalogPreset, type LayoutPresetSpec } from './layoutCatalog';
 
 
 
@@ -241,6 +243,67 @@ export function generateSharedChatLayout(
     return items;
 }
 
+/** 直式螢幕下方聊天室的高度範圍（列） */
+export const bottomChatRows = (rows: number): number =>
+    Math.max(MIN_CHAT_ROWS, Math.min(12, Math.round(Number.isFinite(rows) ? rows : 8)));
+
+/** 串流填滿上方、聊天室在最下面一列（多個時左右平分） */
+export function generateBottomChatLayout(
+    nStreams: number,
+    nChats: number,
+    aspect: number,
+    chatRows: number,
+): { streams: GridRect[]; chats: GridRect[] } {
+    const rows = bottomChatRows(chatRows);
+    const streams = nStreams > 0 ? bestGridRects(nStreams, aspect, { x0: 0, cols: 24, rows: 24 - rows }) : [];
+    const chats = Array.from({ length: nChats }, (_, i) => {
+        const x = Math.round((i * 24) / nChats);
+        return { x, y: 24 - rows, w: Math.round(((i + 1) * 24) / nChats) - x, h: rows };
+    });
+    return { streams, chats };
+}
+
+export interface SharedChatSpec { contentId: number | string | null; chatRole?: ChatRole }
+
+/**
+ * 新增／移除串流後重產共用聊天室版面：保留聊天室的數量、角色與位置（右側欄或下方列）。
+ * size 是右側欄寬（格）或下方列高（格）。
+ */
+export function generateSharedLayout(
+    streamIds: (number | string | null)[],
+    aspect: number,
+    chats: SharedChatSpec[],
+    size: number,
+    placement: 'right' | 'bottom',
+): any[] {
+    const n = Math.max(1, streamIds.length);
+    const rects = placement === 'bottom'
+        ? generateBottomChatLayout(n, chats.length, aspect, size)
+        : generateColumnLayout(n, chats.length, aspect, size);
+    return [
+        ...rects.streams.map((r, i) => ({ type: 'stream', ...r, contentId: streamIds[i] ?? null })),
+        ...rects.chats.map((r, i) => ({
+            type: 'chat', ...r, contentId: chats[i].contentId, sharedChat: true,
+            ...(chats[i].chatRole ? { chatRole: chats[i].chatRole } : {}),
+        })),
+    ];
+}
+
+/** 預排版型產生畫布 item 規格。chats 依序對應版型的聊天室格子（每路一聊時對應同序號的直播） */
+export function presetSpecs(preset: LayoutPresetSpec, streamIds: (number | string | null)[], chats: SharedChatSpec[]): any[] {
+    const shared = preset.mode === 's' || preset.mode === 'm';
+    return [
+        ...preset.streams.map((r, i) => ({ type: 'stream', ...r, contentId: streamIds[i] ?? null })),
+        ...preset.chats.map((r, i) => (shared
+            ? { type: 'chat', ...r, contentId: chats[i]?.contentId ?? null, sharedChat: true, ...(chats[i]?.chatRole ? { chatRole: chats[i].chatRole } : {}) }
+            : { type: 'chat', ...r, contentId: streamIds[i] ?? null })),
+    ];
+}
+
+/** 沿用預排版型幾何的版型（舊版型裡串流窄於下限或留空洞的那幾個） */
+const fromCatalog = (presetId: string) => (streamIds: (number | string | null)[]) =>
+    presetSpecs(catalogPreset(presetId)!, streamIds, []);
+
 /** 以 tile 結構定義的純串流版型 */
 const tileTemplate = (tiles: Tile[]) =>
     (streamIds: (number | string | null)[], aspect: number) =>
@@ -456,23 +519,7 @@ export const layoutTemplates: LayoutTemplate[] = [
         icon: 'Grid3x3',
         count: 6,
         type: 'with_chat',
-        generate: (streamIds) => {
-            // 3x2 Grid. Each slot 8w (24/3).
-            // Width 5 Video + Width 3 Chat. (User Request: S=5, C=3)
-            const items: any[] = [];
-            const w = 8, h = 12;
-            for (let i = 0; i < 6; i++) {
-                const c = i % 3;
-                const r = Math.floor(i / 3);
-
-                const baseX = c * w;
-                // Stream: 5w
-                items.push({ type: 'stream', x: baseX, y: r * h, w: 5, h: 12, contentId: streamIds[i] ?? null });
-                // Chat: 3w
-                items.push({ type: 'chat', x: baseX + 5, y: r * h, w: 3, h: 12, contentId: streamIds[i] ?? null });
-            }
-            return items;
-        }
+        generate: fromCatalog('LE6a'),
     },
 
     // ==================================================================================
@@ -510,15 +557,7 @@ export const layoutTemplates: LayoutTemplate[] = [
         icon: 'Monitor',
         count: 7,
         type: 'video_only',
-        generate: (streamIds) => {
-            const items: any[] = [];
-            items.push({ type: 'stream', x: 0, y: 0, w: 24, h: 16, contentId: streamIds[0] ?? null });
-            // Bottom 6 items (4w each)
-            for (let i = 0; i < 6; i++) {
-                items.push({ type: 'stream', x: i * 4, y: 16, w: 4, h: 8, contentId: streamIds[i + 1] ?? null });
-            }
-            return items;
-        }
+        generate: fromCatalog('LV7a'),
     },
 
     // High Density Grids (Defined for standard access)
@@ -528,9 +567,7 @@ export const layoutTemplates: LayoutTemplate[] = [
         icon: 'LayoutGrid',
         count: 8,
         type: 'video_only',
-        generate: (streamIds) => calculateAutoGridLayout(8).map((spec, i) => ({
-            type: 'stream', ...spec, contentId: streamIds[i] ?? null
-        }))
+        generate: fromCatalog('LV8a'),
     },
     {
         id: 'template-9-grid',

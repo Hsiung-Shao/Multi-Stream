@@ -50,7 +50,8 @@ export function stageLayout(items: readonly CanvasItem[], focusItemId: string, c
 export function roomChatItems(items: readonly CanvasItem[], focusContentId: number | null | undefined): CanvasItem[] {
     const first = items.find(it => it.type === 'chat');
     if (!first) return [...items];
-    const chat: CanvasItem = { ...first, sharedChat: true, contentId: focusContentId ?? first.contentId };
+    const { chatRole: _role, ...base } = first;
+    const chat: CanvasItem = { ...base, sharedChat: true, contentId: focusContentId ?? first.contentId };
     return items.filter(it => it.type !== 'chat' || it === first).map(it => (it === first ? chat : it));
 }
 

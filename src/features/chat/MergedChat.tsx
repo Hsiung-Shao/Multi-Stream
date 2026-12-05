@@ -82,7 +82,7 @@ interface EmoteData {
     personal: Record<string, string>;
 }
 
-export function ChatComposer({ c, logins, cred, emotes }: { c: TwitchChatClient; logins: string[]; cred: CredState; emotes: EmoteData }) {
+export function ChatComposer({ c, logins, cred, emotes, canvas }: { c: TwitchChatClient; logins: string[]; cred: CredState; emotes: EmoteData; canvas?: boolean }) {
     const { t } = useTranslation('common');
     const authStatus = useAuthStore(s => s.status);
     const [target, setTarget] = useState(logins[0] ?? '');
@@ -181,9 +181,13 @@ export function ChatComposer({ c, logins, cred, emotes }: { c: TwitchChatClient;
         return (
             <div className="border-t border-white/10 px-3 py-2 text-xs text-white/60">
                 {cred === 'pending' ? t('chat.send_connecting') : (
-                    <button type="button" className="underline hover:text-white" onClick={() => (authStatus === 'authed' ? useUIStore.getState().openModal('favorites', 'global_settings') : goToLogin())}>
-                        {t(authStatus === 'mfa' ? 'chat.send_needs_mfa' : cred === 'missing' ? 'chat.send_relogin' : 'chat.send_sign_in')}
-                    </button>
+                    <>
+                        <button type="button" className="underline hover:text-white" onClick={() => (authStatus === 'authed' ? useUIStore.getState().openModal('favorites', 'global_settings') : goToLogin())}>
+                            {t(authStatus === 'mfa' ? 'chat.send_needs_mfa' : cred === 'missing' ? 'chat.send_relogin' : 'chat.send_sign_in')}
+                        </button>
+                        {/* 畫布上可以關掉合併改用原生聊天室發言；房間模式沒有這個開關 */}
+                        {canvas && <p className="mt-0.5 text-[11px] text-white/45">{t('chat.send_or_native')}</p>}
+                    </>
                 )}
             </div>
         );
@@ -250,13 +254,13 @@ export function ChatComposer({ c, logins, cred, emotes }: { c: TwitchChatClient;
         apply(replaceRange(text, start, end, clip));
     };
     return (
-        <form onSubmit={submit} className="flex items-end gap-1.5 border-t border-white/10 p-2">
+        <form onSubmit={submit} className="flex flex-wrap items-end gap-1.5 border-t border-white/10 p-2">
             {logins.length > 1 && (
                 <select
                     aria-label={t('chat.send_target')}
                     value={channel}
                     onChange={e => setTarget(e.target.value)}
-                    className="h-8 max-w-[7.5rem] shrink-0 rounded-md border border-white/15 bg-white/10 px-1.5 text-xs text-white"
+                    className="h-8 max-w-[7.5rem] shrink-0 rounded-md border border-white/15 bg-white/10 px-1.5 text-xs text-white @max-[22rem]:max-w-none @max-[22rem]:basis-full"
                 >
                     {logins.map(l => <option key={l} value={l} className="bg-slate-900">{l}</option>)}
                 </select>
@@ -336,7 +340,7 @@ function useTwitchLogins(): string[] {
         .map(st => st!.channelId.toLowerCase())));
 }
 
-export function MergedChat() {
+export function MergedChat({ canvas }: { canvas?: boolean } = {}) {
     const { t } = useTranslation('common');
     const logins = useTwitchLogins();
     const c = getClient();
@@ -433,17 +437,19 @@ export function MergedChat() {
         return () => el.removeEventListener('scroll', onScroll);
     }, []);
 
+    // @container：畫布聊天欄常只有兩三百 px，發送目標要自己佔一行，否則輸入框被擠沒
     return (
-        <div className="flex h-full min-h-0 flex-col bg-[#0a0b11]">
+        <div className="@container flex h-full min-h-0 flex-col bg-[#0a0b11]">
             {logins.length > 1 && (
-                <div role="group" aria-label={t('chat.filter_label')} className="flex flex-wrap gap-1 border-b border-white/10 px-2 py-1.5">
+                // 單行橫向捲動：頻道多時換行會把訊息區壓扁（畫布聊天室常只有 3 欄寬）
+                <div role="group" aria-label={t('chat.filter_label')} className="flex shrink-0 gap-1 overflow-x-auto border-b border-white/10 px-2 py-1 [scrollbar-width:thin]">
                     {logins.map(login => (
                         <button
                             key={login}
                             type="button"
                             aria-pressed={!hidden.has(login)}
                             onClick={() => setHidden(prev => { const n = new Set(prev); if (n.has(login)) n.delete(login); else n.add(login); return n; })}
-                            className="h-6 rounded-full border border-white/15 px-2 text-[11px] text-white/80 aria-[pressed=false]:opacity-40"
+                            className="h-6 shrink-0 rounded-full border border-white/15 px-2 text-[11px] text-white/80 aria-[pressed=false]:opacity-40"
                         >
                             {login}
                         </button>
@@ -467,7 +473,7 @@ export function MergedChat() {
                     </button>
                 )}
             </div>
-            <ChatComposer c={c} logins={logins} cred={cred} emotes={emoteData} />
+            <ChatComposer c={c} logins={logins} cred={cred} emotes={emoteData} canvas={canvas} />
         </div>
     );
 }

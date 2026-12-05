@@ -62,6 +62,12 @@ interface UIState {
     /** 房間模式聊天欄顯示合併 Twitch 聊天室(否則顯示聊天室 item 那一路的原生聊天室);跟著舞台平台切換,不保存 */
     roomChatMerged: boolean;
     setRoomChatMerged: (v: boolean) => void;
+    /** 畫布共用聊天室：把 Twitch 訊息合併在同一個視窗（布局清單與聊天視窗上方是同一個開關） */
+    chatMerge: boolean;
+    setChatMerge: (v: boolean) => void;
+    /** 合併聊天室提醒按過「不再提醒」的種類 */
+    chatMergeMuted: ChatMergeMuted;
+    muteChatMergeReminder: (kinds: ChatMergeMuted) => void;
     /** 已看過「試試新版畫布」提醒(按過切換或不用了) */
     roomPromptSeen: boolean;
     setRoomPromptSeen: (v: boolean) => void;
@@ -99,6 +105,8 @@ interface UIState {
     setCanvasTourAvailable: (available: boolean) => void;
     setHotkeyHelpOpen: (open: boolean) => void;
 }
+
+export interface ChatMergeMuted { login?: boolean; youtube?: boolean }
 
 // 把單一設定寫進 localStorage 的 userSettings(所有 persist 類 setter 共用)
 function persistUserSetting(key: string, value: unknown) {
@@ -216,6 +224,17 @@ export const useUIStore = create<UIState>((set, get) => ({
     },
     roomChatMerged: true,
     setRoomChatMerged: (v) => set({ roomChatMerged: v }),
+    chatMerge: true,
+    setChatMerge: (v) => {
+        set({ chatMerge: v });
+        persistUserSetting('chatMerge', v);
+    },
+    chatMergeMuted: {},
+    muteChatMergeReminder: (kinds) => {
+        const next = { ...get().chatMergeMuted, ...kinds };
+        set({ chatMergeMuted: next });
+        persistUserSetting('chatMergeMuted', next);
+    },
     roomPromptSeen: false,
     setRoomPromptSeen: (v) => {
         set({ roomPromptSeen: v });
@@ -308,6 +327,12 @@ try {
         }
         if (settings.canvasHintsLearned === true) {
             useUIStore.setState({ canvasHintsLearned: true });
+        }
+        if (settings.chatMerge === false) {
+            useUIStore.setState({ chatMerge: false });
+        }
+        if (settings.chatMergeMuted && typeof settings.chatMergeMuted === 'object') {
+            useUIStore.setState({ chatMergeMuted: { login: settings.chatMergeMuted.login === true, youtube: settings.chatMergeMuted.youtube === true } });
         }
     }
 } catch (e) { }

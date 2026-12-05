@@ -9,8 +9,9 @@ import { upsertChannel } from '../features/youtube/YouTubeChannelRepository';
 import { ChatLayoutType } from '../utils/chatLayoutUtils';
 import { LayoutType, autoSelectLayout, isLayoutOverCapacity } from '../utils/layoutUtils';
 import { CanvasItem, CanvasItemType, LayoutPreset } from '../types/canvas';
-import { LayoutMode, LayoutTemplate, layoutTemplates, generateLayoutFromTemplate, calculateAutoGridLayout, getCanvasAspect, generateSharedChatLayout, templateIdForLayoutType, DEFAULT_CHAT_COLS, clampChatCols } from '../utils/layoutPresets';
-import { isSharedChatLayout, retargetChatsOf, swapItemLayouts, selectMainStreamItemId, withSharedFlag, relayoutItems, collapseChats, expandChats, keepChatsCollapsed, chatsCollapsed, isCollapsedChat } from '../utils/canvasItemOps';
+import { LayoutMode, LayoutTemplate, layoutTemplates, generateLayoutFromTemplate, calculateAutoGridLayout, getCanvasAspect, generateSharedLayout, presetSpecs, templateIdForLayoutType, DEFAULT_CHAT_COLS, clampChatCols, type SharedChatSpec } from '../utils/layoutPresets';
+import { catalogPreset, orientationOf, presetsFor, type LayoutPresetSpec } from '../utils/layoutCatalog';
+import { isSharedChatLayout, isSplitChat, hasBottomChat, repairSplitChats, fitChatColumn, streamContentIdsByPosition, retargetChatsOf, swapItemLayouts, selectMainStreamItemId, withSharedFlag, relayoutItems, collapseChats, expandChats, keepChatsCollapsed, chatsCollapsed, isCollapsedChat } from '../utils/canvasItemOps';
 import { findAvailablePosition } from '../utils/layoutEngine';
 // import { calculateDualDirectionLayout } from '../utils/layoutPresets'; // Removed old import
 import { CustomLayout, LayoutSlot } from '../types/canvas';
@@ -84,6 +85,10 @@ interface StreamStoreState {
     // New Action
     applyAutoLayout: (mode: LayoutMode) => void;
     applyTemplateLayout: (templateId: string) => void;
+    /** 套用布局清單的預排版型（utils/layoutCatalog） */
+    applyPresetLayout: (presetId: string) => void;
+    /** 打開合併聊天室時：停在其他平台分頁的共用聊天室切回 Twitch */
+    showMergedInSharedChats: () => void;
 
     /** 右側聊天室欄的寬度偏好（格數 3～8）；重排、共用聊天室版型、展開收合的聊天室都用它 */
     chatColumnWidth: number;
@@ -119,6 +124,121 @@ export const MAX_STREAMS = 16;
 /** addStream 因已達上限而失敗時回傳的 message（錯誤代碼；顯示文字由呼叫端用 i18n 的 quick_add.max_streams） */
 export const MAX_STREAMS_REACHED = 'maxStreamsReached';
 
+const isTwitchIn = (streams: readonly { id: number; platform: string }[]) => (id: number | string) =>
+    streams.some(s => s.id === id && s.platform === 'twitch');
+
+/** 版型規格 → 畫布 item：有內容的 item 沿用原本的 i（i 是畫布的 React key，一變播放器就重建） */
+const materialize = (prev: readonly CanvasItem[], specs: any[]): CanvasItem[] => {
+    const availableItems = [...prev];
+    return specs.map(spec => {
+        let existingId: string | null = null;
+
+        // 只重用有內容的 item：空槽的 ID 帶著舊版面的配對語意（empty-stream-X ↔ empty-chat-X），
+        // 沿用到新位置會讓之後的「新增串流填空槽」把聊天室配到不相鄰的槽（applyCustomLayout 同理）
+        if (spec.contentId != null) {
+            const matchIndex = availableItems.findIndex(item =>
+                item.type === spec.type && item.contentId === spec.contentId
+            );
+
+            if (matchIndex !== -1) {
+                existingId = availableItems[matchIndex].i;
+                availableItems.splice(matchIndex, 1);
+            }
+        }
+
+        return {
+            i: existingId || `${spec.type}-${uuidv4()}-${spec.contentId || 'empty'}`,
+            type: spec.type,
+            contentId: spec.contentId || null,
+            layout: { x: spec.x, y: spec.y, w: spec.w, h: spec.h },
+            // 共用聊天室標記只跟著版型走：換成其他版型時重建的 item 不帶，沿用 ID 也不會殘留
+            ...(spec.sharedChat ? { sharedChat: true } : {}),
+            ...(spec.chatRole ? { chatRole: spec.chatRole } : {}),
+        };
+    });
+};
+
+/**
+ * 預排版型（動態島布局清單）。直播少於版型路數時補空視窗；多於路數時只排前 N 路。
+ * 共用聊天室預設指向 Twitch（合併開著時就會停在「合併」）；沒有同時兩種平台時，
+ * 兩個聊天室的版型改用一個聊天室的同一款。
+ */
+const buildPresetCanvasItems = (
+    state: Pick<StreamStoreState, 'streams' | 'canvasItems' | 'chatColumnWidth'>,
+    requested: LayoutPresetSpec,
+): CanvasItem[] => {
+    const ids: (number | null)[] = state.streams.map(s => s.id);
+    while (ids.length < requested.count) ids.push(null);
+    const onLayout = ids.slice(0, requested.count).filter((id): id is number => id !== null);
+    const isTwitch = isTwitchIn(state.streams);
+    const twitch = onLayout.filter(id => isTwitch(id));
+    const others = onLayout.filter(id => !isTwitch(id));
+    const preset = requested.mode === 'm' && (twitch.length === 0 || others.length === 0)
+        ? catalogPreset(requested.id.replace(/^(.)M/, '$1S'))!
+        : requested;
+    // 沿用「現有聊天室正在顯示、且仍在新版面上」的那一路，聊天室 item 才能沿用原本的 i
+    const keep = (pool: number[]) => state.canvasItems.find(i => i.type === 'chat' && i.contentId != null && pool.includes(i.contentId))?.contentId ?? null;
+    let chats: SharedChatSpec[] = [];
+    if (preset.mode === 'm') {
+        chats = [
+            { contentId: keep(twitch) ?? twitch[0], chatRole: 'twitch' },
+            { contentId: keep(others) ?? others[0], chatRole: 'other' },
+        ];
+    } else if (preset.mode === 's') {
+        const pool = useUIStore.getState().chatMerge && twitch.length > 0 ? twitch : onLayout;
+        chats = [{ contentId: keep(pool) ?? pool[0] ?? null }];
+    }
+    const items = materialize(state.canvasItems, presetSpecs(preset, ids, chats));
+    // 橫式的右側聊天室欄沿用使用者調過的寬度（縮放後直播會過窄就維持版型原寬）
+    return preset.orientation === 'L' && chats.length > 0 ? fitChatColumn(items, state.chatColumnWidth) : items;
+};
+
+/** 共用聊天室版面新增／移除一路後重產：聊天室數量、角色、位置（右側欄或下方列）都維持 */
+const regenerateShared = (
+    prev: readonly CanvasItem[],
+    streamIds: number[],
+    isTwitch: (id: number) => boolean,
+    chatCols: number,
+): any[] => {
+    const split = isSplitChat(prev);
+    const bottom = hasBottomChat(prev);
+    const chats = prev.filter(i => i.type === 'chat')
+        .sort((a, b) => Number(b.chatRole === 'twitch') - Number(a.chatRole === 'twitch'))
+        .map(c => ({
+            contentId: c.contentId ?? (split ? streamIds.find(id => isTwitch(id) === (c.chatRole === 'twitch')) : streamIds[0]) ?? null,
+            chatRole: split ? c.chatRole : undefined,
+        }));
+    const size = bottom ? prev.find(i => i.type === 'chat')!.layout.h : chatCols;
+    return generateSharedLayout(streamIds, getCanvasAspect(), chats, size, bottom ? 'bottom' : 'right');
+};
+
+/**
+ * Alt+數字對應的版型 id（依序嘗試）。橫式沿用原本的版型，沒有的路數補預排版型；
+ * 直式螢幕一律用直式的預排版型。畫布上有聊天室時沿用同類版型，不把聊天室拿掉。
+ */
+const hotkeyCandidates = (layout: LayoutType, items: readonly CanvasItem[], aspect: number): string[] => {
+    const o = orientationOf(aspect);
+    const hasChat = items.some(i => i.type === 'chat');
+    const shared = hasChat && isSharedChatLayout(items);
+    const split = shared && isSplitChat(items);
+    // 該類第一款預排版型；清單依實測增刪過，不能假設代號是 a
+    const first = (mode: LayoutPresetSpec['mode']) => presetsFor(o, mode, layout)[0]?.id;
+    const out: (string | undefined)[] = [];
+    if (o === 'P') {
+        if (shared && layout > 1) out.push(split ? first('m') : undefined, first('s'));
+        else if (hasChat) out.push(first('e'));
+        out.push(first('v'));
+    } else {
+        if (hasChat) {
+            if (!shared) out.push(`template-${layout}-chat`, first('e'));
+            else if (layout === 1) out.push('template-1-chat');
+            else out.push(split ? first('m') : `template-${layout}-sharedchat`, first('s'));
+        }
+        out.push(templateIdForLayoutType(layout));
+    }
+    return out.filter((id): id is string => !!id);
+};
+
 /**
  * 依版型重建畫布 item（動態島布局清單與 Alt+數字共用）。
  * 直播少於版型路數時補空視窗；多於路數時只排前 N 路，其餘這次不放上畫布。
@@ -149,38 +269,12 @@ const buildTemplateCanvasItems = (
         const onLayout = processingIds.slice(0, needed);
         const keep = state.canvasItems.find(i => i.type === 'chat' && i.contentId != null && onLayout.includes(i.contentId));
         // 聊天室欄寬沿用使用者調過的偏好（調寬／收合功能）
-        newItemsSpecs = generateSharedChatLayout(onLayout, getCanvasAspect(), keep?.contentId ?? onLayout[0] ?? null, state.chatColumnWidth);
+        newItemsSpecs = generateSharedLayout(onLayout, getCanvasAspect(), [{ contentId: keep?.contentId ?? onLayout[0] ?? null }], state.chatColumnWidth, 'right');
     } else {
         newItemsSpecs = template.generate(processingIds, getCanvasAspect());
     }
 
-    const availableItems = [...state.canvasItems];
-
-    return newItemsSpecs.map(spec => {
-        let existingId: string | null = null;
-
-        // 只重用有內容的 item：空槽的 ID 帶著舊版面的配對語意（empty-stream-X ↔ empty-chat-X），
-        // 沿用到新位置會讓之後的「新增串流填空槽」把聊天室配到不相鄰的槽（applyCustomLayout 同理）
-        if (spec.contentId != null) {
-            const matchIndex = availableItems.findIndex(item =>
-                item.type === spec.type && item.contentId === spec.contentId
-            );
-
-            if (matchIndex !== -1) {
-                existingId = availableItems[matchIndex].i;
-                availableItems.splice(matchIndex, 1);
-            }
-        }
-
-        return {
-            i: existingId || `${spec.type}-${uuidv4()}-${spec.contentId || 'empty'}`,
-            type: spec.type,
-            contentId: spec.contentId || null,
-            layout: { x: spec.x, y: spec.y, w: spec.w, h: spec.h },
-            // 共用聊天室標記只跟著版型走：換成其他版型時重建的 item 不帶，沿用 ID 也不會殘留
-            ...(spec.sharedChat ? { sharedChat: true } : {}),
-        };
-    });
+    return materialize(state.canvasItems, newItemsSpecs);
 };
 
 /** 存版面用：房間舞台模式的格線版面是重疊的（候場浮在舞台上），先排成不重疊的平分，存下來才能在任何外殼套用 */
@@ -202,6 +296,7 @@ const slotsOf = (current: CanvasItem[], chatCols: number): LayoutSlot[] => {
         h: item.layout.h,
         type: item.type,
         ...(item.sharedChat ? { sharedChat: true } : {}),
+        ...(item.chatRole ? { chatRole: item.chatRole } : {}),
     }));
 };
 
@@ -438,9 +533,7 @@ export const useStreamStore = create<StreamStoreState>()(
                             // If options.withChat is true, we act in 'with_chat' mode for this operation.
                             // 共用聊天室版面（N 串 + 1 聊）新增一路時維持同一種版面：不替新串流補聊天室，
                             // 聊天室繼續顯示原本那一路（沿用它的 contentId，下面的 ID 池就會沿用同一個 i）。
-                            const sharedChat = isSharedChatLayout(state.canvasItems)
-                                ? state.canvasItems.find(i => i.type === 'chat')!
-                                : null;
+                            const sharedChat = isSharedChatLayout(state.canvasItems);
                             const targetMode: LayoutMode = sharedChat ? 'shared_chat' : (options.withChat) ? 'with_chat' : 'video_only';
                             const streamCount = newStreams.length;
 
@@ -450,10 +543,7 @@ export const useStreamStore = create<StreamStoreState>()(
                             const template = sharedChat ? undefined : layoutTemplates.find(t => t.count === streamCount && t.type === targetMode);
 
                             if (sharedChat) {
-                                targetItems = generateSharedChatLayout(
-                                    newStreams.map(s => s.id), getCanvasAspect(), sharedChat.contentId ?? newStreams[0]?.id ?? null,
-                                    state.chatColumnWidth,
-                                );
+                                targetItems = regenerateShared(state.canvasItems, newStreams.map(s => s.id), isTwitchIn(newStreams), state.chatColumnWidth);
                             } else if (template) {
                                 // Generate items from template
                                 const streamIds = newStreams.map(s => s.id);
@@ -488,7 +578,7 @@ export const useStreamStore = create<StreamStoreState>()(
 
                                     // Preserve the ID ('i') but update the layout
                                     return {
-                                        ...withSharedFlag(existingItem, !!target.sharedChat),
+                                        ...withSharedFlag(existingItem, !!target.sharedChat, target.chatRole),
                                         layout: {
                                             x: target.layout?.x ?? target.x,
                                             y: target.layout?.y ?? target.y,
@@ -636,7 +726,9 @@ export const useStreamStore = create<StreamStoreState>()(
                     // 2. Handle Canvas Items
                     // 共用聊天室正在顯示被移除的這一路時，先改指向另一路（否則下面會把聊天室一起刪掉）
                     const sharedBefore = isSharedChatLayout(state.canvasItems);
-                    const retargeted = retargetChatsOf(state.canvasItems, id);
+                    let retargeted = retargetChatsOf(state.canvasItems, id);
+                    // 兩個聊天室各管一種平台：少掉某一平台的最後一路時併回一個
+                    if (!shouldKeepEmpty) retargeted = repairSplitChats(retargeted.filter(i => !(i.type === 'stream' && i.contentId === id)), isTwitchIn(newStreams));
                     let newCanvasItems = retargeted;
 
                     if (shouldKeepEmpty) {
@@ -671,8 +763,7 @@ export const useStreamStore = create<StreamStoreState>()(
 
                         if (sharedBefore && streamIds.length > 0) {
                             // 共用聊天室版面維持同一種版面；聊天室沿用（可能剛改指向的）那一路
-                            const chatContent = retargeted.find(i => i.type === 'chat')?.contentId ?? streamIds[0];
-                            targetItems = generateSharedChatLayout(streamIds, getCanvasAspect(), chatContent, state.chatColumnWidth);
+                            targetItems = regenerateShared(retargeted, streamIds, isTwitchIn(newStreams), state.chatColumnWidth);
                         } else if (template) {
                             targetItems = generateLayoutFromTemplate(template.id, streamIds, getCanvasAspect());
                         } else {
@@ -698,7 +789,7 @@ export const useStreamStore = create<StreamStoreState>()(
                             if (matchIndex !== -1) {
                                 const existing = availableItems[matchIndex];
                                 availableItems.splice(matchIndex, 1);
-                                return { ...withSharedFlag(existing, !!target.sharedChat), layout: { ...layout } };
+                                return { ...withSharedFlag(existing, !!target.sharedChat, target.chatRole), layout: { ...layout } };
                             }
 
                             return {
@@ -797,27 +888,26 @@ export const useStreamStore = create<StreamStoreState>()(
                 set((state) => {
                     const changes: Partial<StreamStoreState> = isUserAction ? { layout, userLayout: layout } : { layout };
 
-                    // 畫布模式：Alt+數字與動態島布局清單走同一條路——套用對應路數的版型。
+                    // 畫布模式：Alt+數字與動態島布局清單走同一條路——套用對應路數的版型（依螢幕方向）。
                     // 版型產生的是 24×24 網格單位；別再用像素算寬高（舊 generateStandardLayout 曾把 2×2 算成 720 格寬）
-                    // 畫布上有聊天室時沿用同類版型（共用聊天室 → N-sharedchat、逐路聊天室 → N-chat），
-                    // 否則一律套「僅串流」會把聊天室整個拿掉。沒有對應版型才退回僅串流：
-                    // 逐路聊天室沒有 5、9 路；共用聊天室只有 2～4 路（1 路用 1-chat，其他路數不改成逐路，免得一次冒出 6 個聊天室）
                     if (state.layoutMode === 'canvas') {
-                        const candidates: string[] = [];
-                        if (state.canvasItems.some(i => i.type === 'chat')) {
-                            if (!isSharedChatLayout(state.canvasItems)) candidates.push(`template-${layout}-chat`);
-                            else if (layout === 1) candidates.push('template-1-chat');
-                            else candidates.push(`template-${layout}-sharedchat`);
-                        }
-                        candidates.push(templateIdForLayoutType(layout));
-                        const template = candidates
-                            .map(id => layoutTemplates.find(t => t.id === id))
-                            .find((t): t is LayoutTemplate => !!t);
-                        if (template) {
+                        for (const id of hotkeyCandidates(layout, state.canvasItems, getCanvasAspect())) {
+                            const preset = catalogPreset(id);
+                            if (preset) {
+                                const items = buildPresetCanvasItems(state, preset);
+                                // 直式共用聊天室按 Alt+1：版型是「每路一聊」的 1 路版，仍要記得是共用
+                                changes.canvasItems = preset.id === 'PE1a' && isSharedChatLayout(state.canvasItems)
+                                    ? items.map(i => (i.type === 'chat' ? { ...i, sharedChat: true } : i))
+                                    : items;
+                                break;
+                            }
+                            const template = layoutTemplates.find(t => t.id === id);
+                            if (!template) continue;
                             // 共用聊天室狀態按 Alt+1：版型雖是 1-chat，仍以共用聊天室產生，保留欄寬偏好與 sharedChat
-                            // （布局清單明確選 1-chat 則照字面套用，見 buildTemplateCanvasItems 的 asSharedChat）
+                            // （布局清單明確選單一直播＋聊天室則照字面套用）
                             const keepShared = template.id === 'template-1-chat' && isSharedChatLayout(state.canvasItems);
                             changes.canvasItems = buildTemplateCanvasItems(state, template, keepShared || template.type === 'shared_chat');
+                            break;
                         }
                     }
 
@@ -1079,6 +1169,32 @@ export const useStreamStore = create<StreamStoreState>()(
                 return { canvasItems: buildTemplateCanvasItems(state, template) };
             }),
 
+            applyPresetLayout: (presetId) => set(state => {
+                const preset = catalogPreset(presetId);
+                if (!preset) return {};
+
+                if (isTrackingEnabled()) {
+                    track.applyPreset(presetId, preset.count);
+                    userSegmentationManager.recordFeatureUsage(FEATURE_FLAGS.LAYOUT_SWITCH);
+                }
+
+                return { canvasItems: buildPresetCanvasItems(state, preset) };
+            }),
+
+            showMergedInSharedChats: () => set(state => {
+                if (!isSharedChatLayout(state.canvasItems)) return state;
+                const isTwitch = isTwitchIn(state.streams);
+                const first = streamContentIdsByPosition(state.canvasItems).find(id => isTwitch(id));
+                if (first === undefined) return state;
+                let changed = false;
+                const canvasItems = state.canvasItems.map(i => {
+                    if (i.type !== 'chat' || i.chatRole === 'other' || (i.contentId != null && isTwitch(i.contentId))) return i;
+                    changed = true;
+                    return { ...i, contentId: first };
+                });
+                return changed ? { canvasItems } : state;
+            }),
+
             saveCustomLayout: async (name: string) => {
                 const state = get();
                 const slots = slotsOf(state.canvasItems, state.chatColumnWidth);
@@ -1223,6 +1339,7 @@ export const useStreamStore = create<StreamStoreState>()(
                                 contentId: cId,
                                 layout: itemLayout,
                                 ...(slot.sharedChat ? { sharedChat: true } : {}),
+                                ...(slot.chatRole ? { chatRole: slot.chatRole } : {}),
                             });
                         } else {
                             // Create Empty Chat Window
@@ -1232,6 +1349,7 @@ export const useStreamStore = create<StreamStoreState>()(
                                 contentId: null, // Empty
                                 layout: itemLayout,
                                 ...(slot.sharedChat ? { sharedChat: true } : {}),
+                                ...(slot.chatRole ? { chatRole: slot.chatRole } : {}),
                             });
                         }
                     }
@@ -1253,7 +1371,7 @@ export const useStreamStore = create<StreamStoreState>()(
                     });
                 }
 
-                set({ canvasItems: newItems, layoutMode: 'canvas' });
+                set({ canvasItems: repairSplitChats(newItems, isTwitchIn(state.streams)), layoutMode: 'canvas' });
             },
         }),
 

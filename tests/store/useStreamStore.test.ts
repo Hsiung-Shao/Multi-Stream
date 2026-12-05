@@ -282,19 +282,47 @@ describe('useStreamStore', () => {
             expect(items.filter(i => i.type === 'stream')).toHaveLength(3);
         });
 
-        it('沒有對應含聊天室版型的路數（Alt+5）退回僅串流', async () => {
+        it('Alt+5 用預排版型保留逐路聊天室', async () => {
             await addWithChat(['lofigirl', 'shroud']);
             useStreamStore.getState().setLayout(5);
             const items = useStreamStore.getState().canvasItems;
-            expect(items.filter(i => i.type === 'chat')).toHaveLength(0);
-            expect(items).toHaveLength(5);
+            expect(items.filter(i => i.type === 'chat')).toHaveLength(5);
+            expect(items.filter(i => i.type === 'stream')).toHaveLength(5);
         });
 
-        it('共用聊天室版面按 Alt+6 不會改成每路各一個聊天室', async () => {
+        it.each([5, 6] as const)('直式螢幕按 Alt+%i 仍是每路一聊', async n => {
+            const size = [window.innerWidth, window.innerHeight];
+            const resize = (w: number, h: number) => {
+                Object.defineProperty(window, 'innerWidth', { configurable: true, value: w });
+                Object.defineProperty(window, 'innerHeight', { configurable: true, value: h });
+            };
+            resize(1080, 1920);
+            try {
+                await addWithChat(['lofigirl', 'shroud']);
+                useStreamStore.getState().setLayout(n);
+                const items = useStreamStore.getState().canvasItems;
+                expect(items.filter(i => i.type === 'chat')).toHaveLength(n);
+                expect(items.filter(i => i.type === 'stream')).toHaveLength(n);
+            } finally {
+                resize(size[0], size[1]);
+            }
+        });
+
+        it('沒有對應含聊天室版型的路數（Alt+9）退回僅串流', async () => {
+            await addWithChat(['lofigirl', 'shroud']);
+            useStreamStore.getState().setLayout(9);
+            const items = useStreamStore.getState().canvasItems;
+            expect(items.filter(i => i.type === 'chat')).toHaveLength(0);
+            expect(items).toHaveLength(9);
+        });
+
+        it('共用聊天室版面按 Alt+6：仍是一個共用聊天室', async () => {
             await addWithChat(['lofigirl', 'shroud']);
             useStreamStore.getState().applyTemplateLayout('template-2-sharedchat');
             useStreamStore.getState().setLayout(6);
-            expect(useStreamStore.getState().canvasItems.filter(i => i.type === 'chat')).toHaveLength(0);
+            const chats = useStreamStore.getState().canvasItems.filter(i => i.type === 'chat');
+            expect(chats).toHaveLength(1);
+            expect(chats[0].sharedChat).toBe(true);
         });
 
         it('畫布掛載前（layoutMode = auto）只記錄版型編號、不動畫布', async () => {

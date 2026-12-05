@@ -18,7 +18,14 @@ export interface CanvasItem {
      * 否則再新增一路就會變成每路各一個聊天室。
      */
     sharedChat?: boolean;
+    /**
+     * 共用聊天室拆成兩個視窗時各管哪些平台：'twitch'（可合併）與 'other'（YouTube 等）。
+     * 只有畫布上兩個共用聊天室都帶角色時才生效；剩一個就當一般的共用聊天室。
+     */
+    chatRole?: ChatRole;
 }
+
+export type ChatRole = 'twitch' | 'other';
 
 export interface LayoutPreset {
     id: string;
@@ -35,6 +42,7 @@ export interface LayoutSlot {
     type?: BaseCanvasItemType; // 'stream' or 'chat' hinting
     /** 存檔時是共用聊天室（見 CanvasItem.sharedChat） */
     sharedChat?: boolean;
+    chatRole?: ChatRole;
 }
 
 export interface CustomLayout {

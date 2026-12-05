@@ -16,8 +16,10 @@ import { cn } from '../ui/utils';
 import type { StreamData } from '../../utils/streamUtils';
 import { useUIStore } from '../../store/useUIStore';
 import { useStreamStore } from '../../store/useStreamStore';
-import { mainStreamItemIdOf, sharedChatContentIdOf } from '../../utils/canvasItemOps';
+import { mainStreamItemIdOf, sharedChatsOf } from '../../utils/canvasItemOps';
+import { sharedChatView } from '../../features/chat/chatMerge';
 import { ChatStreamSelect } from '../Canvas/ChatStreamSelect';
+import { SharedChatBar } from '../Canvas/SharedChatBar';
 import { ChatLayoutMenu } from '../Canvas/ChatLayoutMenu';
 import { RoomChatTabs } from '../Navigation/RoomChatTabs';
 import { focusRoomItem, toggleRoomMode } from '../Navigation/roomActions';
@@ -34,8 +36,8 @@ interface CanvasStreamContentProps {
 const stopPointerDown = (e: React.PointerEvent) => e.stopPropagation();
 
 // Divider subcomponent
-const Divider = memo(function Divider() {
-    return <div className="h-3 w-[1px] bg-white/20 mx-1" />;
+const Divider = memo(function Divider({ className }: { className?: string }) {
+    return <div className={cn("h-3 w-[1px] bg-white/20 mx-1", className)} />;
 });
 
 export const CanvasStreamContent = memo(function CanvasStreamContent({
@@ -60,8 +62,22 @@ export const CanvasStreamContent = memo(function CanvasStreamContent({
     const showMergedChat = isRoom && isChatWindow && (roomChatMerged || stream.platform === 'twitch') && hasTwitch;
     // 衍生值以 canvasItems 身分快取（見 canvasItemOps），多個視窗訂閱也只算一次
     const isMain = useStreamStore(s => windowId !== undefined && mainStreamItemIdOf(s.canvasItems) === windowId);
-    const sharedChatContentId = useStreamStore(s => sharedChatContentIdOf(s.canvasItems));
-    const shownInSharedChat = !isChatWindow && sharedChatContentId === stream.id;
+    // 畫布的共用聊天室：分頁與合併 Twitch 聊天室（規則見 sharedChatView）；房間模式有自己的一套
+    const merge = useUIStore(s => s.chatMerge);
+    const chatItems = useStreamStore(s => (isChatWindow && !isRoom ? s.canvasItems : null));
+    const platformKey = useStreamStore(s => (isChatWindow && !isRoom ? s.streams.map(st => `${st.id}:${st.platform}`).join() : ''));
+    const chatView = useMemo(() => {
+        if (!chatItems || windowId === undefined) return null;
+        const platforms = new Map(platformKey.split(',').map(pair => pair.split(':') as [string, string]));
+        return sharedChatView(chatItems, windowId, merge, id => platforms.get(String(id)));
+    }, [chatItems, platformKey, windowId, merge]);
+    // 只有一個分頁又沒有合併開關時不佔一列，沿用工具列的下拉選單
+    const showChatBar = !!chatView?.shared && (chatView.canMerge || chatView.tabs.length > 1);
+    const showMerged = showMergedChat || !!chatView?.merged;
+    const shownInSharedChat = useStreamStore(s => !isChatWindow && !isRoom && sharedChatsOf(s.canvasItems).some(chat => {
+        const view = sharedChatView(s.canvasItems, chat.i, merge, id => s.streams.find(x => x.id === id)?.platform);
+        return view.merged ? stream.platform === 'twitch' : chat.contentId === stream.id;
+    }));
 
     const handleTheater = useCallback((e: React.MouseEvent) => {
         e.stopPropagation();
@@ -162,7 +178,7 @@ export const CanvasStreamContent = memo(function CanvasStreamContent({
     return (
         <div
             id={isChatWindow ? undefined : `stream-container-${stream.id}`}
-            className={cn("w-full h-full relative bg-slate-900 group", isChatWindow && "flex flex-col")}
+            className={cn("w-full h-full relative bg-slate-900 group", isChatWindow && "@container flex flex-col")}
         >
             {isRoom ? (
                 // 房間模式的聊天室：一排頻道標籤取代工具列；另開聊天室是第三方 cookie 被擋時的逃生口
@@ -183,14 +199,14 @@ export const CanvasStreamContent = memo(function CanvasStreamContent({
                         "border border-white/10 shadow-lg",
                         "transition-opacity select-none",
                         isChatWindow
-                            ? "relative z-10 m-1 mb-0 h-8 shrink-0 opacity-100 rounded-md"
+                            ? "relative z-10 m-1 mb-0 h-8 shrink-0 opacity-100 rounded-md @max-[18rem]:gap-0.5 @max-[18rem]:pl-1.5 @max-[13rem]:h-auto @max-[13rem]:flex-wrap"
                             : "absolute top-2 left-1/2 -translate-x-1/2 z-[60] opacity-0 group-hover:opacity-100",
                         isDragging && "opacity-100 bg-purple-900/80 cursor-grabbing"
                     )}
                     {...dragHandlers}
                 >
                     {/* Drag Handle with Title (Grid Size REMOVED) */}
-                    <div className={cn("cursor-grab flex items-center text-white/70 hover:text-white mr-1 gap-2", isChatWindow && "mr-0")}>
+                    <div className={cn("cursor-grab flex items-center text-white/70 hover:text-white mr-1 gap-2", isChatWindow && "mr-0 @max-[13rem]:mr-auto")}>
                         <GripHorizontal size={14} className="shrink-0" />
                         {isChatWindow && windowId !== undefined ? null : (
                             <span className="text-[10px] font-medium max-w-[100px] truncate">
@@ -204,18 +220,23 @@ export const CanvasStreamContent = memo(function CanvasStreamContent({
                         )}
                     </div>
 
-                    {/* 聊天室：標題換成下拉選單，切換聊天室顯示哪一路 */}
+                    {/* 聊天室：每路一聊用下拉選單切換顯示哪一路；共用聊天室改用下方的分頁列 */}
+                    {/* 窄到收緊工具列仍放不下頻道名稱時，換到第二行佔滿整列 */}
                     {isChatWindow && windowId !== undefined && (
-                        <ChatStreamSelect chatItemId={windowId} activeStreamId={stream.id} />
+                        <div className="flex min-w-0 flex-1 @max-[13rem]:order-last @max-[13rem]:basis-full">
+                            {showChatBar
+                                ? <span className="min-w-0 flex-1 truncate pl-1 text-[11px] font-medium text-white/80">{t('chat.window_title')}</span>
+                                : <ChatStreamSelect chatItemId={windowId} activeStreamId={stream.id} />}
+                        </div>
                     )}
 
-                    <Divider />
+                    <Divider className={isChatWindow ? "@max-[18rem]:hidden" : undefined} />
 
                     {/* 聊天室欄寬（窄／標準／寬，也可以直接拖聊天室左緣）與收合。作用在畫面上所有聊天室 */}
                     {isChatWindow && <ChatLayoutMenu />}
 
                     {/* 另開原生聊天室：第三方 cookie 被封鎖時 iframe 內無法發言的逃生口 */}
-                    {isChatWindow && (
+                    {isChatWindow && !showMerged && (
                         <ChatPopoutButton
                             platform={stream.platform}
                             channelId={stream.channelId}
@@ -279,13 +300,15 @@ export const CanvasStreamContent = memo(function CanvasStreamContent({
                 </div>
             )}
 
+            {showChatBar && windowId !== undefined && chatView && <SharedChatBar chatItemId={windowId} view={chatView} />}
+
             {/* Stream Content - fills entire area */}
             <div
                 className={cn("w-full overflow-hidden", isChatWindow ? "flex-1 min-h-0" : "h-full")}
                 style={{ pointerEvents: isDragging || isResizing ? 'none' : 'auto' }}
             >
-                {showMergedChat ? (
-                    <MergedChat />
+                {showMerged ? (
+                    <MergedChat key={`merged-${reloadKey}`} canvas={!isRoom} />
                 ) : isChatWindow ? (
                     <StreamChat
                         key={`chat-${reloadKey}`}

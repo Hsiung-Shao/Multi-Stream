@@ -58,7 +58,7 @@ export const ChatStreamSelect = memo(function ChatStreamSelect({ chatItemId, act
                 aria-label={t('canvas.shared_chat_tabs')}
                 title={t('canvas.shared_chat_tabs')}
                 onPointerDown={stopPointerDown}
-                className="nodrag h-6 min-w-0 flex-1 gap-1 border-white/10 bg-white/10 px-2 py-0 text-[11px] text-white hover:bg-white/15 dark:bg-white/10"
+                className="nodrag h-6 min-w-0 flex-1 gap-1 border-white/10 bg-white/10 px-2 py-0 text-[11px] text-white hover:bg-white/15 dark:bg-white/10 @max-[18rem]:px-1.5 @max-[18rem]:[&>svg]:hidden"
             >
                 <SelectValue />
             </SelectTrigger>

@@ -3,6 +3,7 @@ import type { ComponentType } from 'react';
 import { Home, Plus, Layout, Settings, Star, Tv, Trash2, FolderHeart, Maximize, Minimize, AlertTriangle, Share2, CircleHelp } from 'lucide-react';
 import { useUIStore } from '../../store/useUIStore';
 import { useStreamStore } from '../../store/useStreamStore';
+import { hasChatUnderIsland } from '../../utils/canvasItemOps';
 import { MediaControlPanel } from './MediaControlPanel';
 import {
     DropdownMenu,
@@ -29,6 +30,8 @@ import {
     AlertDialogTitle,
     AlertDialogTrigger,
 } from '../../components/ui/alert-dialog';
+
+const QUIET_REVEAL_PX = 8;
 
 // ---- Function color tokens(見 islandTokens.ts,與各面板共用) ----
 import { FN, type FnKey } from './islandTokens';
@@ -134,8 +137,9 @@ export const DynamicIsland = () => {
     // 一鍵收藏 / 全螢幕:與邊緣停靠型態共用邏輯(見 useIslandQuickActions)
     const { isFullscreen, toggleFullscreen, handleQuickSave, handleShareCanvas } = useIslandQuickActions();
 
-    // Dynamic Island Hook — shows when mouse near bottom edge
-    const { isCollapsed, setPinned, handlers } = useDynamicIsland();
+    // 下緣中間是聊天室時改成貼到最底才喚出，否則離底部 80px 就彈出、收合時的外框也擋住聊天室輸入框
+    const quiet = useStreamStore(s => hasChatUnderIsland(s.canvasItems));
+    const { isCollapsed, setPinned, handlers } = useDynamicIsland({ revealDistance: quiet ? QUIET_REVEAL_PX : undefined });
 
     // 彙整「使用中」訊號 → 釘住/解除釘住(單一真實來源)
     const pinned = mediaControlExpanded || layoutPickerExpanded || addMenuOpen || favMenuOpen || clearDialogOpen || searchActive || saveDialogOpen || hotkeyHelpOpen || tourOpen;
@@ -146,7 +150,8 @@ export const DynamicIsland = () => {
     return (
         <>
             <div
-                className="fixed z-50 bottom-8 left-1/2 -translate-x-1/2 pointer-events-auto"
+                data-island-shell
+                className={cn("fixed z-50 bottom-8 left-1/2 -translate-x-1/2", quiet && isCollapsed ? "pointer-events-none" : "pointer-events-auto")}
                 {...handlers} // Attach mouse handlers for auto-hide
             >
                 {/* 媒體控制面板 */}
@@ -326,6 +331,15 @@ export const DynamicIsland = () => {
                 </div>
             </div>
 
+            {/* 跨網域的聊天室 iframe 收不到 mousemove，最底下留一條細的喚出區 */}
+            {quiet && (
+                <div
+                    data-island-strip
+                    aria-hidden="true"
+                    className="fixed z-50 bottom-0 left-1/2 -translate-x-1/2 h-2 w-[40rem] max-w-[60vw] pointer-events-auto"
+                    {...handlers}
+                />
+            )}
         </>
     );
 };

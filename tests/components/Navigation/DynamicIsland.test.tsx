@@ -37,9 +37,10 @@ describe('DynamicIsland', () => {
     const mockSetPage = vi.fn();
     const mockOpenModal = vi.fn();
 
-    const mockStreams = (streams: unknown[]) => {
+    const mockStreams = (streams: unknown[], canvasItems: unknown[] = []) => {
         (useStreamStore as unknown as ReturnType<typeof vi.fn>).mockImplementation((selector: Selector<unknown>) => selector({
             streams,
+            canvasItems,
             clearCanvasItems: mockClearCanvasItems,
             addEmptyGroup: mockAddEmptyGroup,
             addCanvasItem: mockAddCanvasItem,
@@ -159,5 +160,21 @@ describe('DynamicIsland', () => {
 
         fireEvent.click(screen.getByTitle('全域設定'));
         expect(mockOpenModal).toHaveBeenCalledWith('favorites', 'global_settings');
+    });
+
+    it('下緣是聊天室時，收合的島不擋點擊，只留底部細條喚出', () => {
+        mockStreams([], [{ i: 'c', type: 'chat', contentId: 1, layout: { x: 0, y: 16, w: 24, h: 8 } }]);
+        const { container } = render(<DynamicIsland />);
+        const shell = container.querySelector('[data-island-shell]')!;
+        expect(shell).toHaveClass('pointer-events-none');
+
+        fireEvent.mouseEnter(container.querySelector('[data-island-strip]')!);
+        expect(shell).toHaveClass('pointer-events-auto');
+    });
+
+    it('下緣沒有聊天室時維持原本的喚出方式', () => {
+        const { container } = render(<DynamicIsland />);
+        expect(container.querySelector('[data-island-shell]')).toHaveClass('pointer-events-auto');
+        expect(container.querySelector('[data-island-strip]')).toBeNull();
     });
 });

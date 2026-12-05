@@ -1,158 +1,168 @@
 import { render, screen, fireEvent, within } from '@testing-library/react';
-import { IslandLayoutPicker } from '../../../src/components/Navigation/IslandLayoutPicker';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import i18n from '../../../src/i18n/i18n';
+import { IslandLayoutPicker } from '../../../src/components/Navigation/IslandLayoutPicker';
 import { useStreamStore } from '../../../src/store/useStreamStore';
-import { layoutTemplates } from '../../../src/utils/layoutPresets';
+import { useUIStore } from '../../../src/store/useUIStore';
+import { presetsFor } from '../../../src/utils/layoutCatalog';
+import type { StreamData } from '../../../src/utils/streamUtils';
 
-vi.mock('../../../src/store/useStreamStore');
-
-// t 回傳 key 本身,斷言就對著 key 寫。
-// initReactI18next 必須存在:元件的 import 鏈會走到 src/i18n/i18n.ts,那裡 .use(initReactI18next)。
-vi.mock('react-i18next', () => ({
-    useTranslation: () => ({ t: (key: string) => key }),
-    initReactI18next: { type: '3rdParty', init: () => {} },
+// 提醒是另一條路（chatMerge.test 驗條件），這裡只要知道清單有沒有叫它
+const reminder = vi.hoisted(() => vi.fn());
+vi.mock('../../../src/features/chat/chatMerge', async importOriginal => ({
+    ...(await importOriginal<typeof import('../../../src/features/chat/chatMerge')>()),
+    showMergeReminder: reminder,
 }));
 
+const mk = (id: number, platform: 'twitch' | 'youtube'): StreamData => ({
+    id, platform, channelId: `ch${id}`, videoId: '', originalUrl: '', volume: 100, chatVisible: true, isMuted: false,
+});
+
+const setWindow = (w: number, h: number) => {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: w });
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: h });
+};
+
+const renderPicker = (props: Partial<React.ComponentProps<typeof IslandLayoutPicker>> = {}) =>
+    render(<IslandLayoutPicker isExpanded onOpenSettings={vi.fn()} {...props} />);
+
+const presetIds = (root: HTMLElement) => [...root.querySelectorAll('[data-preset]')].map(el => el.getAttribute('data-preset'));
+const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+
 describe('IslandLayoutPicker', () => {
-    const mockApplyTemplate = vi.fn();
-    const mockApplyCustom = vi.fn();
-    const mockCustomLayouts = [
-        { id: 'c1', name: 'Custom 1', slots: [], createdAt: 1 },
-        { id: 'c2', name: 'Custom 2', slots: [], createdAt: 2 },
-    ];
-
-    const mockStore = (customLayouts = mockCustomLayouts) => {
-        (useStreamStore as unknown as ReturnType<typeof vi.fn>).mockImplementation((selector: (s: unknown) => unknown) => selector({
-            customLayouts,
-            applyTemplateLayout: mockApplyTemplate,
-            applyCustomLayout: mockApplyCustom,
-            saveCustomLayout: vi.fn(),
-        }));
-    };
-
-    beforeEach(() => {
-        vi.clearAllMocks();
-        mockStore();
+    beforeEach(async () => {
+        await i18n.changeLanguage('zh-TW');
+        reminder.mockClear();
+        setWindow(1920, 1080);
+        useUIStore.setState({ chatMerge: true });
+        useStreamStore.setState({ streams: [mk(1, 'twitch'), mk(2, 'twitch'), mk(3, 'twitch')], canvasItems: [], customLayouts: [], chatColumnWidth: 4 });
     });
 
-    it('renders collapsed', () => {
-        const { container } = render(
-            <IslandLayoutPicker isExpanded={false} onOpenSettings={vi.fn()} />
-        );
-        expect(container.firstChild).toHaveClass('opacity-0');
-        expect(container.firstChild).toHaveClass('pointer-events-none');
+    it('收合時不可點', () => {
+        const { container } = renderPicker({ isExpanded: false });
+        expect(container.firstChild).toHaveClass('opacity-0', 'pointer-events-none');
     });
 
-    it('renders expanded', () => {
-        const { container } = render(
-            <IslandLayoutPicker isExpanded={true} onOpenSettings={vi.fn()} />
-        );
-        expect(container.firstChild).toHaveClass('opacity-100');
-    });
-
-    it('inline variant drops the popover positioning', () => {
-        const { container } = render(
-            <IslandLayoutPicker isExpanded={false} onOpenSettings={vi.fn()} variant="inline" />
-        );
+    it('inline 形態沒有彈出定位', () => {
+        const { container } = renderPicker({ isExpanded: false, variant: 'inline' });
         expect(container.firstChild).not.toHaveClass('absolute');
         expect(container.firstChild).not.toHaveClass('opacity-0');
     });
 
-    it('switches tabs', () => {
-        render(<IslandLayoutPicker isExpanded={true} onOpenSettings={vi.fn()} />);
-        const video = screen.getByText('layout.tab_video');
-        const chat = screen.getByText('layout.tab_chat');
-        const custom = screen.getByText('layout.tab_custom');
-
-        // 非作用中的分頁帶 text-gray-400,作用中的沒有(作用中改用 inline accent style)
-        expect(video).not.toHaveClass('text-gray-400');
-        expect(chat).toHaveClass('text-gray-400');
-
-        fireEvent.click(chat);
-        expect(chat).not.toHaveClass('text-gray-400');
-        expect(video).toHaveClass('text-gray-400');
-
-        fireEvent.click(custom);
-        expect(custom).not.toHaveClass('text-gray-400');
-        expect(chat).toHaveClass('text-gray-400');
+    it('預設：目前螢幕方向、僅串流、直播數跟著目前路數', () => {
+        const { container } = renderPicker();
+        expect(screen.getByRole('button', { name: /橫式螢幕/ })).toHaveAttribute('aria-pressed', 'true');
+        expect(screen.getByRole('button', { name: '僅串流' })).toHaveAttribute('aria-pressed', 'true');
+        expect(presetIds(container)).toEqual(presetsFor('L', 'v', 3).map(p => p.id));
     });
 
-    it('lists video templates and applies the clicked one', () => {
-        render(<IslandLayoutPicker isExpanded={true} onOpenSettings={vi.fn()} />);
-        const videoTemplates = layoutTemplates.filter(t => t.type === 'video_only');
-        expect(videoTemplates.length).toBeGreaterThan(0);
-
-        for (const tpl of videoTemplates) {
-            expect(screen.getByTitle(tpl.nameKey)).toBeInTheDocument();
-        }
-        fireEvent.click(screen.getByTitle(videoTemplates[0].nameKey));
-        expect(mockApplyTemplate).toHaveBeenCalledWith(videoTemplates[0].id);
+    it('直式螢幕預設直式版型，也能手動切回橫式', () => {
+        setWindow(1080, 1920);
+        const { container } = renderPicker();
+        expect(presetIds(container)).toEqual(presetsFor('P', 'v', 3).map(p => p.id));
+        click(/橫式螢幕/);
+        expect(presetIds(container)).toEqual(presetsFor('L', 'v', 3).map(p => p.id));
     });
 
-    it('lists chat templates on the chat tab', () => {
-        render(<IslandLayoutPicker isExpanded={true} onOpenSettings={vi.fn()} />);
-        fireEvent.click(screen.getByText('layout.tab_chat'));
-        const chatTemplates = layoutTemplates.filter(t => t.type === 'with_chat');
-        expect(chatTemplates.length).toBeGreaterThan(0);
-        fireEvent.click(screen.getByTitle(chatTemplates[0].nameKey));
-        expect(mockApplyTemplate).toHaveBeenCalledWith(chatTemplates[0].id);
+    it('7+ 列出多路網格', () => {
+        const { container } = renderPicker();
+        click('7 路以上');
+        expect(presetIds(container)).toEqual([7, 8, 9, 12, 16].flatMap(n => presetsFor('L', 'v', n).map(p => p.id)));
     });
 
-    it('chat 分頁：共用聊天室版型排在前面一組，點選套用', () => {
-        render(<IslandLayoutPicker isExpanded={true} onOpenSettings={vi.fn()} />);
-        fireEvent.click(screen.getByText('layout.tab_chat'));
-        const shared = layoutTemplates.filter(t => t.type === 'shared_chat');
-        expect(shared.map(t => t.count)).toEqual([2, 3, 4]);
-
-        const sharedHeading = screen.getByText('layout.group_shared_chat');
-        const perStreamHeading = screen.getByText('layout.group_per_stream_chat');
-        // 共用那組在前（DOM 順序）
-        expect(sharedHeading.compareDocumentPosition(perStreamHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-
-        for (const tpl of shared) {
-            expect(screen.getByTitle(tpl.nameKey)).toBeInTheDocument();
-        }
-        fireEvent.click(screen.getByTitle('layout.t_4_sc'));
-        expect(mockApplyTemplate).toHaveBeenCalledWith('template-4-sharedchat');
+    it('點版型：套到畫布、標成套用中', () => {
+        const { container } = renderPicker();
+        fireEvent.click(container.querySelector('[data-preset="LV3a"]')!);
+        expect(useStreamStore.getState().canvasItems.filter(i => i.type === 'stream')).toHaveLength(3);
+        expect(container.querySelector('[data-preset="LV3a"]')).toHaveAttribute('aria-pressed', 'true');
+        expect(screen.getByText('目前 3 路直播・剛好放滿')).toBeInTheDocument();
     });
 
-    it('lists and applies custom layouts', () => {
-        render(<IslandLayoutPicker isExpanded={true} onOpenSettings={vi.fn()} />);
-        fireEvent.click(screen.getByText('layout.tab_custom'));
-
-        expect(screen.getByText('Custom 1')).toBeInTheDocument();
-        expect(screen.getByText('Custom 2')).toBeInTheDocument();
-        expect(screen.getByText('2')).toBeInTheDocument(); // 數量徽章
-
-        fireEvent.click(screen.getByText('Custom 1'));
-        expect(mockApplyCustom).toHaveBeenCalledWith('c1');
+    it('狀態列跟著游標所在的版型', () => {
+        const { container } = renderPicker();
+        click('5 路');
+        fireEvent.mouseEnter(container.querySelector('[data-preset="LV5a"]')!);
+        expect(screen.getByText('目前 3 路直播・套用後多 2 個空視窗')).toBeInTheDocument();
+        click('2 路');
+        fireEvent.mouseEnter(container.querySelector('[data-preset="LV2a"]')!);
+        expect(screen.getByText('目前 3 路直播・只排前 2 路，其餘 1 路這次不放上畫布')).toBeInTheDocument();
     });
 
-    it('shows the empty state when there are no custom layouts', () => {
-        mockStore([]);
-        render(<IslandLayoutPicker isExpanded={true} onOpenSettings={vi.fn()} />);
-        fireEvent.click(screen.getByText('layout.tab_custom'));
-        expect(screen.getByText('favorites:layout_manager.no_layouts')).toBeInTheDocument();
+    it('含聊天室：共用（合併）在前、每路各一個在後；套用共用版型會跳提醒', () => {
+        const { container } = renderPicker();
+        click('含聊天室');
+        const merged = screen.getByText('合併聊天室（一個視窗）');
+        const perStream = screen.getByText('每路各一個聊天室');
+        expect(merged.compareDocumentPosition(perStream) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(presetIds(container)).toEqual([...presetsFor('L', 's', 3), ...presetsFor('L', 'e', 3)].map(p => p.id));
+        fireEvent.click(container.querySelector('[data-preset="LS3a"]')!);
+        expect(useStreamStore.getState().canvasItems.filter(i => i.type === 'chat')).toHaveLength(1);
+        expect(reminder).toHaveBeenCalled();
     });
 
-    it('opens the save dialog and reports it upward', () => {
+    it('合併開關：關掉後群組改成分頁切換', () => {
+        renderPicker();
+        click('含聊天室');
+        const sw = screen.getByRole('switch');
+        expect(sw).toHaveAttribute('aria-checked', 'true');
+        fireEvent.click(sw);
+        expect(useUIStore.getState().chatMerge).toBe(false);
+        expect(screen.getByText('共用聊天室（分頁切換）')).toBeInTheDocument();
+    });
+
+    it('沒有 Twitch 或只有 1 路時開關停用', () => {
+        useStreamStore.setState({ streams: [mk(1, 'youtube'), mk(2, 'youtube')] });
+        renderPicker();
+        click('含聊天室');
+        const sw = screen.getByRole('switch');
+        expect(sw).toHaveAttribute('aria-disabled', 'true');
+        fireEvent.click(sw);
+        expect(useUIStore.getState().chatMerge).toBe(true);
+        expect(screen.getByText('沒有 Twitch 直播，無法合併')).toBeInTheDocument();
+    });
+
+    it('混合平台：YT 另開改列兩個聊天室的版型，套用中的版型直接換過去', () => {
+        useStreamStore.setState({ streams: [mk(1, 'twitch'), mk(2, 'youtube'), mk(3, 'twitch')] });
+        const { container } = renderPicker();
+        click('含聊天室');
+        fireEvent.click(container.querySelector('[data-preset="LS3a"]')!);
+        click('YT 另開');
+        expect(container.querySelector('[data-preset="LM3a"]')).toHaveAttribute('aria-pressed', 'true');
+        expect(useStreamStore.getState().canvasItems.filter(i => i.type === 'chat').map(c => c.chatRole)).toEqual(['twitch', 'other']);
+    });
+
+    it('自定義清單：列出名稱與內容摘要，點選套用', () => {
+        useStreamStore.setState({
+            customLayouts: [{ id: 'c1', name: '四人聯動', createdAt: 1, slots: [
+                { x: 0, y: 0, w: 10, h: 24, type: 'stream' }, { x: 10, y: 0, w: 10, h: 24, type: 'stream' }, { x: 20, y: 0, w: 4, h: 24, type: 'chat', sharedChat: true },
+            ] }],
+        });
+        renderPicker();
+        click('自定義清單');
+        expect(screen.getByText('2 路直播・共用聊天室')).toBeInTheDocument();
+        fireEvent.click(screen.getByText('四人聯動'));
+        expect(useStreamStore.getState().canvasItems.some(i => i.type === 'chat')).toBe(true);
+    });
+
+    it('自定義清單空狀態', () => {
+        renderPicker();
+        click('自定義清單');
+        expect(screen.getByText('尚無自定布局')).toBeInTheDocument();
+    });
+
+    it('儲存對話框開啟時上拋，讓動態島釘住', () => {
         const onSaveDialogOpenChange = vi.fn();
-        render(
-            <IslandLayoutPicker isExpanded={true} onOpenSettings={vi.fn()} onSaveDialogOpenChange={onSaveDialogOpenChange} />
-        );
-        fireEvent.click(screen.getByText('layout.tab_custom'));
-        fireEvent.click(screen.getByText('common.save_layout'));
-
-        const dialog = screen.getByRole('dialog');
-        expect(within(dialog).getByText('common.save_layout')).toBeInTheDocument();
-        // 動態島靠這個訊號在 dialog 開啟期間維持釘住
+        renderPicker({ onSaveDialogOpenChange });
+        click('自定義清單');
+        click('儲存目前布局');
+        expect(within(screen.getByRole('dialog')).getByText('儲存目前布局')).toBeInTheDocument();
         expect(onSaveDialogOpenChange).toHaveBeenCalledWith(true);
     });
 
-    it('calls onOpenSettings from the manage button', () => {
+    it('管理按鈕', () => {
         const onOpenSettings = vi.fn();
-        render(<IslandLayoutPicker isExpanded={true} onOpenSettings={onOpenSettings} />);
-        fireEvent.click(screen.getByText('common.manage'));
+        renderPicker({ onOpenSettings });
+        click('管理');
         expect(onOpenSettings).toHaveBeenCalled();
     });
 });
