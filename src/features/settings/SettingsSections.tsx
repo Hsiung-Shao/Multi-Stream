@@ -61,7 +61,7 @@ export function SettingsSections(props: SettingsSectionsProps) {
         return (
             <div className="flex flex-col gap-10">
                 {SETTINGS_SECTION_IDS.map(id => (
-                    <section key={id} id={id} aria-labelledby={`settings-${id}`} className="flex scroll-mt-6 flex-col gap-3">
+                    <section key={id} id={id} aria-labelledby={`settings-${id}`} className="flex scroll-mt-20 flex-col gap-3">
                         <h2 id={`settings-${id}`} className="text-lg font-medium text-foreground">{tx(SETTINGS_NAV_KEY[id])}</h2>
                         {/* 獨立頁：每一類裝在一張卡裡（段落間細線由各 pane 畫）；帳號未登入時不要卡中卡 */}
                         <div className="rounded-xl border border-border bg-card px-4 md:px-6 [&_[data-slot=account-signed-out]]:border-0 [&_[data-slot=account-signed-out]]:p-0">

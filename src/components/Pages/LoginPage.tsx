@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { ArrowLeft } from 'lucide-react';
 import { Button } from '../ui/button';
 import { RouteLink } from '../Navigation/RouteLink';
+import { SiteFooter } from '../SiteFooter';
 import { useAuthStore, signIn, signOut, PROVIDERS, type AuthProvider } from '../../features/auth/authStore';
 import { MfaPrompt } from '../../features/auth/TwoFactor';
 import { leaveLogin } from '../../features/auth/loginReturn';
@@ -46,14 +47,14 @@ export function LoginPage() {
     useEffect(() => { if (status === 'authed') leaveLogin(); }, [status]);
     const loading = status === 'unknown' || status === 'authed';
     return (
-        <div className="min-h-svh bg-background text-foreground">
+        <div className="flex min-h-svh flex-col bg-background text-foreground">
             <header className="flex h-14 items-center border-b border-border px-4 md:px-8">
                 <button type="button" onClick={leaveLogin} className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground">
                     <ArrowLeft className="size-4" aria-hidden="true" />
                     {t('auth.login_back')}
                 </button>
             </header>
-            <main className="mx-auto w-full max-w-sm space-y-4 px-4 py-12">
+            <main className="mx-auto w-full max-w-sm flex-1 space-y-4 px-4 py-12">
                 <h1 className="text-2xl font-medium">{t(status === 'mfa' ? 'auth.tfa_title' : 'auth.sign_in')}</h1>
                 {loading && <p role="status" className="text-sm text-muted-foreground">{t('auth.sub_loading')}</p>}
                 {status === 'anon' && (
@@ -77,6 +78,7 @@ export function LoginPage() {
                     </>
                 )}
             </main>
+            <SiteFooter analyticsCategory="LoginPage" />
         </div>
     );
 }

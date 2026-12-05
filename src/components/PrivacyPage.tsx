@@ -2,25 +2,15 @@
 // blur orbs、綠色 gradient hero(shield-check)、pills、local-first 強調區、
 // 收集 / 不收集雙欄對比、匿名頻道統計、整合與廣告卡、footer)。在 design 視覺精華區
 // 之後,完整保留 next 既有的 9 段法律條文(section1~9 多語系 i18n,用同套 editorial 卡片排版),
-// 不因視覺重建而丟失生效中的法律內容。保留 next 既有 props/header。
+// 不因視覺重建而丟失生效中的法律內容。頁首、頁尾用全站共用元件。
 // SEO 由 App.tsx 在 case 'privacy' 外層統一處理,此處不重複以免雙標題。
 
 import type { ReactNode } from 'react';
-import { ArrowLeft, Globe, Sun, Moon, ShieldCheck, Lock, HardDrive, CodeXml, BadgeDollarSign, BarChart3, Users, MousePointerClick, Clock, X, ShieldOff, CheckCircle2, Megaphone, Eye, Database, FileText, AlertCircle, Cookie, type LucideIcon, UserCheck } from 'lucide-react';
-import { Button } from './ui/button';
-import { RouteLink } from './Navigation/RouteLink';
+import { ShieldCheck, Lock, HardDrive, CodeXml, BadgeDollarSign, BarChart3, Users, MousePointerClick, Clock, X, ShieldOff, CheckCircle2, Megaphone, Eye, Database, FileText, AlertCircle, Cookie, type LucideIcon, UserCheck } from 'lucide-react';
 import { SiteFooter } from './SiteFooter';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
+import { StaticPageHeader } from './StaticPageHeader';
 import { useTranslation } from 'react-i18next';
-import { switchLanguage, languageItemHandlers } from '../i18n/switchLanguage';
-import { logEvent } from '../utils/analytics';
 import { IconChip, BlurOrb, SectionHead } from './ui/ds-primitives';
-
-interface PrivacyPageProps {
-  theme: 'light' | 'dark';
-  onThemeToggle: () => void;
-  // 站內導覽由全站共用 <SiteFooter> 負責，不再由父層注入 callback
-}
 
 type TFn = (key: string, options?: Record<string, unknown>) => string;
 
@@ -46,18 +36,9 @@ const MONO = "ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace";
 const GREEN = '#10b981';
 const GREEN_LIGHT = '#4ade80';
 
-export function PrivacyPage({ theme, onThemeToggle }: PrivacyPageProps) {
-  const { t, i18n } = useTranslation(['common', 'privacy', 'about']);
+export function PrivacyPage() {
+  const { t } = useTranslation(['common', 'privacy', 'about']);
   const tx = t as unknown as TFn;
-  const locale = i18n.language;
-
-  const languages = [
-    { value: 'zh-TW' as const, label: tx('common:chineseTraditional') },
-    { value: 'zh-CN' as const, label: tx('common:chineseSimplified') },
-    { value: 'en' as const, label: tx('common:english') },
-    { value: 'ja' as const, label: tx('common:japanese') },
-    { value: 'ko' as const, label: tx('common:korean') },
-  ];
 
   // hero pills(design 新增)
   const pills: { icon: LucideIcon; label: string }[] = [
@@ -264,6 +245,8 @@ export function PrivacyPage({ theme, onThemeToggle }: PrivacyPageProps) {
   ];
 
   return (
+    <>
+    <StaticPageHeader title={tx('privacy:title')} analyticsCategory="PrivacyPage" />
     <div className="pv-page">
       <style dangerouslySetInnerHTML={{ __html: `
         .pv-page { position: relative; min-height: 100vh; overflow: hidden; background: var(--background); color: var(--foreground); font-family: var(--font-sans); }
@@ -323,51 +306,6 @@ export function PrivacyPage({ theme, onThemeToggle }: PrivacyPageProps) {
 
         @media (max-width: 560px) { .pv-hero-title { font-size: 38px; } .pv-policy-body { padding-left: 0; } }
       ` }} />
-
-      {/* Header Navigation(保留 next 既有,token 化) */}
-      <div className="relative z-10 border-b border-border bg-card/60 px-6 py-4 backdrop-blur">
-        <div className="max-w-7xl mx-auto flex items-center justify-between">
-          <Button
-            asChild
-            variant="ghost"
-            className="text-muted-foreground hover:text-foreground hover:bg-transparent"
-          >
-            <RouteLink to="home">
-              <ArrowLeft className="size-4 mr-2" />
-              {tx('about:backToHome')}
-            </RouteLink>
-          </Button>
-
-          <div className="flex items-center gap-2">
-            <Select value={locale} onValueChange={switchLanguage}>
-              <SelectTrigger aria-label={tx('common:header.language')} className="min-w-[140px] bg-card border-border text-foreground">
-                <Globe className="size-4 mr-2" />
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {languages.map((lang) => (
-                  <SelectItem key={lang.value} value={lang.value} {...languageItemHandlers(lang.value)}>
-                    {lang.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={tx('common:header.toggleTheme')}
-              onClick={() => {
-                onThemeToggle();
-                logEvent('PrivacyPage', 'toggle_theme', theme === 'dark' ? 'light' : 'dark');
-              }}
-              className="text-muted-foreground hover:text-foreground hover:bg-transparent"
-            >
-              {theme === 'dark' ? <Sun className="size-5" /> : <Moon className="size-5" />}
-            </Button>
-          </div>
-        </div>
-      </div>
 
       <BlurOrb top={-160} left="50%" w={760} h={460} color={GREEN} opacity={0.1} />
       <BlurOrb top={480} right={-160} w={520} h={420} color="oklch(0.63 0.23 304)" opacity={0.08} />
@@ -499,6 +437,7 @@ export function PrivacyPage({ theme, onThemeToggle }: PrivacyPageProps) {
         <SiteFooter analyticsCategory="PrivacyPage" />
       </div>
     </div>
+    </>
   );
 }
 

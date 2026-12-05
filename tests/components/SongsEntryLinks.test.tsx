@@ -1,5 +1,5 @@
 // 歌回入口：首頁導覽列（開台週表之後）與手機設定頁都有連到 /songs 的連結
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { render, screen, fireEvent, within, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeAll } from 'vitest';
 import { LandingPage } from '../../src/components/Pages/LandingPage';
 import { MobileSettingsPage } from '../../src/components/Mobile/MobileSettingsPage';
@@ -19,7 +19,7 @@ vi.mock('../../src/components/SiteFooter', () => ({ SiteFooter: () => <footer />
 vi.mock('../../src/components/StreamSearchBox', () => ({ StreamSearchBox: () => <div /> }));
 vi.mock('../../src/components/SEO', () => ({ SEO: () => null }));
 
-const ui = { theme: 'light', toggleTheme: vi.fn(), openModal: vi.fn(), setPage: vi.fn() };
+const ui = { page: 'home', theme: 'light', toggleTheme: vi.fn(), openModal: vi.fn(), setPage: vi.fn() };
 (useUIStore as unknown as ReturnType<typeof vi.fn>).mockImplementation((selector: (s: typeof ui) => unknown) => selector(ui));
 
 const hrefs = (root: HTMLElement) => Array.from(root.querySelectorAll('a')).map((a) => a.getAttribute('href'));
@@ -45,22 +45,44 @@ describe('歌回入口', () => {
     });
 });
 
-describe('首頁導覽列「更多」選單', () => {
-    it('開台週表與歌回仍直接在 nav 內，「更多」選單內含次要連結', async () => {
+describe('首頁導覽列', () => {
+    it('平放連結與下拉群組的內部連結都在 DOM 裡（收合只是隱藏，爬蟲拿得到）', () => {
         const { container } = render(<LandingPage />);
         const nav = container.querySelector('header nav') as HTMLElement;
-        expect(nav.querySelector('a[href="/zh-TW/schedule"]')).not.toBeNull();
-        expect(nav.querySelector('a[href="/zh-TW/songs"]')).not.toBeNull();
-
-        const more = within(nav).getByRole('button', { name: '更多' });
-        expect(more).toHaveAttribute('aria-haspopup', 'menu');
-        // Radix DropdownMenu 的 trigger 靠鍵盤／pointerdown 開啟，不是 click
-        fireEvent.keyDown(more, { key: 'Enter' });
-
-        const menu = await screen.findByRole('menu');
-        const hrefs = Array.from(menu.querySelectorAll('a')).map((a) => a.getAttribute('href'));
-        for (const href of ['/zh-TW/about', '/zh-TW/instructions', '/zh-TW/faq', '/zh-TW/support', DISCORD_URL]) {
-            expect(hrefs, href).toContain(href);
+        const list = hrefs(nav);
+        for (const href of [
+            '/zh-TW/schedule', '/zh-TW/songs', '/zh-TW/instructions', '/zh-TW/faq',
+            '/zh-TW/vtubers', '/zh-TW/reports/taiwan-vtuber-streaming-hours', '/zh-TW/compare', '/zh-TW/instructions/embed-schedule',
+            '/zh-TW/about', '/zh-TW/about/creator', '/zh-TW/support', '/zh-TW/status', DISCORD_URL,
+        ]) {
+            expect(list, href).toContain(href);
         }
+    });
+
+    it('下拉群組：按鈕展開、Esc 收合', () => {
+        const { container } = render(<LandingPage />);
+        const nav = container.querySelector('header nav') as HTMLElement;
+        const explore = within(nav).getByRole('button', { name: '探索' });
+        const panel = () => document.getElementById(explore.getAttribute('aria-controls') as string) as HTMLElement;
+        expect(explore).toHaveAttribute('aria-expanded', 'false');
+        expect(panel()).toHaveClass('hidden');
+        fireEvent.click(explore);
+        expect(explore).toHaveAttribute('aria-expanded', 'true');
+        expect(panel()).not.toHaveClass('hidden');
+        fireEvent.keyDown(document, { key: 'Escape' });
+        expect(explore).toHaveAttribute('aria-expanded', 'false');
+        expect(explore).toHaveFocus();
+    });
+
+    it('手機選單：展開才渲染，點連結後收合', async () => {
+        render(<LandingPage />);
+        const toggle = screen.getByRole('button', { name: '選單' });
+        const navs = () => screen.getAllByRole('navigation', { name: '主要導覽' });
+        expect(navs()).toHaveLength(1);
+        fireEvent.click(toggle);
+        await waitFor(() => expect(navs()).toHaveLength(2));
+        fireEvent.click(within(navs()[1]).getByRole('link', { name: '常見問題' }));
+        expect(ui.setPage).toHaveBeenCalledWith('faq');
+        expect(navs()).toHaveLength(1);
     });
 });

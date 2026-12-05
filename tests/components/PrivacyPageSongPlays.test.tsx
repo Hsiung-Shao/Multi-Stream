@@ -20,14 +20,14 @@ vi.mock('../../src/utils/analytics', () => ({ logEvent: vi.fn() }));
 
 beforeEach(() => {
     (useUIStore as unknown as ReturnType<typeof vi.fn>).mockImplementation(
-        (selector: (s: { openModal: () => void; setPage: () => void }) => unknown) =>
-            selector({ openModal: vi.fn(), setPage: vi.fn() }),
+        (selector: (s: { page: string; theme: string; toggleTheme: () => void; openModal: () => void; setPage: () => void }) => unknown) =>
+            selector({ page: 'privacy', theme: 'light', toggleTheme: vi.fn(), openModal: vi.fn(), setPage: vi.fn() }),
     );
 });
 
 describe('PrivacyPage 歌回播放計次告知（zh-TW）', () => {
     it('B1 第 2.5 節出現歌回播放計次那一項，含「播放次數」與「雜湊」', () => {
-        render(<PrivacyPage theme="light" onThemeToggle={() => {}} />);
+        render(<PrivacyPage />);
         const item = screen.getByText((_, el) => el?.tagName === 'LI' && /播放次數/.test(el.textContent ?? '') && /雜湊/.test(el.textContent ?? ''));
         expect(item).toBeInTheDocument();
         expect(item.textContent).toContain('歌');
@@ -46,7 +46,7 @@ describe('PrivacyPage 歌回播放計次告知（zh-TW）', () => {
 
     it('B2 最新更新日期是 2026 年 12 月 5 日', () => {
         expect((zhTW as Record<string, string>)['lastUpdatedValue']).toBe('2026 年 12 月 5 日');
-        render(<PrivacyPage theme="light" onThemeToggle={() => {}} />);
+        render(<PrivacyPage />);
         expect(screen.getAllByText(/2026 年 12 月 5 日/).length).toBeGreaterThan(0);
     });
 });
@@ -55,7 +55,7 @@ describe('PrivacyPage 2026-12 上線前補揭露（zh-TW）', () => {
     const zh = zhTW as Record<string, string>;
 
     it('第 3 節明寫使用 YouTube API 服務，並附 YouTube 條款、Google 隱私權政策與撤銷授權頁連結', () => {
-        render(<PrivacyPage theme="light" onThemeToggle={() => {}} />);
+        render(<PrivacyPage />);
         expect(screen.getByText(zh['section3.youtubeApi'])).toBeInTheDocument();
         expect(zh['section3.youtubeApi']).toContain('YouTube API 服務');
         const hrefs = [
@@ -69,7 +69,7 @@ describe('PrivacyPage 2026-12 上線前補揭露（zh-TW）', () => {
     });
 
     it('第 2 節列出歌單與分群紀錄', () => {
-        render(<PrivacyPage theme="light" onThemeToggle={() => {}} />);
+        render(<PrivacyPage />);
         expect(screen.getByText(zh['section2.item8'])).toBeInTheDocument();
         expect(screen.getByText(zh['section2.item9'])).toBeInTheDocument();
     });

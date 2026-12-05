@@ -98,7 +98,6 @@ export default {
   'backup.switch_merge': '今のお気に入りに統合',
   'backup.switch_merged': '{{count}} 件のお気に入りを統合しました',
   'settingsPage.version': 'バージョン',
-  'settingsPage.back_to_canvas': 'キャンバスに戻る',
   'settingsPage.open_page': '単独ページで開く',
   'settingsPage.open_page_hint': 'キャンバスから移動します。戻ると配信は再読み込みされます',
   'settingsPage.nav_about': 'このサイトについて',

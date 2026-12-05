@@ -10,7 +10,7 @@ import {
   Languages, ShieldCheck, MonitorPlay, MessageSquareText, Cloud, CalendarDays,
   CodeXml, RadioTower, Database, Gauge,
   Gift, Github, UserX, MessageCircle, Coffee, HeartHandshake, AtSign, Mail,
-  ArrowUpRight, ArrowRight, Copyright, Megaphone,
+  ArrowUpRight, ArrowRight, Copyright, Megaphone, UsersRound, Newspaper,
   type LucideIcon,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -21,7 +21,8 @@ import { RouteLink } from './Navigation/RouteLink';
 import { SiteFooter } from './SiteFooter';
 import { RelatedLinks } from './RelatedLinks';
 import { IconChip, BlurOrb, SectionHead } from './ui/ds-primitives';
-import { GITHUB_REPO_URL, DISCORD_URL, COFFEE_URL, PATREON_URL, X_URL } from '../config/links';
+import { GITHUB_REPO_URL, DISCORD_URL, COFFEE_URL, PATREON_URL, X_URL, CREATOR_NAME, CONTACT_EMAIL, PERSONAL_SITE_URL } from '../config/links';
+import { EmailLink } from './EmailLink';
 
 type TFn = (key: string, options?: Record<string, unknown>) => string;
 
@@ -69,6 +70,14 @@ export function AboutPage() {
     { icon: Github, label: tx('about:pillOpenSource', { defaultValue: '開源專案' }) },
     { icon: CodeXml, label: tx('about:pillFrontend', { defaultValue: '本地優先' }) },
     { icon: UserX, label: tx('about:pillNoSignup', { defaultValue: '無需註冊' }) },
+  ];
+
+  // 合作洽詢的四種對象
+  const collab: { icon: LucideIcon; hue: string; title: string; desc: string }[] = [
+    { icon: UsersRound, hue: '#a855f7', title: tx('about:collab.group.title'), desc: tx('about:collab.group.desc') },
+    { icon: Megaphone, hue: '#ec4899', title: tx('about:collab.brand.title'), desc: tx('about:collab.brand.desc') },
+    { icon: CodeXml, hue: '#60a5fa', title: tx('about:collab.dev.title'), desc: tx('about:collab.dev.desc') },
+    { icon: Newspaper, hue: '#4ade80', title: tx('about:collab.media.title'), desc: tx('about:collab.media.desc') },
   ];
 
   // 使用條款(design 新增 — 沿用既有 terms1-3 多語系 key)
@@ -132,6 +141,11 @@ export function AboutPage() {
         .ab-social.ghost { background: oklch(0.21 0.034 264.665 / 0.5); color: var(--foreground); border: 1px solid rgba(255,255,255,0.1); }
         .ab-social.coffee { background: linear-gradient(90deg, #ec4899 0%, #9333ea 100%); color: #fff; }
         .ab-social.patreon { background: #d6303b; color: #fff; }
+        .ab-creator-mail { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; font-size: 14px; color: var(--muted-foreground); }
+        .ab-creator-mail a { color: var(--foreground); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
+
+        .ab-collab-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 18px; }
+        .ab-collab-note { flex: 1; min-width: 240px; font-size: 13.5px; color: var(--muted-foreground); line-height: 1.7; margin: 0; }
 
         .ab-contact { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
         .ab-link-row { display: flex; align-items: center; gap: 16px; padding: 20px; border-radius: 16px; text-decoration: none; background: oklch(0.21 0.034 264.665 / 0.45); border: 1px solid rgba(255,255,255,0.07); transition: background .2s ease, border-color .2s ease; cursor: pointer; font-family: var(--font-sans); text-align: left; color: inherit; width: 100%; }
@@ -266,12 +280,12 @@ export function AboutPage() {
             title={tx('about:creatorTitle')}
           />
           <div className="ab-creator">
-            <div className="ab-avatar">H</div>
+            <div className="ab-avatar" aria-hidden="true">{CREATOR_NAME[0]}</div>
             <div className="ab-creator-body">
               <div className="flex items-baseline gap-2.5 flex-wrap">
                 <h3 className="ab-creator-name">
                   <RouteLink to="creator" className="ab-creator-link" onClick={() => logEvent('AboutPage', 'click_social', 'creator_page')}>
-                    Hsiung-Shao
+                    {CREATOR_NAME}
                   </RouteLink>
                 </h3>
                 <span className="ab-creator-role">
@@ -279,7 +293,12 @@ export function AboutPage() {
                 </span>
               </div>
               <p className="ab-creator-desc">
-                {tx('about:creatorDesc', { defaultValue: 'MultiStream Hub 由 Hsiung-Shao 獨立開發與維護。這個專案的初衷，是給直播愛好者一個免費、好用的多平台串流觀看工具，讓同時追多個直播這件事更方便、更有趣。功能會持續改進與優化，也歡迎大家提供寶貴的意見與建議。' })}
+                {tx('about:creatorDesc')}
+              </p>
+              <p className="ab-creator-mail">
+                <Mail size={15} aria-hidden="true" />
+                <span>Email:</span>
+                <EmailLink address={CONTACT_EMAIL} onClick={() => logEvent('AboutPage', 'click_social', 'email')} />
               </p>
               <RouteLink to="creator" className="ab-creator-more" onClick={() => logEvent('AboutPage', 'click_social', 'creator_page')}>
                 {tx('about:creator.readMore')} <ArrowRight size={14} />
@@ -293,6 +312,15 @@ export function AboutPage() {
                   onClick={() => logEvent('AboutPage', 'click_social', 'github')}
                 >
                   <Github size={16} /> GitHub
+                </a>
+                <a
+                  className="ab-social ghost"
+                  href={PERSONAL_SITE_URL}
+                  target="_blank"
+                  rel="me noopener noreferrer"
+                  onClick={() => logEvent('AboutPage', 'click_social', 'personal_site')}
+                >
+                  <Globe size={16} /> {tx('about:personalSite')}
                 </a>
                 <a
                   className="ab-social ghost"
@@ -332,6 +360,37 @@ export function AboutPage() {
                 </a>
               </div>
             </div>
+          </div>
+        </section>
+
+        {/* ---------- Collaboration ---------- */}
+        <section className="ab-section" id="collaboration">
+          <SectionHead
+            eyebrow={tx('about:collab.eyebrow')}
+            title={tx('about:collab.title')}
+            sub={tx('about:collab.sub')}
+          />
+          <div className="ab-grid">
+            {collab.map((c) => (
+              <div key={c.title} className="ab-card">
+                <IconChip icon={c.icon} hue={c.hue} size={40} />
+                <div className="ab-card-body">
+                  <h3 className="ab-card-title">{c.title}</h3>
+                  <p className="ab-card-desc">{c.desc}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="ab-collab-foot">
+            <EmailLink
+              className="ab-social primary"
+              address={CONTACT_EMAIL}
+              subject={tx('about:collab.mailSubject')}
+              onClick={() => logEvent('AboutPage', 'click_social', 'collaboration')}
+            >
+              <Mail size={16} aria-hidden="true" /> {tx('about:collab.mail')}
+            </EmailLink>
+            <p className="ab-collab-note">{tx('about:collab.note')}</p>
           </div>
         </section>
 

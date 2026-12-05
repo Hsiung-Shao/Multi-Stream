@@ -4,7 +4,7 @@ import { SiteFooter } from '../../src/components/SiteFooter';
 import { useUIStore } from '../../src/store/useUIStore';
 import { PAGE_PATHS } from '../../src/config/routes';
 import { withLang } from '../../functions/lib/locale.js';
-import { DISCORD_URL } from '../../src/config/links';
+import { DISCORD_URL, GITHUB_REPO_URL } from '../../src/config/links';
 import i18n from '../../src/i18n/i18n';
 
 // 真 i18n 鎖 zh-TW(jsdom 預設 en-US),對著實際文案斷言
@@ -40,29 +40,33 @@ describe('SiteFooter', () => {
         for (const [label, page] of expected) {
             expect(screen.getByRole('link', { name: label })).toHaveAttribute('href', withLang('zh-TW', PAGE_PATHS[page]));
         }
-        // 比較頁文案來自 compare namespace,用 href 反查;開發者頁刻意不放(About 內文已連)
+        // 文案來自其他 namespace 的項目用 href 反查
         const hrefs = screen.getAllByRole('link').map((a) => a.getAttribute('href'));
-        expect(hrefs).toContain(withLang('zh-TW', PAGE_PATHS.compare));
-        expect(hrefs).not.toContain(withLang('zh-TW', PAGE_PATHS.creator));
+        for (const page of ['canvas', 'schedule', 'scheduleSubmit', 'vtubers', 'songs', 'songsSubmit', 'compare', 'reportStreamHours', 'status', 'creator',
+            'instructions:quick-start', 'instructions:watch-multiple-twitch-streams', 'instructions:watch-multiple-youtube-streams',
+            'instructions:embed-schedule', 'instructions:account'] as Array<keyof typeof PAGE_PATHS>) {
+            expect(hrefs, page).toContain(withLang('zh-TW', PAGE_PATHS[page]));
+        }
     });
 
-    it('links Discord in a new tab with noopener, and nothing else external', () => {
+    it('opens external links (Discord, GitHub) in a new tab with noopener', () => {
         render(<SiteFooter />);
-        const discord = screen.getByRole('link', { name: 'Discord' });
-        expect(discord).toHaveAttribute('href', DISCORD_URL);
-        expect(discord).toHaveAttribute('target', '_blank');
-        expect(discord).toHaveAttribute('rel', 'noopener noreferrer');
-
-        expect(screen.queryByRole('link', { name: 'GitHub' })).toBeNull();
+        for (const [name, url] of [['Discord', DISCORD_URL], ['GitHub', GITHUB_REPO_URL]]) {
+            const link = screen.getByRole('link', { name });
+            expect(link).toHaveAttribute('href', url);
+            expect(link).toHaveAttribute('target', '_blank');
+            expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+        }
     });
 
-    it('groups links into 使用／說明／關於 lists', () => {
+    it('groups links into 功能／教學／說明／關於 lists', () => {
         render(<SiteFooter />);
         const names = (group: string) => within(screen.getByRole('list', { name: group }))
             .getAllByRole('link').map((a) => a.textContent);
-        expect(names('使用')).toEqual(['使用教學', '開台週表', '歌回播放清單', '多直播觀看工具比較', '台灣 VTuber 開台時段報告']);
-        expect(names('說明')).toEqual(['常見問題', '服務狀態', '隱私權政策', '服務條款']);
-        expect(names('關於')).toEqual(['關於我們', '支持我們', 'Discord']);
+        expect(names('功能')).toEqual(['多直播畫布', '開台週表', 'VTuber 名錄', '歌回播放清單', '投稿歌回時間軸', '新增 VTuber']);
+        expect(names('教學')).toEqual(['使用教學', '快速開始', '同時看多個 Twitch', '同時看多個 YouTube', '嵌入開台週表', '帳號與同步']);
+        expect(names('說明')).toEqual(['常見問題', '多直播觀看工具比較', '台灣 VTuber 開台時段報告', '服務狀態', '隱私權政策', '服務條款']);
+        expect(names('關於')).toEqual(['關於我們', '創建者與合作', '支持我們', 'Discord', 'GitHub']);
     });
 
     it('does not duplicate the global feedback FAB', () => {
@@ -76,11 +80,10 @@ describe('SiteFooter', () => {
         expect(setPage).toHaveBeenCalledWith('about');
     });
 
-    it('renders copyright, disclaimer and optional children', () => {
-        render(<SiteFooter><span data-testid="extra">lang</span></SiteFooter>);
+    it('renders copyright, disclaimer and the labelled nav', () => {
+        render(<SiteFooter />);
         expect(screen.getByText(/MultiStream Hub\. All rights reserved/)).toBeInTheDocument();
         expect(screen.getByText(/Twitch 或 YouTube 無官方關聯/)).toBeInTheDocument();
-        expect(screen.getByTestId('extra')).toBeInTheDocument();
         expect(screen.getByRole('navigation', { name: '網站導覽' })).toBeInTheDocument();
     });
 });

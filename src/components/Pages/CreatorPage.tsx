@@ -4,17 +4,16 @@
 // 版面沿用 About 的 creator 卡風格（字母頭像、漸層卡）；SEO 由 App.tsx 統一處理，本元件不自帶。
 
 import { useTranslation } from 'react-i18next';
-import { Github, MessageCircle, Coffee, HeartHandshake, AtSign, ChevronRight, Rocket, CodeXml, Tag } from 'lucide-react';
+import { Github, MessageCircle, Coffee, HeartHandshake, AtSign, ChevronRight, Rocket, CodeXml, Tag, Globe, Mail } from 'lucide-react';
 import { StaticPageHeader } from '../StaticPageHeader';
 import { RouteLink } from '../Navigation/RouteLink';
 import { SiteFooter } from '../SiteFooter';
 import { BlurOrb } from '../ui/ds-primitives';
 import { logEvent } from '../../utils/analytics';
-import { GITHUB_URL, DISCORD_URL, X_URL, COFFEE_URL, PATREON_URL } from '../../config/links';
+import { GITHUB_URL, DISCORD_URL, X_URL, COFFEE_URL, PATREON_URL, CREATOR_NAME, CONTACT_EMAIL, PERSONAL_SITE_URL } from '../../config/links';
+import { EmailLink } from '../EmailLink';
 
 type TFn = (key: string, options?: Record<string, unknown>) => string;
-
-export const CREATOR_NAME = 'Hsiung-Shao';
 
 export function CreatorPage() {
     const { t } = useTranslation(['about', 'common']);
@@ -22,6 +21,7 @@ export function CreatorPage() {
 
     const socials = [
         { key: 'github', href: GITHUB_URL, Icon: Github, label: 'GitHub', cls: 'primary' },
+        { key: 'site', href: PERSONAL_SITE_URL, Icon: Globe, label: tx('about:personalSite'), cls: 'ghost' },
         { key: 'discord', href: DISCORD_URL, Icon: MessageCircle, label: 'Discord', cls: 'ghost' },
         { key: 'twitter', href: X_URL, Icon: AtSign, label: 'X', cls: 'ghost' },
         { key: 'patreon', href: PATREON_URL, Icon: HeartHandshake, label: 'Patreon', cls: 'patreon' },
@@ -50,6 +50,9 @@ export function CreatorPage() {
                 .cr-eyebrow { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.14em; color: #c084fc; }
                 .cr-name { font-size: 36px; font-weight: 800; letter-spacing: -0.02em; margin: 4px 0 2px; line-height: 1.1; }
                 .cr-role { font-size: 14px; color: var(--muted-foreground); font-weight: 600; }
+                .cr-mail { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-top: 8px; font-size: 14px; color: var(--muted-foreground); }
+                .cr-mail a { color: var(--foreground); text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
+                .cr-collab-text { font-size: 15px; line-height: 1.75; color: var(--muted-foreground); margin: 0 0 16px; }
                 .cr-desc { font-size: 16px; color: var(--muted-foreground); line-height: 1.75; margin: 24px 0 0; }
                 .cr-section { margin-top: 44px; }
                 .cr-h2 { font-size: 20px; font-weight: 700; margin: 0 0 12px; }
@@ -87,8 +90,12 @@ export function CreatorPage() {
                     <div>
                         <div className="cr-eyebrow">{tx('about:creatorEyebrow', { defaultValue: 'Creator' })}</div>
                         <h1 className="cr-name">{CREATOR_NAME}</h1>
-                        {/* 暱稱「宅熊」：站內第一人稱以此自稱，schema 以 alternateName 對應 */}
-                        <div className="cr-role">{tx('about:creator.nickname')} · {tx('about:creatorRole')}</div>
+                        <div className="cr-role">{tx('about:creatorRole')}</div>
+                        <div className="cr-mail">
+                            <Mail size={14} aria-hidden="true" />
+                            <span>Email:</span>
+                            <EmailLink address={CONTACT_EMAIL} onClick={() => logEvent('CreatorPage', 'click_social', 'email')} />
+                        </div>
                     </div>
                 </header>
                 <p className="cr-desc">{tx('about:creatorDesc')}</p>
@@ -110,6 +117,21 @@ export function CreatorPage() {
                             </li>
                         ))}
                     </ul>
+                </section>
+
+                <section className="cr-section">
+                    <h2 className="cr-h2">{tx('about:collab.title')}</h2>
+                    <p className="cr-collab-text">{tx('about:collab.sub')} {tx('about:collab.note')}</p>
+                    <div className="cr-socials">
+                        <EmailLink
+                            className="cr-social primary"
+                            address={CONTACT_EMAIL}
+                            subject={tx('about:collab.mailSubject')}
+                            onClick={() => logEvent('CreatorPage', 'click_social', 'collaboration')}
+                        >
+                            <Mail size={16} aria-hidden="true" /> {tx('about:collab.mail')}
+                        </EmailLink>
+                    </div>
                 </section>
 
                 <section className="cr-section">

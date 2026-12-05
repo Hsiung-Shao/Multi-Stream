@@ -98,7 +98,6 @@ export default {
   'backup.switch_merge': '并入当前收藏',
   'backup.switch_merged': '已并入 {{count}} 个收藏',
   'settingsPage.version': '版本',
-  'settingsPage.back_to_canvas': '回画布',
   'settingsPage.open_page': '在独立页面打开',
   'settingsPage.open_page_hint': '会离开画布，回到画布时直播会重新加载',
   'settingsPage.nav_about': '关于',

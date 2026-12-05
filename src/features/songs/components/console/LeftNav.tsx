@@ -8,6 +8,8 @@ import { useTranslation } from 'react-i18next';
 import { switchLanguage, languageItemHandlers } from '../../../../i18n/switchLanguage';
 import { CalendarDays, Globe, Music, Plus } from 'lucide-react';
 import { RouteLink } from '../../../../components/Navigation/RouteLink';
+import { NavAnchor } from '../../../../components/Navigation/NavAnchor';
+import { navItemId, SONGS_SIDEBAR_LINKS } from '../../../../components/Navigation/siteNav';
 import { ScrollArea } from '../../../../components/ui/scroll-area';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../../components/ui/select';
 import { cn } from '../../../../components/ui/utils';
@@ -135,6 +137,14 @@ export const LeftNav = memo(function LeftNav({
             </ScrollArea>
 
             <div className="flex flex-col gap-2">
+                {/* 這頁沒有全站導覽列與固定頁尾：主要入口放在左欄 */}
+                <ul className="flex flex-wrap gap-x-3 gap-y-1.5 px-2 text-xs">
+                    {SONGS_SIDEBAR_LINKS.map((item) => (
+                        <li key={navItemId(item)}>
+                            <NavAnchor item={item} className="rounded text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+                        </li>
+                    ))}
+                </ul>
                 <RouteLink to="songsSubmit" className="rounded-[10px] border border-dashed border-input p-3 text-[13px] font-bold text-primary hover:bg-muted">
                     <span aria-hidden="true">＋ </span>{t('catalog.submitLink')}
                 </RouteLink>

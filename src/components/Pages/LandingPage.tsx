@@ -1,42 +1,16 @@
 import { useTranslation } from 'react-i18next';
-import { switchLanguage, languageItemHandlers } from '../../i18n/switchLanguage';
-import { useUIStore } from '../../store/useUIStore';
-import { useEffectiveTheme } from '../../hooks/useEffectiveTheme';
 import { Button } from '../ui/button';
 import { RouteLink } from '../Navigation/RouteLink';
 import { SiteFooter } from '../SiteFooter';
+import { StaticPageHeader } from '../StaticPageHeader';
 import { StreamSearchBox } from '../StreamSearchBox';
-import { MonitorPlay, MessageSquare, Layout, Zap, ArrowRight, Github, Twitch, Youtube, HelpCircle, BookOpen, Check, Trophy, Users, Laptop, Sun, Moon, Globe, ChevronDown } from 'lucide-react';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '../ui/dropdown-menu';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '../ui/select';
+import { MonitorPlay, MessageSquare, Layout, Zap, ArrowRight, Twitch, Youtube, HelpCircle, BookOpen, Check, Trophy, Users, Laptop } from 'lucide-react';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '../ui/accordion';
 import { SEO } from '../SEO';
-import { DISCORD_URL, GITHUB_REPO_URL } from '../../config/links';
-import { guidePage } from '../../config/guides';
-import { SUPPORTED_LANGUAGES } from '../../i18n/languages';
-
-const MULTIVIEW_GUIDES = [
-    { slug: 'watch-multiple-twitch-streams', labelKey: 'landing.guides.twitch' },
-    { slug: 'watch-multiple-youtube-streams', labelKey: 'landing.guides.youtube' },
-] as const;
-
-// 「更多」下拉的外觀，與 ui/app-dialog 的 appMenuClass／appMenuItemClass 相同；
-// 這裡抄一份而不 import，免得首頁首屏多載整組彈窗元件
-const moreMenuClass = 'min-w-40 rounded-[10px] border-border bg-card p-1 text-foreground shadow-xl';
-const moreItemClass = 'min-h-9 gap-2.5 rounded-md px-2 text-[13px]';
 
 export function LandingPage() {
-    const { t, i18n } = useTranslation();
+    const { t } = useTranslation();
     const tx = t as unknown as (key: string, options?: Record<string, unknown>) => string;
-    const theme = useEffectiveTheme();
-    const toggleTheme = useUIStore(s => s.toggleTheme);
-
 
     return (
         <>
@@ -44,101 +18,7 @@ export function LandingPage() {
             <SEO title={tx('seo:home.title')} description={tx('seo:home.description')} />
             <FaqJsonLd />
 
-            {/* Header（寬度分段；容器內寬 = 斷點寬 − 32，依各語系文字寬度估算）
-                - <sm：Logo 文字（可換行）＋ GitHub／主題／開始使用（與原本相同）
-                - sm～lg（容器 608～736）：Logo 只留圖，平放「開台週表」「歌回」，其餘收進「更多」（含 GitHub）
-                - lg～xl（容器 992）：Logo 文字與 GitHub 圖示回來，次要連結仍在「更多」
-                - ≥xl（容器 1248）：全部平放；在 lg 就全平放，中、英文都會超出 992 */}
-            <header className="fixed top-0 w-full z-50 border-b border-white/10 bg-background/80 backdrop-blur-md">
-                <div className="container mx-auto px-4 h-16 flex items-center justify-between gap-2">
-                    <div className="flex min-w-0 items-center gap-2">
-                        <img src="/logo.png" alt="MultiStream Hub" width="40" height="40" className="w-10 h-10 shrink-0 rounded-lg shadow-lg" />
-                        <span className="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-white to-gray-400 sm:hidden lg:inline lg:whitespace-nowrap">
-                            MultiStream Hub
-                        </span>
-                    </div>
-                    <nav className="flex shrink-0 items-center gap-1 lg:gap-2">
-                        <Button asChild variant="ghost" size="sm" className="hidden sm:inline-flex text-muted-foreground hover:text-foreground text-sm">
-                            <RouteLink to="schedule">{tx('schedule:title')}</RouteLink>
-                        </Button>
-                        <Button asChild variant="ghost" size="sm" className="hidden sm:inline-flex text-muted-foreground hover:text-foreground text-sm">
-                            <RouteLink to="songs">{tx('songs:title')}</RouteLink>
-                        </Button>
-                        <Button asChild variant="ghost" size="sm" className="hidden xl:inline-flex text-muted-foreground hover:text-foreground text-sm">
-                            <RouteLink to="about">{t('landing.footer.about')}</RouteLink>
-                        </Button>
-                        <Button asChild variant="ghost" size="sm" className="hidden xl:inline-flex text-muted-foreground hover:text-foreground text-sm">
-                            <RouteLink to="instructions">{t('landing.footer.tutorial')}</RouteLink>
-                        </Button>
-                        <Button asChild variant="ghost" size="sm" className="hidden xl:inline-flex text-muted-foreground hover:text-foreground text-sm">
-                            <RouteLink to="faq">{t('landing.footer.faq')}</RouteLink>
-                        </Button>
-                        <Button asChild variant="ghost" size="sm" className="hidden xl:inline-flex text-muted-foreground hover:text-foreground text-sm">
-                            <RouteLink to="support">{t('landing.footer.support', '支持我們')}</RouteLink>
-                        </Button>
-                        <Button asChild variant="ghost" size="sm" className="hidden xl:inline-flex text-muted-foreground hover:text-foreground text-sm">
-                            <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer">
-                                Discord
-                            </a>
-                        </Button>
-                        {/* 窄寬度的次要連結：Radix trigger 自帶 aria-haspopup="menu"；選項用 asChild 讓連結本身就是 menuitem */}
-                        <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                                <Button variant="ghost" size="sm" className="hidden sm:inline-flex xl:hidden text-muted-foreground hover:text-foreground text-sm">
-                                    {t('mobile.settings.more')}
-                                    <ChevronDown className="size-3.5" aria-hidden="true" />
-                                </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end" className={moreMenuClass}>
-                                <DropdownMenuItem asChild className={moreItemClass}>
-                                    <RouteLink to="about">{t('landing.footer.about')}</RouteLink>
-                                </DropdownMenuItem>
-                                <DropdownMenuItem asChild className={moreItemClass}>
-                                    <RouteLink to="instructions">{t('landing.footer.tutorial')}</RouteLink>
-                                </DropdownMenuItem>
-                                <DropdownMenuItem asChild className={moreItemClass}>
-                                    <RouteLink to="faq">{t('landing.footer.faq')}</RouteLink>
-                                </DropdownMenuItem>
-                                <DropdownMenuItem asChild className={moreItemClass}>
-                                    <RouteLink to="support">{t('landing.footer.support', '支持我們')}</RouteLink>
-                                </DropdownMenuItem>
-                                <DropdownMenuSeparator />
-                                <DropdownMenuItem asChild className={moreItemClass}>
-                                    <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer">Discord</a>
-                                </DropdownMenuItem>
-                                {/* sm～lg 頂列的 GitHub 圖示收起，改放這裡 */}
-                                <DropdownMenuItem asChild className={`${moreItemClass} lg:hidden`}>
-                                    <a href={GITHUB_REPO_URL} target="_blank" rel="noopener noreferrer">
-                                        <Github className="size-4" aria-hidden="true" />
-                                        GitHub
-                                    </a>
-                                </DropdownMenuItem>
-                            </DropdownMenuContent>
-                        </DropdownMenu>
-                        <a
-                            href={GITHUB_REPO_URL}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            aria-label="GitHub"
-                            className="text-muted-foreground hover:text-foreground transition-colors p-2 sm:hidden lg:inline-flex"
-                        >
-                            <Github className="w-5 h-5" />
-                        </a>
-                        <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={toggleTheme}
-                            aria-label={t('landing.aria.toggle_theme', '切換深色／淺色模式')}
-                            className="text-muted-foreground hover:text-foreground transition-colors"
-                        >
-                            {theme === 'dark' ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
-                        </Button>
-                        <Button asChild className="font-semibold">
-                            <RouteLink to="canvas">{t('landing.start_button')}</RouteLink>
-                        </Button>
-                    </nav>
-                </div>
-            </header>
+            <StaticPageHeader landing analyticsCategory="LandingPage" />
 
             {/* Hero Section */}
             <main className="flex-1 flex flex-col">
@@ -215,16 +95,6 @@ export function LandingPage() {
                         <p className="text-base md:text-lg text-muted-foreground leading-relaxed">
                             {t('landing.hero_definition')}
                         </p>
-                        {/* 首頁直連兩篇多視窗教學：只靠 /instructions 轉一層時 Google 遲遲沒收錄（2026-12） */}
-                        <ul className="mt-5 flex flex-col items-center gap-1">
-                            {MULTIVIEW_GUIDES.map(({ slug, labelKey }) => (
-                                <li key={slug}>
-                                    <Button asChild variant="link" className="h-auto whitespace-normal text-center text-balance underline text-primary">
-                                        <RouteLink to={guidePage(slug)}>{t(labelKey)}</RouteLink>
-                                    </Button>
-                                </li>
-                            ))}
-                        </ul>
                     </div>
                 </section>
 
@@ -468,24 +338,7 @@ export function LandingPage() {
                 </section>
             </main>
 
-            <SiteFooter className="mt-0" analyticsCategory="LandingPage">
-                {/* 語言切換:首頁沒有 StaticPageHeader,切換器放頁尾 */}
-                <Select value={i18n.language} onValueChange={switchLanguage}>
-                    <SelectTrigger aria-label={t('landing.aria.language', '選擇語言')} className="w-[140px] h-9 bg-background/50 border-white/10">
-                        <div className="flex items-center gap-2">
-                            <Globe className="w-4 h-4" />
-                            <SelectValue />
-                        </div>
-                    </SelectTrigger>
-                    <SelectContent>
-                        {SUPPORTED_LANGUAGES.map((lang) => (
-                            <SelectItem key={lang.value} value={lang.value} {...languageItemHandlers(lang.value)}>
-                                {lang.label}
-                            </SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
-            </SiteFooter>
+            <SiteFooter className="mt-0" analyticsCategory="LandingPage" />
         </div>
         </>
     );

@@ -9,7 +9,7 @@ import { GUIDE_META, GUIDE_SLUGS, guidePath, guideSlugOf, isGuidePage } from './
 import { isSchedulePersonPage, schedulePersonSlugOf } from './config/schedulePerson';
 import { SEO_SITE_URL } from './seo/defaults';
 import { graph, breadcrumb, webPage, techArticle, pageUrl, ORG_ID, PERSON_ID, SITE_ID, GUIDES_DATE_MODIFIED, type WebPageType } from './seo/jsonld';
-import { GITHUB_URL, X_URL, PATREON_URL, COFFEE_URL } from './config/links';
+import { GITHUB_URL, X_URL, PATREON_URL, COFFEE_URL, CREATOR_NAME, PERSONAL_SITE_URL } from './config/links';
 import { toHtmlLang } from './i18n/i18n';
 import { useStreamStore } from './store/useStreamStore';
 import { useYouTubeRisk } from './hooks/useYouTubeRisk';
@@ -246,7 +246,6 @@ export default function App() {
   // 用「實際套用」的主題(admin 強制深色),讓 theme prop 與 documentElement class 永遠一致,
   // 避免在 /admin 開啟全域 modal(hotkey)時出現淺色面板疊在深色後台上
   const theme = useAppliedTheme();
-  const toggleTheme = useUIStore(s => s.toggleTheme);
   const currentPage = useUIStore(s => s.page);
   const modals = useUIStore(s => s.modals);
   const closeModal = useUIStore(s => s.closeModal);
@@ -575,13 +574,13 @@ export default function App() {
                 {
                   '@type': 'Person',
                   '@id': PERSON_ID,
-                  name: 'Hsiung-Shao',
-                  alternateName: tx('about:creator.nickname'),
+                  name: CREATOR_NAME,
+                  alternateName: [tx('about:creator.nickname'), 'HsiungShao', 'Hsiung-Shao'],
                   url: `${SEO_SITE_URL}${PAGE_PATHS.creator}`, // 與 PERSON_ID 同：實體不分語言
                   image: `${SEO_SITE_URL}/icon.png`,
                   jobTitle: tx('about:creatorRole'),
                   description: tx('about:creatorDesc'),
-                  sameAs: [GITHUB_URL, X_URL, PATREON_URL, COFFEE_URL],
+                  sameAs: [PERSONAL_SITE_URL, GITHUB_URL, X_URL, PATREON_URL, COFFEE_URL],
                   knowsAbout: ['Live streaming', 'Twitch', 'YouTube', 'Web development', 'React'],
                   affiliation: { '@id': ORG_ID },
                 },
@@ -607,10 +606,7 @@ export default function App() {
               jsonLd={staticPageJsonLd('privacy', 'WebPage', tx('privacy:title'))}
             />
             <ChunkSuspense chunk={PrivacyPage} fallback={<div className="min-h-screen flex items-center justify-center">{t('common.loading')}</div>}>
-              <PrivacyPage
-                theme={theme}
-                onThemeToggle={toggleTheme}
-              />
+              <PrivacyPage />
             </ChunkSuspense>
           </>
         );

@@ -110,7 +110,6 @@ export default {
   'backup.switch_merge': 'Merge into current favorites',
   'backup.switch_merged': 'Merged {{count}} favorites',
   'settingsPage.version': 'Version',
-  'settingsPage.back_to_canvas': 'Back to canvas',
   'settingsPage.open_page': 'Open as a page',
   'settingsPage.open_page_hint': 'Leaves the canvas; streams reload when you go back',
   'settingsPage.nav_about': 'About',

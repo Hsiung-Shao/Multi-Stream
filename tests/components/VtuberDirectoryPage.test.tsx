@@ -40,7 +40,11 @@ const DATA = {
     ],
 };
 
-const personLinks = () => screen.getAllByRole('link').filter((a) => (a.getAttribute('href') ?? '').startsWith('/zh-TW/schedule/'));
+// 只算內文的人物連結：頁首頁尾另有 /schedule/submit
+const queryPersonLinks = () => screen.queryAllByRole('link').filter((a) => {
+    const href = a.getAttribute('href') ?? '';
+    return href.startsWith('/zh-TW/schedule/') && href !== '/zh-TW/schedule/submit';
+});
 
 describe('M10 VtuberDirectoryPage', () => {
     beforeEach(async () => {
@@ -73,20 +77,20 @@ describe('M10 VtuberDirectoryPage', () => {
         expect(within(indepSection).queryByRole('link', { name: /甲|乙|丙/ })).toBeNull();
 
         // 總連結數：每人恰好一個，沒有重複也沒有漏掉
-        expect(personLinks()).toHaveLength(4);
+        expect(queryPersonLinks()).toHaveLength(4);
     });
 
     it('M10 載入中：顯示載入文案，還沒有任何人物連結', async () => {
         h.fetchDirectory.mockReturnValue(new Promise(() => {}));
         await renderPage();
         expect(await screen.findByText(/載入/)).toBeInTheDocument();
-        expect(screen.queryAllByRole('link').filter((a) => (a.getAttribute('href') ?? '').startsWith('/zh-TW/schedule/'))).toHaveLength(0);
+        expect(queryPersonLinks()).toHaveLength(0);
     });
 
     it('M10 失敗：顯示 role=alert，不顯示名單', async () => {
         h.fetchDirectory.mockRejectedValue(new Error('boom'));
         await renderPage();
         expect(await screen.findByRole('alert')).toBeInTheDocument();
-        expect(screen.queryAllByRole('link').filter((a) => (a.getAttribute('href') ?? '').startsWith('/zh-TW/schedule/'))).toHaveLength(0);
+        expect(queryPersonLinks()).toHaveLength(0);
     });
 });

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft } from 'lucide-react';
-import { RouteLink } from '../Navigation/RouteLink';
+import { StaticPageHeader } from '../StaticPageHeader';
+import { SiteFooter } from '../SiteFooter';
 import { SettingsSections } from '../../features/settings/SettingsSections';
 import { SETTINGS_NAV_KEY, SETTINGS_SECTION_IDS, type SettingsSectionId } from '../../features/settings/settingsCategories';
 import { cn } from '../ui/utils';
@@ -30,22 +30,12 @@ export function SettingsPage() {
 
     return (
         <div className="min-h-svh bg-background text-foreground">
-            <header className="flex items-center justify-between h-14 px-4 md:px-8 border-b border-border">
-                <div className="flex items-center gap-3 min-w-0">
-                    <RouteLink to="canvas" className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground">
-                        <ArrowLeft className="size-4" />
-                        {tx('favorites:settingsPage.back_to_canvas')}
-                    </RouteLink>
-                    <span aria-hidden="true" className="text-muted-foreground/50">/</span>
-                    <span className="text-sm">{tx('favorites:settingsPage.title')}</span>
-                </div>
-                <RouteLink to="home" className="text-[15px] font-medium hidden sm:inline">MultiStream</RouteLink>
-            </header>
+            <StaticPageHeader title={tx('favorites:settingsPage.title')} analyticsCategory="SettingsPage" />
 
             <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-6 px-4 py-6 md:flex-row md:gap-12 md:px-8 md:py-10">
                 <nav aria-label={tx('favorites:settingsPage.nav')} className="md:w-[220px] md:shrink-0">
                     <h1 className="mb-4 text-2xl font-medium md:ml-3">{tx('favorites:settingsPage.title')}</h1>
-                    <div className="sticky top-4 flex gap-1 overflow-x-auto md:flex-col md:gap-0.5 md:overflow-visible">
+                    <div className="sticky top-[77px] flex gap-1 overflow-x-auto md:flex-col md:gap-0.5 md:overflow-visible">
                         {SETTINGS_SECTION_IDS.map(id => (
                             <a
                                 key={id}
@@ -66,6 +56,7 @@ export function SettingsPage() {
                     <SettingsSections variant="page" />
                 </main>
             </div>
+            <SiteFooter className="mt-0" analyticsCategory="SettingsPage" />
         </div>
     );
 }

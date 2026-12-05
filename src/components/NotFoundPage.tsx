@@ -6,12 +6,16 @@ import { Home } from 'lucide-react';
 import { BlurOrb } from './ui/ds-primitives';
 import { SEO } from './SEO';
 import { RouteLink } from './Navigation/RouteLink';
+import { StaticPageHeader } from './StaticPageHeader';
+import { SiteFooter } from './SiteFooter';
 
 export function NotFoundPage() {
     const { t } = useTranslation('common');
 
     return (
-        <div className="relative min-h-screen flex items-center justify-center overflow-hidden p-6 pt-16 bg-background text-foreground">
+        <div className="flex min-h-screen flex-col bg-background text-foreground">
+        <StaticPageHeader analyticsCategory="NotFoundPage" />
+        <main className="relative flex flex-1 items-center justify-center overflow-hidden px-6 py-16">
             {/* SPA fallback 讓未知路徑仍回 HTTP 200（軟 404）：以 noindex 阻止進索引，並移除 canonical 避免權重誤導向首頁 */}
             <SEO noindex title={`${t('notFound.title')} - MultiStream Hub`} />
             <BlurOrb top="20%" left="50%" w={800} h={400} opacity={0.2} />
@@ -49,6 +53,8 @@ export function NotFoundPage() {
                     </RouteLink>
                 </div>
             </div>
+        </main>
+        <SiteFooter className="mt-0" analyticsCategory="NotFoundPage" />
         </div>
     );
 }

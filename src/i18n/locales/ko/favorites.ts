@@ -98,7 +98,6 @@ export default {
   'backup.switch_merge': '현재 즐겨찾기에 합치기',
   'backup.switch_merged': '즐겨찾기 {{count}}개를 합쳤습니다',
   'settingsPage.version': '버전',
-  'settingsPage.back_to_canvas': '캔버스로 돌아가기',
   'settingsPage.open_page': '별도 페이지로 열기',
   'settingsPage.open_page_hint': '캔버스를 벗어나며, 돌아오면 방송이 다시 로드됩니다',
   'settingsPage.nav_about': '정보',

@@ -175,8 +175,8 @@ export const ROUTE_META = {
         en: { title: 'Account and Cloud Favorites Sync: Sign In, Switch Devices, Delete Your Account - MultiStream Hub', description: 'Signing in is optional. What syncs after you sign in with Twitch, Google or Discord, how to switch devices and accounts, why one account can be signed in on only one device, plus My submissions and deleting your account.' },
     },
     '/about/creator': {
-        'zh-TW': { title: '開發者 Hsiung-Shao - MultiStream Hub', description: '認識 MultiStream Hub 的獨立開發者 Hsiung-Shao：為什麼做這個免費的多直播觀看工具，以及如何聯絡與支持。' },
-        en: { title: 'Hsiung-Shao, Creator of MultiStream Hub', description: 'Meet Hsiung-Shao, the independent developer behind MultiStream Hub: why it was built, and how to reach or support him.' },
+        'zh-TW': { title: '開發者 宅熊 (HsiungShao) - MultiStream Hub', description: '認識 MultiStream Hub 的獨立開發者宅熊（HsiungShao）：為什麼做這個免費的多直播觀看工具，以及如何聯絡、合作與支持。' },
+        en: { title: '宅熊 (HsiungShao), Creator of MultiStream Hub', description: 'Meet 宅熊 (HsiungShao), the independent developer behind MultiStream Hub: why it was built, and how to get in touch, partner or support it.' },
     },
     '/compare': {
         'zh-TW': { title: 'MultiTwitch 替代方案比較：4 款多直播同時觀看工具', description: 'MultiStream Hub、MultiTwitch、TwitchTheater、Multistre.am 四款多直播工具比較：支援平台、同時路數、布局、多聊天室、分享連結、手機版與價格。' },

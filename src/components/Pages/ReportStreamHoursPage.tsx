@@ -2,6 +2,7 @@
 // 數字全部來自 src/data/reports 的快照（scripts/sql/report-stream-hours.sql 對正式庫跑一次存檔），頁面不連資料庫。
 // 圖表＝帶長條／色塊的 <table>：預渲染直接出圖、螢幕閱讀器可讀、不多載圖表套件。SEO（Article + Breadcrumb）由 App.tsx 處理。
 
+import { CREATOR_NAME } from '../../config/links';
 import { useTranslation } from 'react-i18next';
 import { BarChart3, ArrowRight, ChevronRight } from 'lucide-react';
 import { StaticPageHeader } from '../StaticPageHeader';
@@ -204,7 +205,7 @@ export function ReportStreamHoursPage() {
                         <h1 className="rpt-h1">{r('hero.title')}</h1>
                         <p className="rpt-sub">{r('hero.subtitle')}</p>
                         <p className="rpt-meta">
-                            {r('byline')}<RouteLink to="creator">Hsiung-Shao</RouteLink>
+                            {r('byline')}<RouteLink to="creator">{CREATOR_NAME}</RouteLink>
                             {' · '}
                             <time dateTime={REPORT_STREAM_HOURS_META.datePublished}>{REPORT_STREAM_HOURS_META.datePublished}</time>
                             {' · '}
