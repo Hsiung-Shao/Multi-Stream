@@ -20,6 +20,8 @@ interface AddFavoriteDialogProps {
     categories: Category[];
     allTags: Tag[];
     initialData?: FavoriteStream | null;
+    /** 編輯模式的刪除處理(確認與關閉對話框由呼叫端負責)。不傳則不顯示刪除鈕 */
+    onDelete?: () => void;
     /** 是否顯示「新增後立即載入畫面」開關(僅在有畫布可載入的情境,如 canvas 的 FM) */
     showAutoLoad?: boolean;
 }
@@ -53,6 +55,7 @@ export function AddFavoriteDialog({
     categories,
     allTags,
     initialData,
+    onDelete,
     showAutoLoad = false,
 }: AddFavoriteDialogProps) {
     const { t } = useTranslation(['favorites', 'common', 'tags']);
@@ -356,11 +359,11 @@ export function AddFavoriteDialog({
                     {/* Footer */}
                     <div className="flex items-center justify-between gap-2.5 px-5 py-3.5 border-t border-border bg-muted/30">
                         <div>
-                            {isEdit && (
+                            {isEdit && onDelete && (
                                 <Button
                                     type="button"
                                     variant="outline"
-                                    onClick={() => onOpenChange(false)}
+                                    onClick={onDelete}
                                     className="h-10 gap-1.5 border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
                                 >
                                     <Trash2 className="size-[15px]" />

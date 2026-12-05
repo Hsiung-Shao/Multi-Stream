@@ -149,13 +149,14 @@ export function FavoritesManagerMain({ theme, onClose }: FavoritesManagerMainPro
         setSelectedIds(new Set());
     };
 
-    const handleDelete = (id: string) => {
-        if (confirm(t('confirmDelete') || '確定要刪除嗎？')) {
-            favoritesService.removeFavorite(id);
-            // Service emits event -> useFavorites updates
-            loadData(); // To refresh tags if needed, and confirm UI sync
-            logEvent('Favorites', 'remove_favorite', 'single');
-        }
+    /** 回傳使用者是否確認刪除,讓編輯對話框決定要不要關閉 */
+    const handleDelete = (id: string): boolean => {
+        if (!confirm(t('confirmDelete') || '確定要刪除嗎？')) return false;
+        favoritesService.removeFavorite(id);
+        // Service emits event -> useFavorites updates
+        loadData(); // To refresh tags if needed, and confirm UI sync
+        logEvent('Favorites', 'remove_favorite', 'single');
+        return true;
     };
 
     const handleBatchDelete = () => {
@@ -634,6 +635,10 @@ export function FavoritesManagerMain({ theme, onClose }: FavoritesManagerMainPro
                     categories={categories}
                     allTags={tags}
                     initialData={editingFavorite}
+                    onDelete={editingFavorite ? () => {
+                        // 與「取消」一樣只關閉、不清 editingFavorite,避免退場動畫中閃成新增表單
+                        if (handleDelete(editingFavorite.id)) setIsAddDialogOpen(false);
+                    } : undefined}
                     showAutoLoad
                 />
 
