@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getSupabase } from '../../lib/supabase';
+import { purgeLegacyAdminToken } from '../../utils/versionCheck';
 import { AdminLogin } from './components/AdminLogin';
 import { AdminDashboard } from './components/AdminDashboard';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -51,6 +52,7 @@ export function AdminPage() {
 
             const { data: { subscription } } = client.auth.onAuthStateChange((_event, session) => {
                 if (!session) {
+                    queryClient.clear();
                     setAuthState('login');
                     return;
                 }
@@ -71,11 +73,13 @@ export function AdminPage() {
     }, []);
 
     const handleLogout = async () => {
-        if (supabase) {
-            await supabase.auth.signOut();
+        try {
+            await supabase?.auth.signOut();
+        } finally {
+            purgeLegacyAdminToken();
+            queryClient.clear();
+            setAuthState('login');
         }
-        setAuthState('login');
-        queryClient.clear();
     };
 
     if (authState === 'loading') {

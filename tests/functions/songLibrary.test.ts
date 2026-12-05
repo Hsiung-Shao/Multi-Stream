@@ -10,13 +10,13 @@ import { onRequestGet as adminSongsGet } from '../../functions/api/admin/songs.j
 import { onRequestGet as libGet, onRequestPost as libPost } from '../../functions/api/admin/song-library.js';
 // @ts-expect-error functions 目錄的 ESM JS 無型別宣告
 import { onRequestGet as catalogGet, resetSongCatalogMemo } from '../../functions/api/songs/catalog.js';
+import { adminHeaders, stubAdminFetch } from '../helpers/adminAuth';
 
 const VIDEO_ID = 'dQw4w9WgXcQ';
 const UID = '11111111-1111-4111-8111-111111111111';
 const SEG_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const SB = 'https://example.supabase.co';
 const ENV = () => ({
-    ADMIN_API_TOKEN: 't',
     SUPABASE_URL: SB,
     SUPABASE_SERVICE_ROLE_KEY: 'service-role-test',
 });
@@ -32,7 +32,7 @@ const pgErr = (message: string, status: number, code = 'P0001') => json({ code, 
 beforeEach(() => {
     calls = [];
     route = () => json([]);
-    vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+    stubAdminFetch(vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
         const url = String(input instanceof Request ? input.url : input);
         const method = init?.method ?? 'GET';
         const raw = typeof init?.body === 'string' ? init.body : null;
@@ -158,7 +158,7 @@ describe('F3 GET /api/admin/songs?id= 單筆明細', () => {
     it('F3 讀 song_segments 的 select 參數含 song_id 與 version_note', async () => {
         route = (url) => (url.includes('song_videos') && !url.includes('song_segments') ? json([{ id: UID, video_id: VIDEO_ID, title: 'T' }]) : json([]));
         const res = await adminSongsGet({
-            request: new Request(`https://multistreaming.org/api/admin/songs?id=${UID}`, { headers: { 'X-Admin-Token': 't' } }),
+            request: new Request(`https://multistreaming.org/api/admin/songs?id=${UID}`, { headers: adminHeaders }),
             env: ENV(),
         });
         expect(res.status).toBeLessThan(500);
@@ -171,9 +171,9 @@ describe('F3 GET /api/admin/songs?id= 單筆明細', () => {
 
 // ================= F4～F9：song-library 端點 =================
 const LIB = 'https://multistreaming.org/api/admin/song-library';
-const getReq = (qs = '', headers: Record<string, string> = { 'X-Admin-Token': 't' }) =>
+const getReq = (qs = '', headers: Record<string, string> = adminHeaders) =>
     new Request(`${LIB}${qs}`, { method: 'GET', headers });
-const postReq = (action: string, payload: unknown, headers: Record<string, string> = { 'X-Admin-Token': 't' }) =>
+const postReq = (action: string, payload: unknown, headers: Record<string, string> = adminHeaders) =>
     new Request(`${LIB}?action=${action}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...headers },
@@ -448,7 +448,7 @@ describe('F8 POST match', () => {
 
 describe('F9 驗證、no-store、未知 action', () => {
     it('F9 沒帶或帶錯管理 token：GET 與所有 POST action 都回 401 且不碰 DB', async () => {
-        for (const headers of [{}, { 'X-Admin-Token': 'wrong' }]) {
+        for (const headers of [{}, { Authorization: 'Bearer x.y.z' }]) {
             expect((await libGet(ctx(getReq('?q=foo', headers)))).status).toBe(401);
             expect((await libGet(ctx(getReq('?view=duplicates', headers)))).status).toBe(401);
             expect((await libGet(ctx(getReq('?id=1', headers)))).status).toBe(401);
@@ -494,7 +494,7 @@ describe('F9 驗證、no-store、未知 action', () => {
         const unknown = await libPost(ctx(postReq('drop_everything', {})));
         expect(unknown.status).toBe(400);
         const none = await libPost(
-            ctx(new Request(LIB, { method: 'POST', headers: { 'X-Admin-Token': 't', 'Content-Type': 'application/json' }, body: '{}' })),
+            ctx(new Request(LIB, { method: 'POST', headers: { ...adminHeaders, 'Content-Type': 'application/json' }, body: '{}' })),
         );
         expect(none.status).toBe(400);
         expect(calls).toHaveLength(0);

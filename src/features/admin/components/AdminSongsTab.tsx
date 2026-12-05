@@ -2,7 +2,6 @@
 // 社群投稿立即生效，不經審核；管理員事後從修改紀錄還原，或在編輯器鎖定單支歌回的社群編輯。
 // 列表下方是「歌曲整理」（AdminSongLibrary）：合併／拆開／改名歌曲本體。
 //
-// 由後端 ADMIN_API_TOKEN（X-Admin-Token）把關，token 與其他後台分頁共用。
 // active：這個分頁目前是否顯示。AdminDashboard 的分頁都 forceMount，編輯器裡的 YouTube 播放器只能在 active 時掛載。
 
 import { useEffect, useMemo, useState } from 'react';
@@ -23,7 +22,6 @@ import { cn } from '../../../components/ui/utils';
 import i18n from '../../../i18n/i18n';
 import { PAGE_PATHS } from '../../../config/routes';
 import { urlLangOf, withLang } from '../../../../functions/lib/locale.js';
-import { AdminTokenInline, useAdminTokenPresent } from './AdminTokenInline';
 import { SongVideoEditor } from './SongVideoEditor';
 import { AdminSongLibrary } from './AdminSongLibrary';
 import {
@@ -40,7 +38,7 @@ import {
     type SongVideoListItem,
 } from '../hooks/useAdminSongs';
 import { useVtuberNames } from '../../songs/streamLookup';
-import { isUnauthorized } from '../hooks/useAdminSubmissions';
+import { isAccessDenied } from '../hooks/useAdminAnnouncements';
 
 function formatDate(s: string | null | undefined): string {
     if (!s) return '—';
@@ -72,7 +70,6 @@ function summarizeEdit(sub: SongEditRecord): string {
 }
 
 export function AdminSongsTab({ active }: { active: boolean }) {
-    const hasToken = useAdminTokenPresent();
     // 列表分頁與建立時間篩選（日期是 <input type="date"> 的 YYYY-MM-DD；改篩選或每頁筆數都回第 1 頁）
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState<SongPageSize>(SONG_PAGE_SIZES[0]);
@@ -90,7 +87,7 @@ export function AdminSongsTab({ active }: { active: boolean }) {
     }, [page, pageSize, dateFrom, dateTo]);
     const query = useAdminSongVideos(listParams);
     const del = useDeleteSongVideo();
-    const needToken = !hasToken || isUnauthorized(query.error);
+    const denied = isAccessDenied(query.error);
     const videos = query.data?.videos ?? [];
     const total = query.data?.total ?? 0;
     const totalPages = Math.max(1, Math.ceil(total / pageSize));
@@ -161,16 +158,14 @@ export function AdminSongsTab({ active }: { active: boolean }) {
                     查看公開頁 <ExternalLink className="size-3" aria-hidden="true" />
                 </a>
                 <span className="text-[12px] text-muted-foreground">公開目錄有 10 分鐘快取，發布後最晚 10 分鐘出現。</span>
-                <Button size="sm" className="ml-auto" onClick={() => openEditor(null)} disabled={needToken}>
+                <Button size="sm" className="ml-auto" onClick={() => openEditor(null)} disabled={denied}>
                     <Plus className="size-3.5" />
                     新增歌回
                 </Button>
             </div>
 
-            {needToken && <AdminTokenInline />}
-
             {/* 社群修改紀錄：標題由使用者輸入，只以純文字顯示 */}
-            {!needToken && (
+            {!denied && (
                 <section aria-labelledby="song-submissions-h" className="rounded-lg border border-border bg-card p-3">
                     <h3 id="song-submissions-h" className="text-[13px] font-semibold">社群修改紀錄{editLog.data ? `（最近 ${edits.length} 筆）` : ''}</h3>
                     {editLog.isError ? (
@@ -210,7 +205,7 @@ export function AdminSongsTab({ active }: { active: boolean }) {
                 </section>
             )}
 
-            {!needToken && (
+            {!denied && (
                 <div className="flex flex-wrap items-center gap-2">
                     <span className="text-[12px] text-muted-foreground">建立時間</span>
                     <div className="flex items-center gap-1.5">
@@ -252,7 +247,7 @@ export function AdminSongsTab({ active }: { active: boolean }) {
             {query.isLoading ? (
                 <p className="text-sm text-muted-foreground">載入中…</p>
             ) : query.isError ? (
-                needToken ? null : <p role="alert" className="text-sm text-destructive">{formatSongError(query.error)}</p>
+                <p role="alert" className="text-sm text-destructive">{formatSongError(query.error)}</p>
             ) : videos.length === 0 && total === 0 ? (
                 <p className="rounded-lg border border-dashed border-border px-4 py-10 text-center text-sm text-muted-foreground">
                     {filtered ? '這個時間範圍內沒有歌回' : '還沒有歌回，按「新增歌回」開始'}
@@ -320,7 +315,7 @@ export function AdminSongsTab({ active }: { active: boolean }) {
                 </>
             )}
 
-            {!needToken && <AdminSongLibrary />}
+            {!denied && <AdminSongLibrary />}
 
             <AlertDialog open={!!revertTarget} onOpenChange={(o) => { if (!o) { setRevertTarget(null); revert.reset(); } }}>
                 <AlertDialogContent>

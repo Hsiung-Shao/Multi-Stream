@@ -1,6 +1,6 @@
 // Cloudflare Pages Function: Admin 已知問題（known_issues）CRUD
 //
-// 以 ADMIN_API_TOKEN 驗證（X-Admin-Token header，見 lib/auth-helper.js gateAdmin），寫入走 service_role。
+// 驗證：管理者本人的登入權杖＋aal2，見 lib/auth-helper.js gateAdmin；寫入走 service_role。
 //
 // GET    /api/admin/known-issues         → 列出全部（含未公開、已解決）
 // POST   /api/admin/known-issues         → 新增
@@ -29,7 +29,7 @@ function idFromQuery(request) {
 
 export async function onRequestGet(context) {
     const { request, env } = context;
-    const gate = gateAdmin(request, env);
+    const gate = await gateAdmin(request, env);
     if (!gate.ok) return gate.response;
 
     const res = await select(env, `known_issues?select=*&order=updated_at.desc&limit=${LIST_LIMIT}`);
@@ -42,7 +42,7 @@ export async function onRequestGet(context) {
 
 export async function onRequestPost(context) {
     const { request, env } = context;
-    const gate = gateAdmin(request, env);
+    const gate = await gateAdmin(request, env);
     if (!gate.ok) return gate.response;
 
     const parsed = await readJsonBody(request, MAX_BODY_BYTES);
@@ -62,7 +62,7 @@ export async function onRequestPost(context) {
 
 export async function onRequestPut(context) {
     const { request, env } = context;
-    const gate = gateAdmin(request, env);
+    const gate = await gateAdmin(request, env);
     if (!gate.ok) return gate.response;
 
     const id = idFromQuery(request);
@@ -95,7 +95,7 @@ export async function onRequestPut(context) {
 
 export async function onRequestDelete(context) {
     const { request, env } = context;
-    const gate = gateAdmin(request, env);
+    const gate = await gateAdmin(request, env);
     if (!gate.ok) return gate.response;
 
     const id = idFromQuery(request);

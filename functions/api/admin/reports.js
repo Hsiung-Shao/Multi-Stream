@@ -1,4 +1,4 @@
-// Admin：資料回報處理（ADMIN_API_TOKEN，見 lib/auth-helper.js gateAdmin）
+// Admin：資料回報處理（管理者本人的登入權杖＋aal2，見 lib/auth-helper.js gateAdmin）
 //
 // GET /api/admin/reports?status=open|resolved|wontfix|duplicate|spam|all&kind=&limit=
 //     → 列表（不含 ip_hash），一併帶出被回報的 VTuber（name、slug）與團體名稱
@@ -47,7 +47,7 @@ const SOCIAL_COLUMNS = { x: 'x_url', facebook: 'facebook_url', instagram: 'insta
 
 export async function onRequestGet(context) {
     const { request, env } = context;
-    const gate = gateAdmin(request, env);
+    const gate = await gateAdmin(request, env);
     if (!gate.ok) return gate.response;
 
     const url = new URL(request.url);
@@ -68,7 +68,7 @@ export async function onRequestGet(context) {
 
 export async function onRequestPut(context) {
     const { request, env } = context;
-    const gate = gateAdmin(request, env);
+    const gate = await gateAdmin(request, env);
     if (!gate.ok) return gate.response;
 
     const id = new URL(request.url).searchParams.get('id');
@@ -95,7 +95,8 @@ export async function onRequestPut(context) {
     }
     if (!res.data?.length) return jsonResponse({ ok: false, error: 'not_found' }, 404, request);
     const audit = await insert(env, 'admin_actions', {
-        actor: 'admin_token',
+        admin_user_id: gate.userId,
+        actor: 'admin',
         action_type: 'review_vtuber_report',
         target_id: id,
         before_status: beforeStatus,
@@ -108,7 +109,7 @@ export async function onRequestPut(context) {
 
 export async function onRequestPost(context) {
     const { request, env } = context;
-    const gate = gateAdmin(request, env);
+    const gate = await gateAdmin(request, env);
     if (!gate.ok) return gate.response;
 
     const url = new URL(request.url);

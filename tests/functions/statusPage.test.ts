@@ -20,6 +20,7 @@ import { onRequestGet as statusGet, buildStatus, resetStatusMemo } from '../../f
 import { onRequestPost as feedbackSubmit } from '../../functions/api/feedback/submit.js';
 // @ts-expect-error functions 目錄的 ESM JS 無型別宣告
 import { onRequestGet as adminGet, onRequestPost as adminPost, onRequestPut as adminPut } from '../../functions/api/admin/known-issues.js';
+import { ADMIN_JWT, stubAdminFetch } from '../helpers/adminAuth';
 
 const NOW = Date.parse('2026-10-08T12:00:00Z');
 const MIN = 60_000;
@@ -214,14 +215,14 @@ let sb: SbHandler;
 let twitch: () => Promise<Response>;
 let calls: Array<{ method: string; url: string; body: unknown }>;
 
-const ENV = () => ({ SUPABASE_URL: 'http://sb', SUPABASE_SERVICE_ROLE_KEY: 'srk', ADMIN_API_TOKEN: 'admintoken' });
+const ENV = () => ({ SUPABASE_URL: 'http://sb', SUPABASE_SERVICE_ROLE_KEY: 'srk' });
 
 beforeEach(() => {
     resetStatusMemo();
     calls = [];
     sb = () => new Response('[]');
     twitch = async () => new Response(JSON.stringify({ status: { indicator: 'none' }, components: [{ name: 'Chat', status: 'operational' }], incidents: [] }));
-    vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+    stubAdminFetch(vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
         const url = String(input);
         const method = init?.method ?? 'GET';
         const body = typeof init?.body === 'string' ? JSON.parse(init.body) : null;
@@ -325,8 +326,8 @@ describe('/api/feedback/submit：公開告知旗標', () => {
 
 describe('/api/admin/known-issues', () => {
     const ID = '11111111-1111-4111-8111-111111111111';
-    const admin = (path: string, init: RequestInit = {}, token = 'admintoken') =>
-        new Request(`https://multistreaming.org${path}`, { ...init, headers: { 'Content-Type': 'application/json', 'X-Admin-Token': token } });
+    const admin = (path: string, init: RequestInit = {}, token = ADMIN_JWT) =>
+        new Request(`https://multistreaming.org${path}`, { ...init, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` } });
 
     it('沒有 token 401', async () => {
         expect((await adminGet({ request: admin('/api/admin/known-issues', {}, 'wrong'), env: ENV() })).status).toBe(401);

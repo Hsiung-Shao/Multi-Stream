@@ -4,10 +4,10 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { buildSongVideoPayload } from '../../functions/lib/songs.js';
 // @ts-expect-error functions 目錄的 ESM JS 無型別宣告
 import { onRequestPost as songsPost, onRequestPut as songsPut } from '../../functions/api/admin/songs.js';
+import { adminHeaders, stubAdminFetch } from '../helpers/adminAuth';
 
 const VIDEO_ID = 'dQw4w9WgXcQ';
 const ENV = () => ({
-    ADMIN_API_TOKEN: 't',
     SUPABASE_URL: 'https://example.supabase.co',
     SUPABASE_SERVICE_ROLE_KEY: 'service-role-test',
 });
@@ -20,7 +20,7 @@ const body = (segments: unknown[], extra: Record<string, unknown> = {}) => ({
     ...extra,
 });
 
-const req = (payload: unknown, headers: Record<string, string> = { 'X-Admin-Token': 't' }) =>
+const req = (payload: unknown, headers: Record<string, string> = adminHeaders) =>
     new Request('https://multistreaming.org/api/admin/songs', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...headers },
@@ -30,7 +30,7 @@ const req = (payload: unknown, headers: Record<string, string> = { 'X-Admin-Toke
 let fetchSpy: ReturnType<typeof vi.fn>;
 beforeEach(() => {
     fetchSpy = vi.fn(async () => new Response('[]', { status: 200 }));
-    vi.stubGlobal('fetch', fetchSpy);
+    stubAdminFetch(fetchSpy);
 });
 afterEach(() => {
     vi.unstubAllGlobals();
@@ -41,7 +41,7 @@ describe('POST /api/admin/songs', () => {
         const payload = body([{ start_seconds: 0, end_seconds: 10, title: 'A' }]);
         const none = await songsPost({ request: req(payload, {}), env: ENV() });
         expect(none.status).toBe(401);
-        const wrong = await songsPost({ request: req(payload, { 'X-Admin-Token': 'x' }), env: ENV() });
+        const wrong = await songsPost({ request: req(payload, { Authorization: 'Bearer x.y.z' }), env: ENV() });
         expect(wrong.status).toBe(401);
         expect(fetchSpy).not.toHaveBeenCalled();
     });
@@ -109,7 +109,7 @@ const UID = '11111111-1111-4111-8111-111111111111';
 const SEG_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const DASHES = '-'.repeat(36);
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status });
-const put = (payload: unknown, id: string = UID, headers: Record<string, string> = { 'X-Admin-Token': 't' }) =>
+const put = (payload: unknown, id: string = UID, headers: Record<string, string> = adminHeaders) =>
     new Request(`https://multistreaming.org/api/admin/songs?id=${id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', ...headers },

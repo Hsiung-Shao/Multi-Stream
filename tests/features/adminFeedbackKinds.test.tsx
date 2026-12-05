@@ -27,7 +27,7 @@ function builder() {
 }
 
 vi.mock('../../src/lib/supabase', () => ({
-    getSupabase: async () => ({ from: () => builder() }),
+    getSupabase: async () => ({ from: () => builder(), auth: { getSession: async () => ({ data: { session: { access_token: 'tok' } } }) } }),
 }));
 vi.mock('recharts', () => {
     const Stub = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
@@ -67,7 +67,6 @@ beforeEach(() => {
     ops = [];
     rows = [];
     headCount = 0;
-    localStorage.setItem('ms_admin_api_token', 'tok');
 });
 afterEach(() => localStorage.clear());
 

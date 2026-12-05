@@ -1,6 +1,6 @@
 // Cloudflare Pages Function: Admin 歌回社群修改紀錄（社群投稿送出即生效，管理員事後檢視、還原、鎖定）
 //
-// 全部以 ADMIN_API_TOKEN 驗證(X-Admin-Token header,見 lib/auth-helper.js gateAdmin)。
+// 驗證：管理者本人的登入權杖＋aal2，見 lib/auth-helper.js gateAdmin。
 //
 // GET  /api/admin/song-submissions
 //        → 最近 50 筆 applied／reverted 紀錄(新到舊;不含 ip_hash),每筆附 summary { added, changed, fields }
@@ -70,7 +70,7 @@ function summarize(row) {
 
 export async function onRequestGet(context) {
     const { request, env } = context;
-    const gate = gateAdmin(request, env);
+    const gate = await gateAdmin(request, env);
     if (!gate.ok) return gate.response;
 
     const res = await select(
@@ -99,7 +99,7 @@ export async function onRequestGet(context) {
 
 export async function onRequestPost(context) {
     const { request, env } = context;
-    const gate = gateAdmin(request, env);
+    const gate = await gateAdmin(request, env);
     if (!gate.ok) return gate.response;
 
     const action = new URL(request.url).searchParams.get('action');

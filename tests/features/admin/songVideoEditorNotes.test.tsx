@@ -5,6 +5,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import i18n from '../../../src/i18n/i18n';
 import { SongVideoEditor } from '../../../src/features/admin/components/SongVideoEditor';
 
+vi.mock('../../../src/lib/supabase', () => ({
+    getSupabase: async () => ({ auth: { getSession: async () => ({ data: { session: { access_token: 'tok' } } }) } }),
+}));
+
 vi.mock('../../../src/utils/apiLoader', () => ({ apiLoader: { loadYouTubePlayerApi: vi.fn(async () => undefined) } }));
 
 const VID = '11111111-1111-4111-8111-111111111111';
@@ -53,7 +57,6 @@ beforeAll(async () => {
 
 beforeEach(() => {
     calls = [];
-    localStorage.setItem('ms_admin_api_token', 'tok');
     segments = [
         seg(SEG1, 'code0001', 10, '歌A', '原唱A', '練歌版'),
         seg(SEG2, 'code0002', 200, '歌B', '原唱B', '舊備註'),

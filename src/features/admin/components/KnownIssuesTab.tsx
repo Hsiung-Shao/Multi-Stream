@@ -1,6 +1,4 @@
 // 已知問題 Tab — 列表 + 新增／編輯／刪除（公開頁 /status 的資料來源）
-//
-// 由後端 ADMIN_API_TOKEN（X-Admin-Token）把關，token 與公告、投稿、回報分頁共用。
 
 import { useState } from 'react';
 import { Plus, Pencil, Trash2, Eye, EyeOff, ExternalLink } from 'lucide-react';
@@ -20,7 +18,6 @@ import { cn } from '../../../components/ui/utils';
 import i18n from '../../../i18n/i18n';
 import { PAGE_PATHS } from '../../../config/routes';
 import { urlLangOf, withLang } from '../../../../functions/lib/locale.js';
-import { AdminTokenInline, useAdminTokenPresent } from './AdminTokenInline';
 import { KnownIssueEditDialog } from './KnownIssueEditDialog';
 import {
     ISSUE_AREA_LABEL,
@@ -30,7 +27,7 @@ import {
     useDeleteKnownIssue,
     type KnownIssueRecord,
 } from '../hooks/useAdminKnownIssues';
-import { isUnauthorized } from '../hooks/useAdminSubmissions';
+import { isAccessDenied } from '../hooks/useAdminAnnouncements';
 
 const FILTERS = { open: '未解決', resolved: '已修復', all: '全部' } as const;
 type Filter = keyof typeof FILTERS;
@@ -41,10 +38,9 @@ function formatTime(s: string | null | undefined): string {
 }
 
 export function KnownIssuesTab() {
-    const hasToken = useAdminTokenPresent();
     const query = useAdminKnownIssues();
     const del = useDeleteKnownIssue();
-    const needToken = !hasToken || isUnauthorized(query.error);
+    const denied = isAccessDenied(query.error);
 
     const [filter, setFilter] = useState<Filter>('open');
     const [editOpen, setEditOpen] = useState(false);
@@ -85,18 +81,16 @@ export function KnownIssuesTab() {
                 <a href={withLang(urlLangOf(i18n.language), PAGE_PATHS.status)} target="_blank" rel="noopener" className="inline-flex items-center gap-1 text-[12px] text-muted-foreground hover:text-foreground">
                     查看公開頁 <ExternalLink className="size-3" aria-hidden="true" />
                 </a>
-                <Button size="sm" className="ml-auto" onClick={() => openEditor(null)} disabled={needToken}>
+                <Button size="sm" className="ml-auto" onClick={() => openEditor(null)} disabled={denied}>
                     <Plus className="size-3.5" />
                     新增
                 </Button>
             </div>
 
-            {needToken && <AdminTokenInline />}
-
             {query.isLoading ? (
                 <p className="text-sm text-muted-foreground">載入中…</p>
             ) : query.isError ? (
-                needToken ? null : <p role="alert" className="text-sm text-destructive">{formatKnownIssueError(query.error)}</p>
+                <p role="alert" className="text-sm text-destructive">{formatKnownIssueError(query.error)}</p>
             ) : issues.length === 0 ? (
                 <p className="rounded-lg border border-dashed border-border px-4 py-10 text-center text-sm text-muted-foreground">沒有符合的已知問題</p>
             ) : (

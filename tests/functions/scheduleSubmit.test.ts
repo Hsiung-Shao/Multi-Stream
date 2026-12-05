@@ -9,6 +9,7 @@ import { validateScheduleEntries, validateEntries, taipeiDate } from '../../func
 import { onRequestPost as entriesPost } from '../../functions/api/schedule/entries.js';
 // @ts-expect-error functions 目錄的 ESM JS 無型別宣告
 import { onRequestPost as adminContribPost } from '../../functions/api/admin/contributions.js';
+import { adminHeaders, stubAdminFetch } from '../helpers/adminAuth';
 
 const VID = '11111111-1111-4111-8111-111111111111';
 const CID = '33333333-3333-4333-8333-333333333333';
@@ -136,7 +137,6 @@ const ENV = () => ({
     ENFORCE_TURNSTILE: 'true',
     TURNSTILE_SECRET_KEY: 's',
     IP_HASH_SALT: 'salt',
-    ADMIN_API_TOKEN: 'admintoken',
 });
 
 const PERSON = { id: VID, slug: 'akumu', name: '阿夢', activity: 'active' };
@@ -148,7 +148,7 @@ beforeEach(() => {
         if (method === 'GET') return new Response('[]');
         return new Response(JSON.stringify([{ id: 'new-id' }]), { status: 201 });
     };
-    vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+    stubAdminFetch(vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
         const url = String(input);
         const method = init?.method ?? 'GET';
         const raw = typeof init?.body === 'string' ? init.body : null;
@@ -267,7 +267,7 @@ describe('POST /api/schedule/entries', () => {
 
 describe('POST /api/admin/contributions（週表投稿）', () => {
     const admin = (path: string, b: unknown) =>
-        new Request(`https://multistreaming.org${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Admin-Token': 'admintoken' }, body: JSON.stringify(b) });
+        new Request(`https://multistreaming.org${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...adminHeaders }, body: JSON.stringify(b) });
     const approve = (b: unknown) => adminContribPost({ request: admin(`/api/admin/contributions?id=${CID}&action=approve`, b), env: ENV() }, { now: NOW });
 
     it('action=schedule：驗證列後呼叫 approve_schedule_contribution；備註先合併進 payload', async () => {

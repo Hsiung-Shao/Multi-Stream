@@ -6,6 +6,7 @@ import { parseSubmissionBody, SUBMISSION_SEGMENTS_MAX } from '../../functions/li
 import { onRequestPost as submitPost } from '../../functions/api/songs/submissions.js';
 // @ts-expect-error functions 目錄的 ESM JS 無型別宣告
 import { onRequestGet as adminGet, onRequestPost as adminPost } from '../../functions/api/admin/song-submissions.js';
+import { ADMIN_JWT, stubAdminFetch } from '../helpers/adminAuth';
 
 const VIDEO = 'dQw4w9WgXcQ';
 const IP = '203.0.113.9';
@@ -133,7 +134,6 @@ const ENV = (extra: Record<string, unknown> = {}) => ({
     ENFORCE_TURNSTILE: 'true',
     TURNSTILE_SECRET_KEY: 's',
     IP_HASH_SALT: 'salt',
-    ADMIN_API_TOKEN: 'admintoken',
     ...extra,
 });
 
@@ -146,7 +146,7 @@ const rpcErr = (message: string, code = 'P0001', status = 400) => new Response(J
 beforeEach(() => {
     calls = [];
     sb = (method) => (method === 'GET' ? new Response('[]') : saveOk());
-    vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+    stubAdminFetch(vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
         const url = String(input);
         const method = init?.method ?? 'GET';
         const raw = typeof init?.body === 'string' ? init.body : null;
@@ -463,16 +463,16 @@ describe('POST /api/songs/submissions：新歌回全站每小時配額', () => {
 });
 
 // ---------- /api/admin/song-submissions（修改紀錄／還原／鎖定） ----------
-const adminReq = (query: string, b?: unknown, token: string | null = 'admintoken', method = 'POST') => {
+const adminReq = (query: string, b?: unknown, token: string | null = ADMIN_JWT, method = 'POST') => {
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-    if (token) headers['X-Admin-Token'] = token;
+    if (token) headers.Authorization = `Bearer ${token}`;
     return new Request(`https://multistreaming.org/api/admin/song-submissions${query}`, {
         method,
         headers,
         body: b === undefined ? undefined : JSON.stringify(b),
     });
 };
-const adminList = () => adminGet({ request: adminReq('', undefined, 'admintoken', 'GET'), env: ENV() });
+const adminList = () => adminGet({ request: adminReq('', undefined, ADMIN_JWT, 'GET'), env: ENV() });
 
 const segRow = (code: string, start: number, end: number, title: string) => ({
     code, start_seconds: start, end_seconds: end, title, original_artist: null, version_note: null,

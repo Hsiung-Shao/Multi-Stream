@@ -6,8 +6,8 @@
  * - 配對預覽（match）是只讀 RPC：編輯器 debounce 後才呼叫，失敗就不顯示標籤，不重試。
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { apiFetch, ApiError } from './useAdminAnnouncements';
-import { formatSongError, noRetryOn401 } from './useAdminSongs';
+import { apiFetch, ApiError, noRetryWhenDenied } from './useAdminAnnouncements';
+import { formatSongError } from './useAdminSongs';
 import type { SegmentMatch, SongBrief } from '../../songs/components/SegmentEditor';
 
 export const SONG_LIBRARY_KEY = 'admin-song-library';
@@ -87,7 +87,7 @@ export function useSongSearch(query: string | null) {
             return data.data ?? [];
         },
         staleTime: 30_000,
-        retry: noRetryOn401,
+        retry: noRetryWhenDenied,
     });
 }
 
@@ -101,7 +101,7 @@ export function useSongDuplicates(enabled: boolean) {
             return data.data ?? [];
         },
         staleTime: 30_000,
-        retry: noRetryOn401,
+        retry: noRetryWhenDenied,
     });
 }
 
@@ -114,7 +114,7 @@ export function useSongDetail(id: number | null) {
             return data.data;
         },
         staleTime: 0,
-        retry: noRetryOn401,
+        retry: noRetryWhenDenied,
     });
 }
 

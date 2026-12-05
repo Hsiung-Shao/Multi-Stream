@@ -318,7 +318,6 @@ const SUBMIT_ENV = () => ({
     ENFORCE_TURNSTILE: 'true',
     TURNSTILE_SECRET_KEY: 's',
     IP_HASH_SALT: 'salt',
-    ADMIN_API_TOKEN: 'admintoken',
 });
 const submitBody = (over: Record<string, unknown> = {}) => ({
     videoId: VIDEO,

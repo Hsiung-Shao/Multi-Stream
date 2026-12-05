@@ -4,13 +4,10 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ContributionsTab } from '../../src/features/admin/components/ContributionsTab';
 import { ReportsTab } from '../../src/features/admin/components/ReportsTab';
-import { useRefetchOnAdminTokenChange } from '../../src/features/admin/hooks/useAdminSubmissions';
 
-/** 後台頁（AdminDashboard）掛的 token 監聽 */
-function TokenListener() {
-    useRefetchOnAdminTokenChange();
-    return null;
-}
+vi.mock('../../src/lib/supabase', () => ({
+    getSupabase: async () => ({ auth: { getSession: async () => ({ data: { session: { access_token: 'tok' } } }) } }),
+}));
 
 type Call = { url: string; method: string; body: unknown };
 let calls: Call[] = [];
@@ -55,7 +52,6 @@ const report = {
 
 beforeEach(() => {
     calls = [];
-    localStorage.setItem('ms_admin_api_token', 'tok');
     respond = (url, method) => {
         if (url.startsWith('/api/admin/contributions') && method === 'GET') return new Response(JSON.stringify({ ok: true, contributions: [contribution] }));
         if (url.startsWith('/api/admin/reports') && method === 'GET') return new Response(JSON.stringify({ ok: true, reports: [report] }));
@@ -114,12 +110,23 @@ describe('投稿審核', () => {
         await waitFor(() => expect(calls.find((c) => c.url.includes('action=reject'))?.body).toEqual({ notes: '不是 VTuber' }));
     });
 
-    it('沒有 token：顯示輸入列；401 顯示可讀訊息', async () => {
-        localStorage.clear();
-        respond = () => new Response(JSON.stringify({ ok: false, error: 'unauthorized' }), { status: 401 });
+    it('請求帶登入權杖，不再帶 X-Admin-Token', async () => {
         wrap(<ContributionsTab />);
-        expect(screen.getByLabelText('Admin API Token')).toBeTruthy();
-        expect(await screen.findByText(/Token 無效/)).toBeTruthy();
+        await screen.findByText('新人');
+        const headers = vi.mocked(fetch).mock.calls[0][1]?.headers as Record<string, string>;
+        expect(headers.Authorization).toBe('Bearer tok');
+        expect(headers['X-Admin-Token']).toBeUndefined();
+    });
+
+    it.each([
+        [401, 'unauthorized', /登入已失效/],
+        [403, 'mfa_required', /需要兩步驟驗證/],
+        [403, 'forbidden', /不是管理者/],
+    ])('%s %s：顯示可讀訊息，沒有密鑰輸入列', async (status, error, message) => {
+        respond = () => new Response(JSON.stringify({ ok: false, error }), { status });
+        wrap(<ContributionsTab />);
+        expect(await screen.findByText(message)).toBeTruthy();
+        expect(screen.queryByLabelText('Admin API Token')).toBeNull();
     });
 });
 
@@ -131,30 +138,6 @@ describe('資料回報', () => {
         fireEvent.change(screen.getByPlaceholderText('處理備註'), { target: { value: '已改成 HK' } });
         fireEvent.click(screen.getByRole('button', { name: /儲存/ }));
         await waitFor(() => expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ status: 'open', admin_notes: '已改成 HK' }));
-    });
-});
-
-describe('Admin API Token', () => {
-    it('token 錯（401）時兩個分頁都顯示輸入列；在其中一個存好後，兩個分頁都重新讀取', async () => {
-        localStorage.setItem('ms_admin_api_token', 'bad');
-        vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
-            const token = (init?.headers as Record<string, string> | undefined)?.['X-Admin-Token'];
-            if (token !== 'good') return new Response(JSON.stringify({ ok: false, error: 'unauthorized' }), { status: 401 });
-            return respond(url, init?.method ?? 'GET');
-        }));
-        wrap(
-            <>
-                <TokenListener />
-                <ContributionsTab />
-                <ReportsTab />
-            </>,
-        );
-        await waitFor(() => expect(screen.getAllByLabelText('Admin API Token')).toHaveLength(2));
-        fireEvent.change(screen.getAllByLabelText('Admin API Token')[0], { target: { value: 'good' } });
-        fireEvent.click(screen.getAllByRole('button', { name: '儲存' })[0]);
-        expect(await screen.findByText('新人')).toBeTruthy();
-        expect(await screen.findByText(/台一/)).toBeTruthy();
-        await waitFor(() => expect(screen.queryAllByLabelText('Admin API Token')).toHaveLength(0));
     });
 });
 

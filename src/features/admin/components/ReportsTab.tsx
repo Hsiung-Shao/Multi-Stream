@@ -12,14 +12,12 @@ import { RouteLink } from '../../../components/Navigation/RouteLink';
 import { schedulePersonPage } from '../../../config/schedulePerson';
 import {
     formatSubmissionError,
-    isUnauthorized,
     useApplyReport,
     useReports,
     useUpdateReport,
     type ApplyField,
     type ReportRecord,
 } from '../hooks/useAdminSubmissions';
-import { AdminTokenInline, useAdminTokenPresent } from './AdminTokenInline';
 
 const STATUS: Record<ReportRecord['status'] | 'all', string> = { open: '未處理', resolved: '已修正', wontfix: '不處理', duplicate: '重複', spam: '垃圾', all: '全部' };
 const KIND: Record<ReportRecord['kind'] | 'all', string> = { all: '全部類型', vtuber_info: 'VTuber 資料', stream: '單場直播', roster: '公司名冊', missing_vtuber: '找不到' };
@@ -166,10 +164,7 @@ function ReportCard({ r }: { r: ReportRecord }) {
 export function ReportsTab() {
     const [status, setStatus] = useState<string>('open');
     const [kind, setKind] = useState<string>('all');
-    const hasToken = useAdminTokenPresent();
     const query = useReports(status, kind);
-    // 沒存 token，或存了但後端回 401（token 錯）：都顯示輸入列
-    const needToken = !hasToken || isUnauthorized(query.error);
 
     return (
         <div className="space-y-4">
@@ -193,7 +188,6 @@ export function ReportsTab() {
                 </Select>
                 {query.data && <span className="text-[12px] text-muted-foreground">{query.data.length} 筆</span>}
             </div>
-            {needToken && <AdminTokenInline />}
             {query.isLoading ? (
                 <p className="text-sm text-muted-foreground">載入中…</p>
             ) : query.isError ? (

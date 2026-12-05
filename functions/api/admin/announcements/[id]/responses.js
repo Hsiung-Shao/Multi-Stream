@@ -3,7 +3,7 @@
 // GET /api/admin/announcements/:id/responses
 //
 // 行為:
-//   - ADMIN_API_TOKEN 驗證(X-Admin-Token header,見 lib/auth-helper.js gateAdmin)
+//   - 驗證：管理者本人的登入權杖＋aal2，見 lib/auth-helper.js gateAdmin
 //   - 回應 { ok: true, total, responses: [{ id, user_id, device_id, choices, text_response, created_at }] }
 //   - 上限 1000 筆(避免一次 dump 太多;前端可分頁)
 //   - total 用 Prefer: count=exact 取(PostgREST Content-Range header)
@@ -21,7 +21,7 @@ const HARD_LIMIT = 1000;
 export async function onRequestGet(context) {
     const { request, env, params } = context;
 
-    const gate = gateAdmin(request, env);
+    const gate = await gateAdmin(request, env);
     if (!gate.ok) return gate.response;
 
     const id = params?.id;

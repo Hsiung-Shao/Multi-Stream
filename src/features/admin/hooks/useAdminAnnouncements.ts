@@ -1,9 +1,7 @@
 // Admin announcements 資料 hooks（對齊 useFeedbacks 模式）
 // 走 Cloudflare Pages Function（functions/api/admin/announcements.js）
-// 認證走 X-Admin-Token header（ADMIN_API_TOKEN），由 backend 簡易保護把關。
-// token 由 admin 在公告分頁輸入一次,存 localStorage 記住(不接帳號系統 / 2FA)。
-//
-// 注意：後端用 ADMIN_API_TOKEN 驗證,前端不重複檢查；只負責把錯誤往上拋,由 UI 層顯示。
+// 認證帶目前登入者的 Supabase access token；管理者身分與兩步驟驗證由後端 gateAdmin 檢查，
+// 前端不重複檢查，只負責把錯誤往上拋,由 UI 層顯示。
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import type {
@@ -16,6 +14,7 @@ import type {
     SurveyQuestionType,
     SurveyPayload,
 } from '../../announcements/types';
+import { getSupabase } from '../../../lib/supabase';
 
 // ---------- 共用型別 ----------
 // payload schema(poll options / survey questions)與使用者端是同一份 wire format,
@@ -71,57 +70,51 @@ export class ApiError extends Error {
 
 const FETCH_TIMEOUT_MS = 15_000;
 
-// ---------- Admin API Token(localStorage) ----------
-// 後端公告 endpoint 用 ADMIN_API_TOKEN 簡易保護(X-Admin-Token header)。
-// admin 在公告分頁輸入一次,存 localStorage 記住。
+// ---------- 登入權杖 ----------
 
-const ADMIN_TOKEN_KEY = 'ms_admin_api_token';
-export const ADMIN_TOKEN_STORAGE_KEY = ADMIN_TOKEN_KEY;
-/** token 設定或清除時在 window 上發出的事件：後台各分頁都 forceMount，要靠它同步「有沒有 token」 */
-export const ADMIN_TOKEN_EVENT = 'ms-admin-token-change';
+const SESSION_TIMEOUT_MS = 5_000;
 
-function notifyTokenChange(): void {
+/** 目前登入者的 access token；沒登入回空字串（後端回 401）。getSession 可能卡在 auth lock，所以限時 */
+async function getAccessToken(): Promise<string> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const read = async () => {
+        const client = await getSupabase();
+        const session = (await client?.auth.getSession())?.data.session;
+        return session?.access_token ?? '';
+    };
     try {
-        window.dispatchEvent(new Event(ADMIN_TOKEN_EVENT));
-    } catch {
-        /* 非瀏覽器環境 */
+        return await Promise.race([
+            read(),
+            new Promise<never>((_resolve, reject) => {
+                timer = setTimeout(() => reject(new ApiError(0, { error: 'session_timeout' })), SESSION_TIMEOUT_MS);
+            }),
+        ]);
+    } finally {
+        clearTimeout(timer);
     }
 }
 
-export function getAdminToken(): string {
-    try {
-        return localStorage.getItem(ADMIN_TOKEN_KEY) || '';
-    } catch {
-        return '';
-    }
+/** 401／403：沒登入、沒過兩步驟驗證或不是管理者 */
+export function isAccessDenied(err: unknown): boolean {
+    return err instanceof ApiError && (err.status === 401 || err.status === 403);
 }
 
-export function setAdminToken(token: string): void {
-    try {
-        localStorage.setItem(ADMIN_TOKEN_KEY, token.trim());
-    } catch {
-        /* localStorage 不可用就放棄持久化 */
-    }
-    notifyTokenChange();
-}
+/** 被拒絕時重試也不會好 */
+export const noRetryWhenDenied = (count: number, err: unknown) => !isAccessDenied(err) && count < 3;
 
-export function clearAdminToken(): void {
-    try {
-        localStorage.removeItem(ADMIN_TOKEN_KEY);
-    } catch {
-        /* ignore */
-    }
-    notifyTokenChange();
-}
+/** 身分相關的錯誤訊息：gateAdmin 回的錯誤碼＋讀登入狀態逾時 */
+export const GATE_ERRORS: Record<string, string> = {
+    session_timeout: '讀取登入狀態逾時，請重新整理頁面',
+    unauthorized: '登入已失效，請登出後重新登入',
+    mfa_required: '需要兩步驟驗證，請登出後重新登入',
+    forbidden: '權限不足：這個帳號不是管理者',
+    upstream: '暫時無法確認管理者身分，請稍後再試',
+    admin_not_configured: '後端缺少 Supabase 環境變數',
+};
 
-function getAuthHeader(): Record<string, string> {
-    const token = getAdminToken();
-    return token ? { 'X-Admin-Token': token } : {};
-}
-
-/** 後台 API 共用（X-Admin-Token、15 秒逾時）；投稿審核與資料回報分頁也用這支 */
+/** 後台 API 共用（Bearer 登入權杖、15 秒逾時）；投稿審核與資料回報分頁也用這支 */
 export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
-    const auth = getAuthHeader();
+    const token = await getAccessToken();
     const controller = new AbortController();
     const abortTimer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
     let res: Response;
@@ -131,8 +124,8 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
             signal: controller.signal,
             headers: {
                 ...(init.body ? { 'Content-Type': 'application/json' } : {}),
-                ...auth,
                 ...(init.headers || {}),
+                ...(token ? { Authorization: `Bearer ${token}` } : {}),
             },
         });
     } catch (e) {
@@ -157,11 +150,7 @@ export function formatAdminAnnouncementError(err: unknown): string {
         // 友善訊息對照（盡量對齊 backend 回的 error code）
         const map: Record<string, string> = {
             request_timeout: '請求逾時(15 秒),請稍後再試或重新整理頁面',
-            unauthorized: '公告 API Token 無效,請重新設定',
-            admin_not_configured: '後端尚未設定 ADMIN_API_TOKEN',
-            unauthenticated: '請先登入',
-            mfa_required: '需要二次驗證(2FA)',
-            forbidden: '權限不足',
+            ...GATE_ERRORS,
             not_found: '找不到資料',
             invalid_id: '無效 ID',
             invalid_type: '無效的公告類型',
@@ -185,7 +174,7 @@ export function formatAdminAnnouncementError(err: unknown): string {
             server_misconfigured: '伺服器設定錯誤',
         };
         if (typeof code === 'string' && map[code]) return map[code];
-        if (err.status === 401) return '公告 API Token 無效或未設定';
+        if (err.status === 401) return GATE_ERRORS.unauthorized;
         if (err.status === 403) return '權限不足';
         if (err.status === 404) return '找不到資料';
         return code || `操作失敗 (HTTP ${err.status})`;
@@ -212,8 +201,7 @@ export function useAdminAnnouncements() {
         },
         // admin 後台不需要 background polling
         staleTime: 30_000,
-        // token 錯（401）重試也不會好，反而卡在重試中、換 token 後的重新讀取要等重試結束
-        retry: (count, err) => !(err instanceof ApiError && err.status === 401) && count < 3,
+        retry: noRetryWhenDenied,
     });
 }
 

@@ -5,6 +5,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import i18n from '../../../src/i18n/i18n';
 import { AdminSongsTab } from '../../../src/features/admin/components/AdminSongsTab';
 
+vi.mock('../../../src/lib/supabase', () => ({
+    getSupabase: async () => ({ auth: { getSession: async () => ({ data: { session: { access_token: 'tok' } } }) } }),
+}));
+
 vi.mock('../../../src/utils/apiLoader', () => ({ apiLoader: { loadYouTubePlayerApi: vi.fn(async () => undefined) } }));
 
 const VIDEO = 'dQw4w9WgXcQ';
@@ -38,7 +42,6 @@ beforeEach(() => {
     Element.prototype.hasPointerCapture ??= () => false;
     Element.prototype.releasePointerCapture ??= () => {};
     Element.prototype.scrollIntoView ??= () => {};
-    localStorage.setItem('ms_admin_api_token', 'tok');
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = String(input);
         const method = init?.method ?? 'GET';
