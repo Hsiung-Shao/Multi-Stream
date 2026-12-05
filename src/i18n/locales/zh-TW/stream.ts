@@ -15,7 +15,7 @@ const stream = {
     'channel_not_found': '找不到該頻道',
     'fetch_channel_error': '無法獲取頻道標題',
     'already_exists': '此串流已存在',
-    'twitch_api_timeout': 'Twitch API 請求逾時 (10s)，請檢查網路狀況',
+    'twitch_api_timeout': 'Twitch API 請求逾時（10s），請檢查網路狀況',
     'twitch_api_network': '無法連接到 Twitch API，請檢查網路連線',
     'twitch_api_rate_limited': 'Twitch API 速率限制：請等待 {{seconds}} 秒後再試',
     'twitch_api_too_many_requests': 'API 請求過於頻繁，請稍後再試',

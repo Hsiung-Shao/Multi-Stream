@@ -280,6 +280,7 @@ export default {
   'twitchImport.upgrade_desc': 'Authorize once and you won’t need to sign in again to import.',
   'twitchImport.upgrade_btn': 'Allow reading follows',
   'twitchImport.auth_failed': 'Couldn’t start Twitch authorization. Please try again.',
+  'twitchImport.other_account': 'You’re now signed in to a different account ({{name}}). Twitch used the account your browser is signed in to. To go back, switch accounts on twitch.tv, then sign out here and sign in again.',
   'twitchImport.load_failed': 'Couldn’t load your followed channels.',
   'twitchImport.retry': 'Try again',
   'selectedCount': '{{count}} selected',

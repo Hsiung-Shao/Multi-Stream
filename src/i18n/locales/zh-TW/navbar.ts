@@ -17,7 +17,7 @@ const navbar = {
   'twitch': 'Twitch',
   'menu': '選單',
   'canvas': '畫布',
-  'fixed': '固定佈局',
+  'fixed': '固定布局',
   'youtube': 'YouTube',
   'searchYoutubePlaceholder': '搜尋 VTuber / YouTube 頻道',
   'resolvingLive': '檢查直播狀態中…',

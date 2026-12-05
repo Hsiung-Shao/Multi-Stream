@@ -11,6 +11,7 @@ import {
 } from '../../../components/ui/alert-dialog';
 import { Input } from '../../../components/ui/input';
 import { useTranslation } from 'react-i18next';
+import { useLastValue } from '../../../hooks/useLastValue';
 import { ViewHeader } from './ViewHeader';
 import { ConfirmDeleteDialog } from './ConfirmDeleteDialog';
 
@@ -26,6 +27,7 @@ export const LayoutManagerSection = () => {
     const [editingId, setEditingId] = useState<string | null>(null);
     const [editName, setEditName] = useState('');
     const [pending, setPending] = useState<{ kind: 'update' | 'delete'; id: string; name: string } | null>(null);
+    const shown = useLastValue(pending);
     // 選了「重新命名」：選單關閉時不要把焦點搶回觸發鈕
     const renaming = useRef(false);
 
@@ -164,7 +166,7 @@ export const LayoutManagerSection = () => {
                 <AlertDialogContent className="border-border bg-card text-foreground">
                     <AlertDialogHeader>
                         <AlertDialogTitle>{t('favorites:layout_manager.update_from_current')}</AlertDialogTitle>
-                        <AlertDialogDescription>{t('favorites:layout_manager.confirm_update', { name: pending?.name ?? '' })}</AlertDialogDescription>
+                        <AlertDialogDescription>{t('favorites:layout_manager.confirm_update', { name: shown?.name ?? '' })}</AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                         <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>

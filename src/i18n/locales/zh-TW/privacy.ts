@@ -10,7 +10,7 @@ const privacy = {
   'section1.item2': '不登入就不會在伺服器上建立使用者帳號或個人檔案；伺服器只保存第 2.5 節列出的資料',
   'section1.item3': '本站自己不追蹤跨網站行為，也不建立您的個人側寫；您接受 Cookie 後，Google Analytics 與 Google AdSense 可能依其政策使用 Cookie（見第 1.5、1.6 與 5 節）',
   'section1_5.title': '1.5. Google Analytics 分析服務',
-  'section1_5.intro': '本網站使用 Google Analytics 4 (GA4) 來分析網站流量和使用情況，以改善用戶體驗。GA4 使用 Cookie 和類似技術來收集匿名統計資料。',
+  'section1_5.intro': '本網站使用 Google Analytics 4（GA4）來分析網站流量和使用情況，以改善用戶體驗。GA4 使用 Cookie 和類似技術來收集匿名統計資料。',
   'section1_5.item1': '我們使用 GA4 來了解網站使用情況（如頁面瀏覽量、停留時間、功能使用次數等）；播放 YouTube 影片時，GA4 也會記錄影片網址、標題與播放進度',
   'section1_5.item2': 'GA4 會收集匿名化的資料，不會識別您的個人身份',
   'section1_5.item3': '我們已啟用 IP 匿名化功能，您的 IP 位址會被匿名化處理',

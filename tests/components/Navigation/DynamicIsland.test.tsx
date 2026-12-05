@@ -63,7 +63,7 @@ describe('DynamicIsland', () => {
         render(<DynamicIsland />);
 
         for (const title of [
-            '新增視窗', '佈局設定', '媒體控制', '收藏清單', '一鍵收藏當前畫布',
+            '新增視窗', '布局設定', '媒體控制', '收藏清單', '一鍵收藏當前畫布',
             '分享畫布', '全螢幕', '清空畫面', '返回首頁', '全域設定',
         ]) {
             expect(screen.getByTitle(title)).toBeInTheDocument();

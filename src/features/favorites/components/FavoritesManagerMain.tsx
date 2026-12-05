@@ -23,6 +23,7 @@ import { ScrollArea } from '../../../components/ui/scroll-area';
 import { Button } from '../../../components/ui/button';
 import { cn } from '../../../components/ui/utils';
 import { useFavorites } from '../../../hooks/useFavorites';
+import { useLastValue } from '../../../hooks/useLastValue';
 import { useTwitchAuth } from '../../../hooks/useTwitchAuth';
 import { Menu, Plus, RotateCw, Star } from 'lucide-react';
 import { useLiveStatusCheck } from '../useLiveStatusCheck';
@@ -79,6 +80,8 @@ export function FavoritesManagerMain({ onClose }: FavoritesManagerMainProps) {
     /** 等待確認刪除的收藏；fromEdit＝從編輯對話框按的，確認後一併關閉它 */
     const [pendingDelete, setPendingDelete] = useState<{ ids: string[]; batch: boolean; fromEdit: boolean } | null>(null);
 
+    const shownDelete = useLastValue(pendingDelete);
+
     // --- Data Loading ---
     const loadData = useCallback(() => {
         refreshFavorites();
@@ -129,6 +132,12 @@ export function FavoritesManagerMain({ onClose }: FavoritesManagerMainProps) {
         return result;
     }, [favorites, activeFilter, searchQuery]);
 
+    // 批次操作只作用在看得到的勾選：切清單或搜尋後藏起來的勾選留著，但不會被一起刪掉或改掉
+    const visibleSelected = useMemo(
+        () => filteredFavorites.filter(f => selectedIds.has(f.id)).map(f => f.id),
+        [filteredFavorites, selectedIds],
+    );
+
     const filterTitle = activeFilter === 'all' ? t('allFavorites')
         : activeFilter === 'live' ? t('sidebarLiveNow')
             : activeFilter.startsWith('tag:') ? tags.find(x => `tag:${x.id}` === activeFilter)?.name ?? t('allFavorites')
@@ -170,7 +179,7 @@ export function FavoritesManagerMain({ onClose }: FavoritesManagerMainProps) {
     };
 
     const handleBatchLoad = async () => {
-        const selected = favorites.filter(f => selectedIds.has(f.id));
+        const selected = filteredFavorites.filter(f => selectedIds.has(f.id));
         const result = await favoritesLoader.loadMultiple(selected);
         if (result.successCount > 0) goToCanvasAndClose();
     };
@@ -301,11 +310,11 @@ export function FavoritesManagerMain({ onClose }: FavoritesManagerMainProps) {
                                 <FavoritesToolbar
                                     searchQuery={searchQuery}
                                     onSearchChange={setSearchQuery}
-                                    selectedIds={Array.from(selectedIds)}
-                                    allSelected={filteredFavorites.length > 0 && filteredFavorites.every(f => selectedIds.has(f.id))}
+                                    selectedIds={visibleSelected}
+                                    allSelected={filteredFavorites.length > 0 && visibleSelected.length === filteredFavorites.length}
                                     onSelectAll={() => setSelectedIds(new Set(filteredFavorites.map(f => f.id)))}
                                     onDeselectAll={() => setSelectedIds(new Set())}
-                                    onBatchDelete={() => setPendingDelete({ ids: Array.from(selectedIds), batch: true, fromEdit: false })}
+                                    onBatchDelete={() => setPendingDelete({ ids: visibleSelected, batch: true, fromEdit: false })}
                                     onBatchLoad={handleBatchLoad}
                                     categories={categories}
                                     tags={tags}
@@ -380,7 +389,7 @@ export function FavoritesManagerMain({ onClose }: FavoritesManagerMainProps) {
 
                 <ConfirmDeleteDialog
                     open={pendingDelete !== null}
-                    title={pendingDelete?.batch ? t('confirmDeleteCount', { count: pendingDelete.ids.length }) : t('confirmDelete')}
+                    title={shownDelete?.batch ? t('confirmDeleteCount', { count: shownDelete.ids.length }) : t('confirmDelete')}
                     onCancel={() => setPendingDelete(null)}
                     onConfirm={confirmDeleteFavorites}
                 />

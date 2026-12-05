@@ -19,6 +19,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '..
 import { SEO } from '../SEO';
 import { DISCORD_URL, GITHUB_REPO_URL } from '../../config/links';
 import { guidePage } from '../../config/guides';
+import { SUPPORTED_LANGUAGES } from '../../i18n/languages';
 
 const MULTIVIEW_GUIDES = [
     { slug: 'watch-multiple-twitch-streams', labelKey: 'landing.guides.twitch' },
@@ -30,14 +31,6 @@ export function LandingPage() {
     const tx = t as unknown as (key: string, options?: Record<string, unknown>) => string;
     const theme = useEffectiveTheme();
     const toggleTheme = useUIStore(s => s.toggleTheme);
-
-    const languages = [
-        { value: 'zh-TW', label: '繁體中文' },
-        { value: 'zh-CN', label: '簡體中文' },
-        { value: 'en', label: 'English' },
-        { value: 'ja', label: '日本語' },
-        { value: 'ko', label: '한국어' },
-    ];
 
 
     return (
@@ -480,7 +473,7 @@ export function LandingPage() {
                         </div>
                     </SelectTrigger>
                     <SelectContent>
-                        {languages.map((lang) => (
+                        {SUPPORTED_LANGUAGES.map((lang) => (
                             <SelectItem key={lang.value} value={lang.value} {...languageItemHandlers(lang.value)}>
                                 {lang.label}
                             </SelectItem>

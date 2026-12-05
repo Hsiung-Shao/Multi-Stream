@@ -1,18 +1,18 @@
 const faq = {
     'tipLabel': '提示',
-    'title': '常見問題 (FAQ)',
+    'title': '常見問題（FAQ）',
     'header_title': '常見問題與疑難排解',
     'header_subtitle': '播放問題、效能調校與資料儲存的常見疑問，都在這裡找到解答。',
 
     'cat_compat': '播放與相容性',
     'cat_compat_blurb': '瀏覽器、平台與播放相關的疑難排解。',
     'cat_usage': '效能與資料',
-    'cat_usage_blurb': '效能調校、資料儲存與佈局占位的常見疑問。',
+    'cat_usage_blurb': '效能調校、資料儲存與布局占位的常見疑問。',
 
     'items.brave_twitch.title': 'Brave 瀏覽器 Twitch 無法播放',
-    'items.brave_twitch.content': '由於 Brave 瀏覽器的隱私保護機制，Twitch 的反機器人系統 (Kasada) 會偵測到 Brave 的瀏覽器標識並拒絕請求，導致 Twitch 串流無法正常播放（畫面卡住或顯示錯誤）。此問題可透過安裝 ModHeader 擴充功能，覆寫瀏覽器標識來解決。',
+    'items.brave_twitch.content': '由於 Brave 瀏覽器的隱私保護機制，Twitch 的反機器人系統（Kasada）會偵測到 Brave 的瀏覽器標識並拒絕請求，導致 Twitch 串流無法正常播放（畫面卡住或顯示錯誤）。此問題可透過安裝 ModHeader 擴充功能，覆寫瀏覽器標識來解決。',
     'items.brave_twitch.install_btn': '安裝 ModHeader 擴充功能',
-    'items.brave_twitch.download_btn': '下載設定檔 (twitch.json)',
+    'items.brave_twitch.download_btn': '下載設定檔（twitch.json）',
     'items.brave_twitch.step0': '在瀏覽器的擴充功能列表中找到已安裝的 ModHeader 套件',
     'items.brave_twitch.step1': '開啟 ModHeader，點擊右上方的選單按鈕（三個點圖示）',
     'items.brave_twitch.step2': '在選單中找到並點擊「Import profile」',
@@ -32,7 +32,7 @@ const faq = {
     'items.performance.content': '同時播放多個高畫質直播會消耗大量 CPU 與網路頻寬。本站沒有統一的畫質設定，請用各播放器自己的齒輪選單降低畫質，或減少同時播放的數量；同時播放 2 路以上 YouTube 時，可以按提醒上的「暫停其他 YouTube 串流」。分頁在背景超過 30 秒時，Twitch 會自動降到最低畫質。按 F3 可以開啟效能面板觀察幀數與記憶體。',
 
     'items.data_saved.title': '我的設定會被保存嗎？',
-    'items.data_saved.content': '收藏、收藏清單、標籤、設定與自訂布局會儲存在你的瀏覽器裡，下次訪問時仍在。正在觀看的畫布則不會永久保存：重新整理後畫布會清空，10 分鐘內回來會詢問是否恢復上次的觀看畫面。要換裝置，可以登入帳號，讓收藏、分類與標籤同步到雲端（設定與自訂布局不會同步）；也可以到「收藏管理 → 設定 → 匯入與備份」匯出備份檔，把全部資料搬過去（備份檔也包含自訂布局）。',
+    'items.data_saved.content': '收藏、收藏分類、標籤、設定與自訂布局會儲存在你的瀏覽器裡，下次訪問時仍在。正在觀看的畫布則不會永久保存：重新整理後畫布會清空，10 分鐘內回來會詢問是否恢復上次的觀看畫面。要換裝置，可以登入帳號，讓收藏、分類與標籤同步到雲端（設定與自訂布局不會同步）；也可以到「收藏管理 → 設定 → 匯入與備份」匯出備份檔，把全部資料搬過去（備份檔也包含自訂布局）。',
     'items.login_optional.title': '一定要登入嗎？',
     'items.login_optional.content': '不用。不登入也能使用全部觀看功能，收藏與設定只存在這個瀏覽器。登入（Twitch、Google 或 Discord）只多了三件事：收藏、分類與標籤跨裝置同步、在合併聊天室用 Twitch 帳號發言，以及「我的投稿」。詳見教學〈帳號與雲端收藏同步〉。',
     'items.cloud_vs_backup.title': '雲端同步和備份檔有什麼不同？',

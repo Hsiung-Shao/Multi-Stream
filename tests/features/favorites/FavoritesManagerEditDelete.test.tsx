@@ -40,6 +40,27 @@ beforeEach(() => {
     localStorage.setItem('preference_tags', '[]');
 });
 
+describe('批次刪除', () => {
+    it('只刪看得到的勾選：被搜尋藏起來的保留', async () => {
+        render(<FavoritesManagerMain theme="dark" onClose={() => { }} />);
+        const check = (name: string) => fireEvent.click(screen.getByRole('checkbox', { name: i18n.t('favorites:selectItem', { name }) }));
+        await screen.findByText('甲頻道');
+        check('甲頻道');
+        fireEvent.change(screen.getByRole('textbox', { name: i18n.t('favorites:placeholder.search_url') }), { target: { value: '乙' } });
+        check('乙頻道');
+
+        expect(screen.getByText(i18n.t('favorites:selectedCount', { count: 1 }))).toBeTruthy();
+        // 每一列也有同名的刪除鈕（用 title），批次那顆是有文字的
+        const batchDelete = screen.getAllByRole('button', { name: i18n.t('favorites:delete') }).filter(b => !b.title);
+        expect(batchDelete).toHaveLength(1);
+        fireEvent.click(batchDelete[0]);
+        const confirmBox = await screen.findByRole('alertdialog', { name: i18n.t('favorites:confirmDeleteCount', { count: 1 }) });
+        fireEvent.click(within(confirmBox).getByRole('button', { name: i18n.t('common:common.delete') }));
+
+        expect(storedIds()).toEqual(['a']);
+    });
+});
+
 describe('編輯收藏對話框的刪除鈕', () => {
     it('確認刪除：收藏移除、清單更新、對話框關閉', async () => {
         const dialog = await openEditDialog();

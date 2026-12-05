@@ -279,6 +279,7 @@ export default {
   'twitchImport.upgrade_desc': '一度許可すれば、以後のインポートで再ログインは不要です。',
   'twitchImport.upgrade_btn': 'フォロー一覧の読み取りを許可',
   'twitchImport.auth_failed': 'Twitch の認可を開始できませんでした。もう一度お試しください。',
+  'twitchImport.other_account': '別のアカウント（{{name}}）でログインしています。認可には、ブラウザーでログイン中の Twitch アカウントが使われました。元のアカウントに戻るには、twitch.tv でアカウントを切り替えてから、このサイトでログアウトして再ログインしてください。',
   'twitchImport.load_failed': 'フォロー一覧を読み込めませんでした。',
   'twitchImport.retry': '再試行',
   'selectedCount': '{{count}} 件選択中',

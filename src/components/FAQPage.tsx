@@ -60,7 +60,7 @@ export function FAQPage() {
             : tx('faq:cat_usage', { defaultValue: '效能與資料' });
     const catBlurb = (id: string) =>
         id === 'compat' ? tx('faq:cat_compat_blurb', { defaultValue: '瀏覽器、平台與播放相關的疑難排解。' })
-            : tx('faq:cat_usage_blurb', { defaultValue: '效能調校、資料儲存與佈局占位的常見疑問。' });
+            : tx('faq:cat_usage_blurb', { defaultValue: '效能調校、資料儲存與布局占位的常見疑問。' });
 
     const itemText = (item: string) =>
         (tx(`faq:items.${item}.title`) + ' ' + tx(`faq:items.${item}.content`)).toLowerCase();

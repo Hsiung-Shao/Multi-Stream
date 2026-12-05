@@ -213,8 +213,10 @@ export default function App() {
     const stopCloudSync = startCloudSync();
 
     // 為了匯入追蹤清單重新授權 Twitch 回來：把匯入畫面打開（/settings 頁本身就有，不用開視窗）
-    if (takeTwitchImportResume() && useUIStore.getState().page !== 'settings') {
-      useUIStore.getState().openModal('favorites', 'twitch_import');
+    const resumedFrom = takeTwitchImportResume();
+    if (resumedFrom) {
+      if (useUIStore.getState().page !== 'settings') useUIStore.getState().openModal('favorites', 'twitch_import');
+      void import('./features/favorites/checkResumeAccount').then(m => m.checkResumeAccount(resumedFrom)).catch(() => {});
     }
 
     // Check for Twitch OAuth redirect

@@ -27,7 +27,7 @@ export const CanvasEmptyState = () => {
         },
         {
             icon: <Layout className="w-5 h-5 text-green-400" />,
-            text: t('empty_state.tip_layout') || "使用佈局選單來選擇特定佈局模式"
+            text: t('empty_state.tip_layout') || "使用布局選單來選擇特定布局模式"
         },
         {
             icon: <Tv className="w-5 h-5 text-purple-400" />,
@@ -73,7 +73,7 @@ export const CanvasEmptyState = () => {
                         {t('empty_state.headline') || "同時觀看多個直播"}
                     </h1>
                     <p className="text-gray-400 text-sm md:text-base font-light max-w-2xl mx-auto mb-6 leading-relaxed">
-                        {t('empty_state.intro') || "MultiStream Hub 讓你在同一個畫面同時觀看多個 Twitch 與 YouTube 直播，支援聊天室整合與自由佈局，免費、無需註冊。貼上網址或頻道名稱即可開始。"}
+                        {t('empty_state.intro') || "MultiStream Hub 讓你在同一個畫面同時觀看多個 Twitch 與 YouTube 直播，支援聊天室整合與自由布局，免費、無需註冊。貼上網址或頻道名稱即可開始。"}
                     </p>
                     {/* data-tour：導覽「貼連結」那一步框這裡 */}
                     <div className="flex justify-center" data-tour="quick-add">

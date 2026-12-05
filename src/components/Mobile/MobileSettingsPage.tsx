@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { switchLanguage, languageItemHandlers } from '../../i18n/switchLanguage';
 import { useUIStore } from '../../store/useUIStore';
 import { RouteLink } from '../Navigation/RouteLink';
+import { SUPPORTED_LANGUAGES } from '../../i18n/languages';
 import type { RoutePage } from '../../config/routes';
 import { Sun, Moon, Globe, Info, FileText, HelpCircle, MessageSquareHeart, History, Heart, CalendarDays, Activity, Music, UserRound } from 'lucide-react';
 import {
@@ -20,14 +21,6 @@ export function MobileSettingsPage() {
     const theme = useUIStore(s => s.theme);
     const toggleTheme = useUIStore(s => s.toggleTheme);
     const openModal = useUIStore(s => s.openModal);
-
-    const languages = [
-        { value: 'zh-TW', label: '繁體中文' },
-        { value: 'zh-CN', label: '簡體中文' },
-        { value: 'en', label: 'English' },
-        { value: 'ja', label: '日本語' },
-        { value: 'ko', label: '한국어' },
-    ];
 
     return (
         <div className="flex-1 overflow-y-auto px-4 pt-4 pb-20">
@@ -74,7 +67,7 @@ export function MobileSettingsPage() {
                                 <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
-                                {languages.map((lang) => (
+                                {SUPPORTED_LANGUAGES.map((lang) => (
                                     <SelectItem key={lang.value} value={lang.value} {...languageItemHandlers(lang.value)}>
                                         {lang.label}
                                     </SelectItem>
@@ -105,7 +98,7 @@ export function MobileSettingsPage() {
 
             {/* Version */}
             <p className="text-center text-xs text-muted-foreground/50 mt-8">
-                MultiStream Hub v{(window as any).__APP_VERSION__ || '3.0.2'}
+                MultiStream Hub v{__APP_VERSION__}
             </p>
         </div>
     );

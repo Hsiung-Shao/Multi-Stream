@@ -279,6 +279,7 @@ export default {
   'twitchImport.upgrade_desc': '한 번만 승인하면 이후 가져올 때 다시 로그인할 필요가 없습니다.',
   'twitchImport.upgrade_btn': '팔로우 목록 읽기 허용',
   'twitchImport.auth_failed': 'Twitch 승인을 시작하지 못했습니다. 다시 시도해 주세요.',
+  'twitchImport.other_account': '지금은 다른 계정({{name}})으로 로그인되어 있습니다. 승인에는 브라우저에 로그인된 Twitch 계정이 사용되었습니다. 원래 계정으로 돌아가려면 twitch.tv에서 계정을 전환한 뒤 이 사이트에서 로그아웃하고 다시 로그인하세요.',
   'twitchImport.load_failed': '팔로우 목록을 불러오지 못했습니다.',
   'twitchImport.retry': '다시 시도',
   'selectedCount': '{{count}}개 선택됨',

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { Loader2, Search } from 'lucide-react';
@@ -13,7 +13,7 @@ import { useTwitchUser, type FollowedChannel } from '../../../hooks/useTwitchUse
 import { logEvent } from '../../../utils/analytics';
 import { goToLogin } from '../../auth/loginReturn';
 import { favoritesService } from '../FavoritesService';
-import { authorizeFollows, useAccountTwitch, type AccountTwitch } from '../useAccountTwitch';
+import { authorizeFollows, followsToken, useAccountTwitch, type ReadyAccount } from '../useAccountTwitch';
 
 interface TwitchImportPanelProps {
     /** false：先顯示按鈕，按了才抓追蹤清單（/settings 一打開就渲染全部分類時用） */
@@ -169,13 +169,28 @@ async function importChannels(channels: FollowedChannel[]): Promise<number> {
 }
 
 /** 帳號本身就是 Twitch 登入：直接列出追蹤清單，不用另外連接 */
-function AccountPicker({ account, onImport }: { account: Extract<AccountTwitch, { kind: 'ready' }>; onImport: (c: FollowedChannel[]) => Promise<void> }) {
+function AccountPicker({ account, onImport }: { account: ReadyAccount; onImport: (c: FollowedChannel[]) => Promise<void> }) {
     const { t } = useTranslation('favorites');
     const { followedChannels, loading, error, hasMore, fetchFollowedChannels, loadMore } = useTwitchUser();
     const { token, userId, clientId } = account;
     useEffect(() => {
         void fetchFollowedChannels(token, userId, undefined, clientId);
     }, [token, userId, clientId, fetchFollowedChannels]);
+
+    // 重試與載入更多可能在面板開了很久之後才按：先換成還有效的權杖
+    const [renewing, setRenewing] = useState(false);
+    const busy = useRef(false);
+    const withToken = async (run: (fresh: string) => Promise<void>) => {
+        if (busy.current) return;
+        busy.current = true;
+        setRenewing(true);
+        try {
+            await run(await followsToken(account));
+        } finally {
+            busy.current = false;
+            setRenewing(false);
+        }
+    };
 
     return (
         <Box>
@@ -193,11 +208,11 @@ function AccountPicker({ account, onImport }: { account: Extract<AccountTwitch, 
             </div>
             <ChannelPicker
                 channels={followedChannels}
-                loading={loading}
+                loading={loading || renewing}
                 failed={!!error}
                 hasMore={hasMore}
-                onRetry={() => { void fetchFollowedChannels(token, userId, undefined, clientId); }}
-                onLoadMore={() => { void loadMore(token, userId, clientId); }}
+                onRetry={() => { void withToken(fresh => fetchFollowedChannels(fresh, userId, undefined, clientId)); }}
+                onLoadMore={() => { void withToken(fresh => loadMore(fresh, userId, clientId)); }}
                 onImport={onImport}
             />
         </Box>

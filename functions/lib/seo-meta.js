@@ -56,7 +56,7 @@ export const ROUTE_META = {
     },
     '/faq': {
         'zh-TW': {
-            title: '常見問題 (FAQ) - MultiStream Hub',
+            title: '常見問題（FAQ） - MultiStream Hub',
             description: '播放問題、效能調校與資料儲存的常見疑問，都在這裡找到解答。',
         },
         en: {
@@ -101,12 +101,12 @@ export const ROUTE_META = {
     // 教學文章頁（type: article → edge 改寫 og:type；slug 清單見 src/config/guides.ts）
     '/instructions/quick-start': {
         type: 'article',
-        'zh-TW': { title: '快速上手：新增串流到自動排版 - MultiStream Hub', description: '第一次使用 MultiStream Hub？從貼上 Twitch / YouTube 網址新增直播開始，學會搜尋頻道、切換佈局與整合聊天室。' },
+        'zh-TW': { title: '快速上手：新增串流到自動排版 - MultiStream Hub', description: '第一次使用 MultiStream Hub？從貼上 Twitch / YouTube 網址新增直播開始，學會搜尋頻道、切換布局與整合聊天室。' },
         en: { title: 'Quick Start: From Adding Streams to Auto Layout - MultiStream Hub', description: 'New to MultiStream Hub? Add your first Twitch or YouTube stream from a URL, then learn channel search, layouts and integrated chat.' },
     },
     '/instructions/canvas': {
         type: 'article',
-        'zh-TW': { title: '畫布與佈局：自由拖曳多直播視窗 - MultiStream Hub', description: '認識 MultiStream Hub 的畫布工作區：自動排版、拖曳把手與四角縮放、拖到另一個視窗上互換，以及放大時鄰居自動讓位、關閉後空白自動填補。' },
+        'zh-TW': { title: '畫布與布局：自由拖曳多直播視窗 - MultiStream Hub', description: '認識 MultiStream Hub 的畫布工作區：自動排版、拖曳把手與四角縮放、拖到另一個視窗上互換，以及放大時鄰居自動讓位、關閉後空白自動填補。' },
         en: { title: 'Canvas & Layouts: Arrange Multiple Streams Freely - MultiStream Hub', description: 'Get to know the MultiStream Hub canvas: automatic layouts, a drag grip and four corner handles, swapping two windows by dropping one on the other, neighbours stepping aside as you enlarge, and gaps backfilled when you close a window.' },
     },
     '/instructions/search': {
@@ -116,12 +116,12 @@ export const ROUTE_META = {
     },
     '/instructions/dynamic-island': {
         type: 'article',
-        'zh-TW': { title: '動態島控制中心：佈局、媒體、收藏一站操作 - MultiStream Hub', description: '動態島是 MultiStream Hub 的控制中心：切換佈局、全域音量、收藏清單、全螢幕與清空畫布都在這裡。' },
+        'zh-TW': { title: '動態島控制中心：布局、媒體、收藏一站操作 - MultiStream Hub', description: '動態島是 MultiStream Hub 的控制中心：切換布局、全域音量、收藏清單、全螢幕與清空畫布都在這裡。' },
         en: { title: 'Dynamic Island Control Center: Layout, Media and Favorites - MultiStream Hub', description: 'The dynamic island is MultiStream Hub\'s control center: layouts, master volume, favorites, fullscreen and clear canvas.' },
     },
     '/instructions/favorites': {
         type: 'article',
-        'zh-TW': { title: '收藏管理：追蹤實況主、儲存常用組合與開台偵測 - MultiStream Hub', description: '把喜歡的實況主與常用佈局存起來，匯入 Twitch 追蹤清單，開台時立即得知並一鍵開啟。' },
+        'zh-TW': { title: '收藏管理：追蹤實況主、儲存常用組合與開台偵測 - MultiStream Hub', description: '把喜歡的實況主與常用布局存起來，匯入 Twitch 追蹤清單，開台時立即得知並一鍵開啟。' },
         en: { title: 'Favorites: Track Streamers, Save Layouts and Live Detection - MultiStream Hub', description: 'Save favorite streamers and layouts, import your Twitch follows, and get notified the moment they go live.' },
     },
     '/instructions/media': {
@@ -151,7 +151,7 @@ export const ROUTE_META = {
     },
     '/instructions/watch-multiple-twitch-streams': {
         type: 'article',
-        'zh-TW': { title: 'Twitch 多開教學：同時觀看多個直播與多視角（免費 MultiTwitch 替代方案） - MultiStream Hub', description: '免費 Twitch 多開、多視窗：把多個直播或選手視角並排同時觀看，輸入頻道名、選佈局、聊天室一起看，再把整組分享成一條連結。' },
+        'zh-TW': { title: 'Twitch 多開教學：同時觀看多個直播與多視角（免費 MultiTwitch 替代方案） - MultiStream Hub', description: '免費 Twitch 多開、多視窗：把多個直播或選手視角並排同時觀看，輸入頻道名、選布局、聊天室一起看，再把整組分享成一條連結。' },
         en: { title: 'Twitch Multiview: Watch Multiple Streams & POVs at Once (Free MultiTwitch Alternative) - MultiStream Hub', description: 'Free Twitch multiview: watch several Twitch streams or player POVs side by side, keep chat on screen, and share the whole line-up as one link.' },
     },
     '/instructions/watch-multiple-youtube-streams': {
@@ -179,7 +179,7 @@ export const ROUTE_META = {
         en: { title: 'Hsiung-Shao, Creator of MultiStream Hub', description: 'Meet Hsiung-Shao, the independent developer behind MultiStream Hub: why it was built, and how to reach or support him.' },
     },
     '/compare': {
-        'zh-TW': { title: 'MultiTwitch 替代方案比較：4 款多直播同時觀看工具', description: 'MultiStream Hub、MultiTwitch、TwitchTheater、Multistre.am 四款多直播工具比較：支援平台、同時路數、佈局、多聊天室、分享連結、手機版與價格。' },
+        'zh-TW': { title: 'MultiTwitch 替代方案比較：4 款多直播同時觀看工具', description: 'MultiStream Hub、MultiTwitch、TwitchTheater、Multistre.am 四款多直播工具比較：支援平台、同時路數、布局、多聊天室、分享連結、手機版與價格。' },
         en: { title: 'MultiTwitch Alternatives: 4 Multi-Stream Viewers Compared', description: 'MultiStream Hub vs MultiTwitch vs TwitchTheater vs Multistre.am: platforms, stream limits, layouts, multi-chat, share links, mobile support and price, side by side.' },
     },
     '/reports/taiwan-vtuber-streaming-hours': {

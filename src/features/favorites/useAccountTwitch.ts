@@ -11,17 +11,29 @@ import { markTwitchImportResume, takeTwitchImportResume } from './twitchImportRe
 /** none＝這個帳號沒有 Twitch（或沒登入）：改用匯入專用的 Twitch 連接 */
 export type AccountTwitch =
     | { kind: 'none' | 'loading' | 'upgrade' | 'mfa' | 'error' }
-    | { kind: 'ready'; token: string; userId: string; clientId: string; login: string };
+    | { kind: 'ready'; owner: string; token: string; userId: string; clientId: string; login: string };
+
+export type ReadyAccount = Extract<AccountTwitch, { kind: 'ready' }>;
 
 const FOLLOWS_SCOPE = 'user:read:follows';
 
 export async function authorizeFollows(): Promise<void> {
-    markTwitchImportResume();
+    markTwitchImportResume(useAuthStore.getState().user?.id ?? '');
     try {
         await signIn('twitch');
     } catch (e) {
         takeTwitchImportResume();
         throw e;
+    }
+}
+
+/** 面板開久了權杖會過期，用之前重取（還新鮮時直接用記憶體裡那份，不多打 API）；取不到就沿用手上的 */
+export async function followsToken(account: ReadyAccount): Promise<string> {
+    try {
+        const r = await fetchChatCredentials(await getAccessToken(), account.owner);
+        return r.kind === 'ok' ? r.creds.token : account.token;
+    } catch {
+        return account.token;
     }
 }
 
@@ -45,7 +57,7 @@ export function useAccountTwitch(enabled: boolean): { state: AccountTwitch; retr
             const info = await validateTwitchToken(r.creds.token);
             if (!info) return done({ kind: 'error' });
             if (!info.scopes.includes(FOLLOWS_SCOPE)) return done({ kind: 'upgrade' });
-            done({ kind: 'ready', token: r.creds.token, userId: info.userId, clientId: info.clientId, login: r.creds.login });
+            done({ kind: 'ready', owner: userId, token: r.creds.token, userId: info.userId, clientId: info.clientId, login: r.creds.login });
         } catch {
             done({ kind: 'error' });
         }

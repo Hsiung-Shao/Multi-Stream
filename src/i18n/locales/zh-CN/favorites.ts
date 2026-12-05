@@ -279,6 +279,7 @@ export default {
   'twitchImport.upgrade_desc': '授权一次就好，之后导入不用再登录。',
   'twitchImport.upgrade_btn': '授权读取关注列表',
   'twitchImport.auth_failed': '无法开始 Twitch 授权，请再试一次。',
+  'twitchImport.other_account': '现在登录的是另一个账号（{{name}}）：授权时 Twitch 用的是浏览器当前登录的账号。要回到原来的账号，请先在 twitch.tv 切换账号，再退出本站重新登录。',
   'twitchImport.load_failed': '读取关注列表失败。',
   'twitchImport.retry': '重试',
   'selectedCount': '已选择 {{count}} 项',

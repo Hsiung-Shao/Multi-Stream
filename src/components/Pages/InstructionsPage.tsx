@@ -515,7 +515,7 @@ export function InstructionsPage() {
                         img('island-save-canvas.webp', 1403, 994, tx('img.islandSaveCanvas.alt'), tx('img.islandSaveCanvas.cap')),
                         img('custom-layout-save.webp', 1600, 791, tx('img.customLayoutSave.alt'), tx('img.customLayoutSave.cap')),
                         img('custom-layout-saved.webp', 1600, 791, tx('img.customLayoutSaved.alt'), tx('img.customLayoutSaved.cap')),
-                        img('layout-manager.webp', 1068, 823, tx('img.layoutManager.alt'), tx('img.layoutManager.cap')),
+                        img('layout-manager.webp', 1024, 720, tx('img.layoutManager.alt'), tx('img.layoutManager.cap')),
                     ],
                 },
                 { id: 'layout-rules', heading: tx('features.canvas.layoutRules'), blocks: [{ type: 'p', text: tx('features.canvas.layoutRules.desc') }] },
@@ -656,14 +656,14 @@ export function InstructionsPage() {
                 {
                     id: 'add', heading: tx('features.favorites.add'), blocks: [
                         { type: 'p', text: tx('features.favorites.add.desc') },
-                        img('favorites-add-dialog.webp', 557, 546, tx('img.favoritesAddDialog.alt'), tx('img.favoritesAddDialog.cap')),
+                        img('favorites-add-dialog.webp', 520, 558, tx('img.favoritesAddDialog.alt'), tx('img.favoritesAddDialog.cap')),
                     ],
                 },
                 { id: 'import', heading: tx('features.favorites.import'), blocks: [{ type: 'callout', title: tx('features.favorites.proTip'), text: tx('features.favorites.import.desc') }] },
                 {
                     id: 'group', heading: tx('features.favorites.group'), blocks: [
                         { type: 'p', text: tx('features.favorites.group.desc') },
-                        img('favorites-manager.webp', 1031, 798, tx('img.favoritesManager.alt'), tx('img.favoritesManager.cap')),
+                        img('favorites-manager.webp', 1024, 720, tx('img.favoritesManager.alt'), tx('img.favoritesManager.cap')),
                     ],
                 },
                 {
