@@ -2,9 +2,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 // @ts-expect-error functions 目錄的 ESM JS 無型別宣告
 import { onRequestGet } from '../../functions/api/admin/songs.js';
+import { adminHeaders, stubAdminFetch } from '../helpers/adminAuth';
 
 const ENV = () => ({
-    ADMIN_API_TOKEN: 't',
     SUPABASE_URL: 'https://example.supabase.co',
     SUPABASE_SERVICE_ROLE_KEY: 'service-role-test',
 });
@@ -18,8 +18,7 @@ beforeEach(() => {
     calls = [];
     contentRange = '0-14/40';
     rows = [{ id: 'v1', video_id: 'dQw4w9WgXcQ', title: 'A', song_segments: [{ count: 7 }] }];
-    vi.stubGlobal(
-        'fetch',
+    stubAdminFetch(
         vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
             const url = String(input instanceof Request ? input.url : input);
             const headers = new Headers(input instanceof Request ? input.headers : init?.headers);
@@ -34,7 +33,7 @@ afterEach(() => {
 
 const list = (qs = '') =>
     onRequestGet({
-        request: new Request(`https://multistreaming.org/api/admin/songs${qs}`, { headers: { 'X-Admin-Token': 't' } }),
+        request: new Request(`https://multistreaming.org/api/admin/songs${qs}`, { headers: adminHeaders }),
         env: ENV(),
     });
 /** 打到 song_videos 的那次請求（網址先解碼，方便比對 order=created_at.desc,id.desc） */
@@ -97,7 +96,7 @@ describe('GET /api/admin/songs 列表分頁', () => {
         expect(calls).toHaveLength(0);
     });
     it('P5 頁碼超過總頁數（PostgREST 416）視為空頁並回總數，不當成錯誤', async () => {
-        (fetch as ReturnType<typeof vi.fn>).mockImplementation(async (input: string | URL | Request, init?: RequestInit) => {
+        stubAdminFetch(async (input: string | URL | Request, init?: RequestInit) => {
             const url = String(input instanceof Request ? input.url : input);
             calls.push({ url, headers: new Headers(input instanceof Request ? input.headers : init?.headers) });
             return new Response(JSON.stringify({ code: 'PGRST103', message: 'Requested range not satisfiable' }), {

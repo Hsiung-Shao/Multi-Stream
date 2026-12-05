@@ -26,6 +26,7 @@ import { onRequestPost as reportPost } from '../../functions/api/report.js';
 import { onRequestGet as adminContribGet, onRequestPost as adminContribPost, validateOverrides, resolveTwitchId } from '../../functions/api/admin/contributions.js';
 // @ts-expect-error functions 目錄的 ESM JS 無型別宣告
 import { onRequestPut as adminReportPut, onRequestPost as adminReportPost, buildApplyFields } from '../../functions/api/admin/reports.js';
+import { ADMIN_JWT, adminHeaders, stubAdminFetch } from '../helpers/adminAuth';
 
 const UC = 'UC' + 'a'.repeat(22);
 const VID = '11111111-1111-4111-8111-111111111111';
@@ -212,7 +213,6 @@ const ENV = () => ({
     ENFORCE_TURNSTILE: 'true',
     TURNSTILE_SECRET_KEY: 's',
     IP_HASH_SALT: 'salt',
-    ADMIN_API_TOKEN: 'admintoken',
 });
 
 beforeEach(() => {
@@ -223,7 +223,7 @@ beforeEach(() => {
         if (method === 'GET') return new Response('[]', { status: 200 });
         return new Response(JSON.stringify([{ id: 'new-id' }]), { status: 201 });
     };
-    vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+    stubAdminFetch(vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
         const url = String(input);
         const method = init?.method ?? 'GET';
         const body = init?.body && typeof init.body === 'string' && init.body.startsWith('{') || (typeof init?.body === 'string' && init.body.startsWith('[')) ? JSON.parse(init!.body as string) : init?.body ?? null;
@@ -352,8 +352,8 @@ describe('POST /api/report', () => {
 });
 
 describe('後台 API', () => {
-    const admin = (path: string, init: RequestInit = {}, token = 'admintoken') =>
-        new Request(`https://multistreaming.org${path}`, { ...init, headers: { 'Content-Type': 'application/json', 'X-Admin-Token': token, ...(init.headers || {}) } });
+    const admin = (path: string, init: RequestInit = {}, token = ADMIN_JWT) =>
+        new Request(`https://multistreaming.org${path}`, { ...init, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, ...(init.headers || {}) } });
 
     it('沒有 token 401', async () => {
         expect((await adminContribGet({ request: admin('/api/admin/contributions', {}, 'wrong'), env: ENV() })).status).toBe(401);
@@ -524,7 +524,7 @@ describe('補充資料（add_info）', () => {
 
     it('POST /api/admin/reports?action=apply：呼叫 RPC；RPC 錯誤碼轉成 HTTP 狀態', async () => {
         const admin = (path: string, body: unknown) =>
-            new Request(`https://multistreaming.org${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Admin-Token': 'admintoken' }, body: JSON.stringify(body) });
+            new Request(`https://multistreaming.org${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...adminHeaders }, body: JSON.stringify(body) });
         sb = (_m, path) => (path.startsWith('rpc/') ? new Response('{"vtuber_id":"v","slug":"s","applied":["x_url","bio"]}') : new Response('[]'));
         const ok = await adminReportPost({ request: admin(`/api/admin/reports?id=${VID}&action=apply`, { fields: { x: '@abc', bio: '' }, admin_notes: ' 已補 ' }), env: ENV() });
         expect(ok.status).toBe(200);

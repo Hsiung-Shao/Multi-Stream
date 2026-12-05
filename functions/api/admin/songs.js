@@ -1,6 +1,6 @@
 // Cloudflare Pages Function: Admin 歌曲播放清單（歌回影片＋歌曲片段）CRUD
 //
-// 全部以 ADMIN_API_TOKEN 驗證(X-Admin-Token header,見 lib/auth-helper.js gateAdmin)。
+// 驗證：管理者本人的登入權杖＋aal2，見 lib/auth-helper.js gateAdmin。
 //
 // GET    /api/admin/songs          → 列出所有歌回影片(含草稿),每支附 segment_count
 // GET    /api/admin/songs?id=xxx   → 單支影片＋其片段(依 start_seconds)
@@ -115,7 +115,7 @@ function withPerformers(seg) {
 
 export async function onRequestGet(context) {
     const { request, env } = context;
-    const gate = gateAdmin(request, env);
+    const gate = await gateAdmin(request, env);
     if (!gate.ok) return gate.response;
 
     const url = new URL(request.url);
@@ -170,7 +170,7 @@ export async function onRequestGet(context) {
 
 export async function onRequestPost(context) {
     const { request, env } = context;
-    const gate = gateAdmin(request, env);
+    const gate = await gateAdmin(request, env);
     if (!gate.ok) return gate.response;
 
     const parsed = await readJsonBody(request, MAX_BODY_BYTES);
@@ -195,7 +195,7 @@ export async function onRequestPost(context) {
 
 export async function onRequestPut(context) {
     const { request, env } = context;
-    const gate = gateAdmin(request, env);
+    const gate = await gateAdmin(request, env);
     if (!gate.ok) return gate.response;
 
     const url = new URL(request.url);
@@ -226,7 +226,7 @@ export async function onRequestPut(context) {
 
 export async function onRequestDelete(context) {
     const { request, env } = context;
-    const gate = gateAdmin(request, env);
+    const gate = await gateAdmin(request, env);
     if (!gate.ok) return gate.response;
 
     const url = new URL(request.url);

@@ -1,6 +1,6 @@
 // Cloudflare Pages Function: Admin 公告 CRUD
 //
-// 全部以 ADMIN_API_TOKEN 驗證(X-Admin-Token header,見 lib/auth-helper.js gateAdmin)。
+// 驗證：管理者本人的登入權杖＋aal2，見 lib/auth-helper.js gateAdmin。
 //
 // GET    /api/admin/announcements         → 列出所有 announcements(含 draft/archived)
 // POST   /api/admin/announcements         → 新增(body 全欄)
@@ -29,7 +29,7 @@ function parseIdFromQuery(url) {
 
 export async function onRequestGet(context) {
     const { request, env } = context;
-    const gate = gateAdmin(request, env);
+    const gate = await gateAdmin(request, env);
     if (!gate.ok) return gate.response;
 
     const url = new URL(request.url);
@@ -74,7 +74,7 @@ export async function onRequestGet(context) {
 
 export async function onRequestPost(context) {
     const { request, env } = context;
-    const gate = gateAdmin(request, env);
+    const gate = await gateAdmin(request, env);
     if (!gate.ok) return gate.response;
 
     const parsed = await readJsonBody(request, MAX_BODY_BYTES);
@@ -85,7 +85,7 @@ export async function onRequestPost(context) {
         return jsonResponse({ ok: false, error: built.error }, 400, request);
     }
 
-    // token 驗證無使用者身分,created_by 一律 null(欄位 nullable,見 ROADMAP)
+    // created_by 維持 null：欄位外鍵指向 auth.users 且沒有 on delete，寫入會讓該帳號日後刪不掉
     const row = { ...built.row, created_by: null };
     const res = await insert(env, 'announcements', row);
     if (!res.ok) {
@@ -107,7 +107,7 @@ export async function onRequestPost(context) {
 
 export async function onRequestPut(context) {
     const { request, env } = context;
-    const gate = gateAdmin(request, env);
+    const gate = await gateAdmin(request, env);
     if (!gate.ok) return gate.response;
 
     const url = new URL(request.url);
@@ -153,7 +153,7 @@ export async function onRequestPut(context) {
 
 export async function onRequestDelete(context) {
     const { request, env } = context;
-    const gate = gateAdmin(request, env);
+    const gate = await gateAdmin(request, env);
     if (!gate.ok) return gate.response;
 
     const url = new URL(request.url);

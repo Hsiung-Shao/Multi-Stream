@@ -1,10 +1,7 @@
-// 後台：VTuber 投稿審核與資料回報（/api/admin/contributions、/api/admin/reports，X-Admin-Token）
+// 後台：VTuber 投稿審核與資料回報（/api/admin/contributions、/api/admin/reports）
 
-import { useEffect } from 'react';
-import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { ADMIN_TOKEN_EVENT, ADMIN_TOKEN_STORAGE_KEY, apiFetch, ApiError, LIST_KEY as ANNOUNCEMENTS_KEY } from './useAdminAnnouncements';
-import { KNOWN_ISSUES_KEY } from './useAdminKnownIssues';
-import { SONG_SUBMISSIONS_KEY, SONG_VIDEOS_KEY } from './useAdminSongs';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { apiFetch, ApiError, GATE_ERRORS } from './useAdminAnnouncements';
 
 export interface ContributionPayload {
     name?: string;
@@ -117,34 +114,6 @@ export interface ApproveOverrides {
 const CONTRIB_KEY = 'admin-contributions';
 const REPORT_KEY = 'admin-reports';
 
-/** 換了 token 之後：用 X-Admin-Token 的分頁（公告、投稿、回報、已知問題、歌回）都重新讀（分頁都 forceMount，舊的 401 結果會一直留著） */
-export function invalidateAdminTokenQueries(qc: QueryClient): Promise<void> {
-    return Promise.all([CONTRIB_KEY, REPORT_KEY, ANNOUNCEMENTS_KEY, KNOWN_ISSUES_KEY, SONG_VIDEOS_KEY, SONG_SUBMISSIONS_KEY].map((k) => qc.invalidateQueries({ queryKey: [k] }))).then(() => undefined);
-}
-
-/** 後台頁掛一次：任一分頁設定或清除 token 時重新讀取（單一來源，避免每個分頁各自重抓） */
-export function useRefetchOnAdminTokenChange(): void {
-    const qc = useQueryClient();
-    useEffect(() => {
-        const onChange = () => void invalidateAdminTokenQueries(qc);
-        // 其他瀏覽器分頁改了 token：storage 事件（只看 token 這個 key）
-        const onStorage = (e: StorageEvent) => {
-            if (e.key === null || e.key === ADMIN_TOKEN_STORAGE_KEY) onChange();
-        };
-        window.addEventListener(ADMIN_TOKEN_EVENT, onChange);
-        window.addEventListener('storage', onStorage);
-        return () => {
-            window.removeEventListener(ADMIN_TOKEN_EVENT, onChange);
-            window.removeEventListener('storage', onStorage);
-        };
-    }, [qc]);
-}
-
-/** 401：token 沒設或錯了，要顯示輸入列 */
-export function isUnauthorized(err: unknown): boolean {
-    return err instanceof ApiError && err.status === 401;
-}
-
 export function useContributions(status: string) {
     return useQuery({
         queryKey: [CONTRIB_KEY, status],
@@ -221,8 +190,7 @@ export function useApplyReport() {
 
 const ERRORS: Record<string, string> = {
     request_timeout: '請求逾時（15 秒），請稍後再試',
-    unauthorized: 'Admin API Token 無效，請重新設定',
-    admin_not_configured: '後端尚未設定 ADMIN_API_TOKEN',
+    ...GATE_ERRORS,
     not_found: '找不到這筆資料（可能已被處理）',
     not_pending: '這筆已經審核過了',
     exists: '這個 YouTube 頻道已經在站上',
@@ -276,7 +244,7 @@ export function formatSubmissionError(err: unknown): string {
     if (err instanceof ApiError) {
         const code = err.payload?.error;
         if (typeof code === 'string' && ERRORS[code]) return ERRORS[code];
-        if (err.status === 401) return 'Admin API Token 無效或未設定';
+        if (err.status === 401) return GATE_ERRORS.unauthorized;
         return code || `操作失敗（HTTP ${err.status}）`;
     }
     return err instanceof Error ? err.message : '未知錯誤';

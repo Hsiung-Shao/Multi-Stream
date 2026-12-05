@@ -115,7 +115,6 @@ Cloudflare Pages Functions 讀根目錄的 `.dev.vars`（已加入 `.gitignore`�
 | `RATE_LIMIT_KV`（KV binding） | 投稿、回饋與查詢的限流計數 |
 | `TURNSTILE_SITE_KEY`、`TURNSTILE_SECRET_KEY`、`ENFORCE_TURNSTILE` | 投稿與回饋的機器人驗證 |
 | `IP_HASH_SALT` | 回報與投稿防灌水（只存雜湊，不存 IP） |
-| `ADMIN_API_TOKEN` | 站方後台 |
 
 資料庫 migration、Edge Functions 與本地 seed 都在 `supabase/` 底下，可以用 Supabase CLI 在本機起一套來測。
 

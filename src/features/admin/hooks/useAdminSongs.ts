@@ -1,11 +1,11 @@
 /**
  * 歌回（song_videos＋song_segments）後台 hooks — 對應 functions/api/admin/songs.js
  *
- * 與公告分頁共用 apiFetch（X-Admin-Token、15 秒逾時）。公開目錄 /api/songs/catalog 有 10 分鐘 edge 快取，
+ * 與公告分頁共用 apiFetch（登入權杖、15 秒逾時）。公開目錄 /api/songs/catalog 有 10 分鐘 edge 快取，
  * 發布後最晚約 10 分鐘才出現在 /songs。
  */
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { apiFetch, ApiError, formatAdminAnnouncementError } from './useAdminAnnouncements';
+import { apiFetch, ApiError, formatAdminAnnouncementError, noRetryWhenDenied } from './useAdminAnnouncements';
 import type { SegmentIssueCode } from '../../songs/lib/segmentValidation';
 
 export const SONG_VIDEOS_KEY = 'admin-song-videos';
@@ -125,8 +125,6 @@ export function segmentIssuesFromError(err: unknown): { index: number; code: Seg
     );
 }
 
-export const noRetryOn401 = (count: number, err: unknown) => !(err instanceof ApiError && err.status === 401) && count < 3;
-
 /** 列表每頁筆數（後端只接受這幾種，見 functions/api/admin/songs.js 的 PAGE_SIZES） */
 export const SONG_PAGE_SIZES = [15, 25, 50, 100] as const;
 export type SongPageSize = (typeof SONG_PAGE_SIZES)[number];
@@ -154,7 +152,7 @@ export function useAdminSongVideos(params: SongVideoListParams) {
         // 換頁時先留著上一頁，避免表格閃成「載入中」
         placeholderData: keepPreviousData,
         staleTime: 30_000,
-        retry: noRetryOn401,
+        retry: noRetryWhenDenied,
     });
 }
 
@@ -167,7 +165,7 @@ export function useAdminSongVideo(id: string | null) {
             return { video: data.video, segments: data.segments ?? [] };
         },
         staleTime: 0,
-        retry: noRetryOn401,
+        retry: noRetryWhenDenied,
     });
 }
 
@@ -251,7 +249,7 @@ export function useAdminSongSubmissions() {
             return data.submissions ?? [];
         },
         staleTime: 30_000,
-        retry: noRetryOn401,
+        retry: noRetryWhenDenied,
     });
 }
 

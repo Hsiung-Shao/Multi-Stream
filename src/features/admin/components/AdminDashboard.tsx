@@ -21,11 +21,9 @@ import { ContributionsTab } from './ContributionsTab';
 import { ReportsTab } from './ReportsTab';
 import { KnownIssuesTab } from './KnownIssuesTab';
 import { AdminSongsTab } from './AdminSongsTab';
-import { useRefetchOnAdminTokenChange } from '../hooks/useAdminSubmissions';
 
 export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
     const queryClient = useQueryClient();
-    useRefetchOnAdminTokenChange();
     // 受控：歌回分頁要知道自己是否顯示中（forceMount 下 YouTube 播放器只能在顯示時掛載）
     const [tab, setTab] = useState('overview');
     const [jump, setJump] = useState<FeedbackJump | null>(null);

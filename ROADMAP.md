@@ -25,17 +25,10 @@
 
 - **使用者端(完整移植)**:`src/features/announcements/*`(Toast / PollModal / SurveyChip / Provider / api / deviceId / storage / types),已掛載於 `App.tsx` 與 `MobileApp.tsx`。匿名以 `deviceId` 回應,登入則帶 token。
 - **後端**:`functions/api/announcements/{active,respond,[id]/results}.js` + `functions/lib/announcements.js`(+ 共用 `cors`/`rate-limit`/`supabase-server`/`logger`/`auth-helper`)。全走 `service_role`。
-- **admin 簡易保護(已去除 2FA 耦合)**:`functions/api/admin/announcements.js` 與 `.../[id]/responses.js` 的身份檢查由 `requireAdminTrust`(aal2)**改為 `ADMIN_API_TOKEN`**(`X-Admin-Token` header)。`created_by` 改為 `null`(欄位本就 nullable)。**未動帳號系統 / 2FA / DB RLS。**
+- **admin 保護**:管理 API 一律要管理者本人的登入權杖(`Authorization: Bearer`)、aal2、`user_profiles.trust_level='admin'`(`functions/lib/auth-helper.js` 的 `gateAdmin`)。2026-12 起移除靜態密鑰 `ADMIN_API_TOKEN`。
 - **i18n**:`announcements` namespace 已註冊(5 語系暫指向 zh-TW 版,見「待補」)。
 
-**發布公告用法(admin)**:
-1. 在 Cloudflare Pages 設環境變數 `ADMIN_API_TOKEN`(自訂強隨機字串)。
-2. `POST /api/admin/announcements`,header `X-Admin-Token: <token>`、`Content-Type: application/json`,body 例:
-   ```json
-   { "type": "poll", "title": "你最想看哪種聯動?", "status": "published",
-     "payload": { "multi_select": false, "options": [{"id":"a","label":"音樂"},{"id":"b","label":"遊戲"}] } }
-   ```
-   `type` ∈ `announcement | poll | survey`。
+**發布公告用法(admin)**:管理者登入 `/admin`(需兩步驟驗證),在「公告」分頁新增。`type` ∈ `announcement | poll | survey`。
 
 ### A2. YouTube 頻道離線資料庫
 **狀態:前端整合已驗證;寫入端到端待部署 preview 驗證。**
@@ -48,13 +41,12 @@
 | 變數 | 用途 | 必要 |
 |---|---|---|
 | `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` | announcements + youtube 後端寫入 | ✅ |
-| `ADMIN_API_TOKEN` | admin 發布公告保護 | ✅(發布時) |
 | `RATE_LIMIT_KV` | respond 防濫用(fail-open) | 選用 |
 
 ### 驗證狀態
 - ✅ 本機 `npm run dev` 啟動成功;移植/修改檔案 `tsc --noEmit` 零錯誤(全專案 235 個為 main 既有問題,與本次無關)。
 - ✅ 首頁載入正常、`AnnouncementsProvider` 掛載運作、API 不存在時 fail-open 不崩潰、UI 渲染正常。
-- ⬜ **待部署 preview**:設好上述 env 後,驗證公告 toast/poll/survey 顯示與回應、`cache-channel` 寫入 `youtube_channels`、admin token 發布。
+- ⬜ **待部署 preview**:設好上述 env 後,驗證公告 toast/poll/survey 顯示與回應、`cache-channel` 寫入 `youtube_channels`、管理者發布。
 
 ---
 
@@ -128,7 +120,7 @@
 
 ## 跨階段待辦
 - **i18n 翻譯**:`announcements` 目前 5 語系共用 zh-TW;後續補 zh-CN / en / ja / ko 翻譯(`src/i18n/locales/<lang>/announcements.ts` + `i18n.ts` 指向各自版本)。
-- **admin 後台 UI**:✅ 已移植公告管理介面 — `AdminDashboard` 新增「推送公告」tab(列表 / 新增 / 編輯 / 刪除 / 查看投票問卷結果)。認證用 `X-Admin-Token`:admin 在公告分頁頂部輸入一次 `ADMIN_API_TOKEN`,存 localStorage(`ms_admin_api_token`)。注意 admin 進 dashboard 仍走既有 Supabase 帳密登入,公告 API 另用 token(雙重認證,簡易保護取捨)。
+- **admin 後台 UI**:✅ 已移植公告管理介面 — `AdminDashboard` 新增「推送公告」tab(列表 / 新增 / 編輯 / 刪除 / 查看投票問卷結果)。認證沿用後台的 Supabase 登入(aal2),不另外輸入密鑰。
 - **部署 preview 端到端驗證**:Phase A 兩功能需在 Cloudflare Pages preview 設好 env 後完成最終驗證。
 
 ---
@@ -137,7 +129,7 @@
 | Phase | 功能 | 狀態 |
 |---|---|---|
 | A1 | 通知推送(投票/意見/公告) | ✅ 已移植,待 preview 驗證 |
-| A1+ | admin 公告管理 UI(X-Admin-Token 認證) | ✅ 已移植,待 preview 驗證 |
+| A1+ | admin 公告管理 UI(管理者登入 + aal2) | ✅ 已移植,待 preview 驗證 |
 | A2 | YouTube 頻道離線資料庫 | ✅ 已移植,待 preview 驗證 |
 | B | UI 重新設計(首頁/收藏/動態島) | ✅ 已移植,待 preview 驗證 |
 | C | 短暫播放回復(10 分鐘詢問恢復) | ✅ 已實作,待 preview 驗證 |

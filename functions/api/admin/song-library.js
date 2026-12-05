@@ -1,6 +1,6 @@
 // Cloudflare Pages Function: Admin 歌曲整理（歌曲本體 songs 的搜尋／合併／拆開／改名／配對）
 //
-// 全部以 ADMIN_API_TOKEN 驗證(X-Admin-Token header,見 lib/auth-helper.js gateAdmin),回應一律 no-store。
+// 驗證：管理者本人的登入權杖＋aal2，見 lib/auth-helper.js gateAdmin；回應一律 no-store。
 // 每個請求只打一次 RPC(單一交易、單一 subrequest);驗證失敗(400)不會發出任何 DB 請求。
 //
 // GET  /api/admin/song-library?q=xxx            → rpc admin_search_songs(p_query, p_limit)
@@ -85,7 +85,7 @@ async function respond(context, fn, args) {
 
 export async function onRequestGet(context) {
     const { request } = context;
-    const gate = gateAdmin(request, context.env);
+    const gate = await gateAdmin(request, context.env);
     if (!gate.ok) return gate.response;
 
     const params = new URL(request.url).searchParams;
@@ -117,7 +117,7 @@ const PARSERS = {
 
 export async function onRequestPost(context) {
     const { request, env } = context;
-    const gate = gateAdmin(request, env);
+    const gate = await gateAdmin(request, env);
     if (!gate.ok) return gate.response;
 
     const action = new URL(request.url).searchParams.get('action');

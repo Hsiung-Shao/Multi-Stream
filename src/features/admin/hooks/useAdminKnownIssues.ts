@@ -1,10 +1,10 @@
 /**
  * 已知問題（known_issues）後台 hooks — 對應 functions/api/admin/known-issues.js
  *
- * 與公告分頁共用 apiFetch（X-Admin-Token、15 秒逾時）。公開頁 /status 有 60 秒 edge 快取，改完約 1～2 分鐘才看得到。
+ * 與公告分頁共用 apiFetch（登入權杖、15 秒逾時）。公開頁 /status 有 60 秒 edge 快取，改完約 1～2 分鐘才看得到。
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { apiFetch, ApiError, formatAdminAnnouncementError } from './useAdminAnnouncements';
+import { apiFetch, ApiError, formatAdminAnnouncementError, noRetryWhenDenied } from './useAdminAnnouncements';
 import type { IssueArea, IssueStatus, KnownIssue } from '../../status/api';
 
 export const KNOWN_ISSUES_KEY = 'admin-known-issues';
@@ -72,7 +72,7 @@ export function useAdminKnownIssues() {
             return data.issues ?? [];
         },
         staleTime: 30_000,
-        retry: (count, err) => !(err instanceof ApiError && err.status === 401) && count < 3,
+        retry: noRetryWhenDenied,
     });
 }
 

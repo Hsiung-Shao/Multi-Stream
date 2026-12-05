@@ -44,7 +44,6 @@ export const PRESERVED_KEYS = [
     'brave_twitch_dismissed',                // 「不再提醒」（補）
     'canvas_tour_done',                      // 畫布導覽已看過／略過（補）
     'canvas_tour_intro_done',
-    'ms_admin_api_token',                    // 後台登入（補）
     'schedule-filters-v1',                   // 週表篩選條件（v3.6.0）
     'schedule-roster-collapsed',             // 週表名冊收合（v3.6.0）
     'song-playlists',                        // 歌曲播放清單的自訂歌單（zustand persist；刪掉使用者整理的歌單就沒了）
@@ -54,7 +53,19 @@ export const PRESERVED_KEYS = [
     'controlPanelCollapsed',
 ];
 
+/** 舊版後台把永久有效的管理密鑰存在這個 key；後台已改用登入權杖，每次載入都清掉殘留 */
+const LEGACY_ADMIN_TOKEN_KEY = 'ms_admin_api_token';
+
+export const purgeLegacyAdminToken = () => {
+    try {
+        localStorage.removeItem(LEGACY_ADMIN_TOKEN_KEY);
+    } catch {
+        /* localStorage 不可用 */
+    }
+};
+
 export const checkAppVersion = () => {
+    purgeLegacyAdminToken();
     try {
         const currentVersion = __APP_VERSION__;
         const storedVersion = localStorage.getItem('app_version');

@@ -26,6 +26,15 @@ describe('checkAppVersion 保留登入與同步快照', () => {
         Object.defineProperty(window, 'location', { value: originalLocation, configurable: true });
     });
 
+    it.each(['0.0.1-old', __APP_VERSION__])('舊版後台存的管理密鑰每次載入都清掉（已存版本 %s）', (version) => {
+        localStorage.setItem('app_version', version);
+        localStorage.setItem('ms_admin_api_token', 'secret');
+
+        checkAppVersion();
+
+        expect(localStorage.getItem('ms_admin_api_token')).toBeNull();
+    });
+
     it('V1 改版號不清登入與同步快照，其他非白名單鍵照清', () => {
         localStorage.setItem('app_version', '0.0.1-old');
         localStorage.setItem('sb-abcdefg-auth-token', '{"access_token":"x"}');

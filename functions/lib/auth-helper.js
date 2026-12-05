@@ -12,6 +12,8 @@
 // 對 anti-spam 投稿場景完全可接受。
 
 import { jsonResponse } from './cors.js';
+import { select } from './supabase-server.js';
+import { logError } from './logger.js';
 
 /**
  * 從 JWT payload base64 解出 aal(不驗章 — 呼叫端 已經/將要 走 Supabase Auth REST 驗章)
@@ -84,22 +86,35 @@ export async function getSignedInUserId(request, env) {
 }
 
 /**
- * Admin API 簡易 gate:用 ADMIN_API_TOKEN 環境變數驗證(X-Admin-Token header)。
- * 不接帳號系統 / 2FA(見 ROADMAP);所有寫入仍以 service_role 進行(繞過 RLS)。
+ * 管理 API gate：管理者本人的 Supabase JWT（Authorization: Bearer）＋aal2＋user_profiles.trust_level='admin'，
+ * 標準與資料庫 private.is_admin() 一致。管理端點以 service_role 寫入（繞過 RLS），這裡是唯一的把關。
+ *
+ * 401 unauthorized：沒帶 token 或 Supabase 驗不過
+ * 403 mfa_required：還沒通過兩步驟驗證（aal1）
+ * 403 forbidden：不是管理者
+ * 502 upstream：查不到身分資料（不放行）
+ * 503 admin_not_configured：後端缺 Supabase 環境變數
  *
  * @param {Request} request
  * @param {Object} env
- * @returns {{ ok: true } | { ok: false, response: Response }}
+ * @returns {Promise<{ ok: true, userId: string } | { ok: false, response: Response }>}
  */
-export function gateAdmin(request, env) {
-    const expected = env?.ADMIN_API_TOKEN;
-    if (!expected) {
-        // 後端未設定 token → 安全預設為拒絕
-        return { ok: false, response: jsonResponse({ ok: false, error: 'admin_not_configured' }, 503, request) };
+export async function gateAdmin(request, env) {
+    const deny = (error, status) => ({
+        ok: false,
+        response: jsonResponse({ ok: false, error }, status, request, { 'Cache-Control': 'no-store' }),
+    });
+    if (!env?.SUPABASE_URL || !env?.SUPABASE_SERVICE_ROLE_KEY) return deny('admin_not_configured', 503);
+
+    const { userId, verified, aal } = await getUserIdFromRequest(request, env);
+    if (!verified || !userId) return deny('unauthorized', 401);
+    if (aal !== 'aal2') return deny('mfa_required', 403);
+
+    const res = await select(env, `user_profiles?supabase_auth_id=eq.${encodeURIComponent(userId)}&select=trust_level&limit=1`);
+    if (!res.ok) {
+        await logError(env, 'admin-gate', 'profile lookup failed', { metadata: { status: res.status, error: res.error?.slice(0, 300) } });
+        return deny('upstream', 502);
     }
-    const provided = request.headers.get('X-Admin-Token') || '';
-    if (provided.length !== expected.length || provided !== expected) {
-        return { ok: false, response: jsonResponse({ ok: false, error: 'unauthorized' }, 401, request) };
-    }
-    return { ok: true };
+    if (res.data?.[0]?.trust_level !== 'admin') return deny('forbidden', 403);
+    return { ok: true, userId };
 }

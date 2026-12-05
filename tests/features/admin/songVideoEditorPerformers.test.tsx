@@ -6,6 +6,10 @@ import i18n from '../../../src/i18n/i18n';
 import { SongVideoEditor } from '../../../src/features/admin/components/SongVideoEditor';
 import { resetRestConfigCache } from '../../../src/features/schedule/restClient';
 
+vi.mock('../../../src/lib/supabase', () => ({
+    getSupabase: async () => ({ auth: { getSession: async () => ({ data: { session: { access_token: 'tok' } } }) } }),
+}));
+
 vi.mock('../../../src/utils/apiLoader', () => ({ apiLoader: { loadYouTubePlayerApi: vi.fn(async () => undefined) } }));
 
 const VID = '11111111-1111-4111-8111-111111111111';
@@ -34,7 +38,6 @@ beforeAll(async () => {
 beforeEach(() => {
     resetRestConfigCache();
     calls = [];
-    localStorage.setItem('ms_admin_api_token', 'tok');
     videoRecord = {
         id: VID, video_id: VIDEO, title: '歌回標題', vtuber_id: OWNER, streamed_at: '2026-10-01T12:00:00Z',
         duration_seconds: 5400, status: 'draft', created_at: '2026-10-01T00:00:00Z', updated_at: '2026-10-01T00:00:00Z',

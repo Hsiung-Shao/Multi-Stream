@@ -14,6 +14,10 @@ import { KnownIssueEditDialog } from '../../src/features/admin/components/KnownI
 import { KnownIssuesTab } from '../../src/features/admin/components/KnownIssuesTab';
 import { FeedbackDetail } from '../../src/features/admin/components/FeedbackDetail';
 
+vi.mock('../../src/lib/supabase', () => ({
+    getSupabase: async () => ({ auth: { getSession: async () => ({ data: { session: { access_token: 'tok' } } }) } }),
+}));
+
 type Call = { url: string; method: string; body: unknown };
 let calls: Call[] = [];
 let respond: (url: string, method: string) => Response | Promise<Response>;
@@ -40,7 +44,6 @@ function wrap(ui: React.ReactNode) {
 
 beforeEach(() => {
     calls = [];
-    localStorage.setItem('ms_admin_api_token', 'tok');
     respond = () => ok({});
     vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit = {}) => {
         const method = init.method ?? 'GET';

@@ -1,14 +1,13 @@
 // 推送公告 Tab — 列表 + 編輯 / 刪除 / 查看結果
 //
 // 注意:
-// - 所有 admin 動作（建立 / 編輯 / 刪除）都由後端 ADMIN_API_TOKEN（X-Admin-Token）把關，前端只負責 UI。
+// - 所有 admin 動作（建立 / 編輯 / 刪除）都由後端 gateAdmin 把關，前端只負責 UI。
 // - 編輯「已 published」公告會跳二次確認（避免 user 已看過的內容被改動）。
 // - 刪除有 CASCADE 風險（會清掉所有 responses），跳二次確認。
 
 import { useState } from 'react';
-import { Megaphone, Plus, Pencil, Trash2, BarChart3, Loader2, AlertTriangle, Inbox, KeyRound, Check } from 'lucide-react';
+import { Megaphone, Plus, Pencil, Trash2, BarChart3, Loader2, AlertTriangle, Inbox } from 'lucide-react';
 import { Button } from '../../../components/ui/button';
-import { Input } from '../../../components/ui/input';
 import { Badge } from '../../../components/ui/badge';
 import { Skeleton } from '../../../components/ui/skeleton';
 import {
@@ -33,11 +32,9 @@ import {
     useAdminAnnouncements,
     useDeleteAnnouncement,
     formatAdminAnnouncementError,
-    setAdminToken,
-    clearAdminToken,
+    isAccessDenied,
     type AnnouncementRecord,
 } from '../hooks/useAdminAnnouncements';
-import { useAdminTokenPresent } from './AdminTokenInline';
 import { AnnouncementEditDialog } from './AnnouncementEditDialog';
 import { AnnouncementResultsDialog } from './AnnouncementResultsDialog';
 
@@ -92,22 +89,6 @@ export function AnnouncementsTab() {
 
     const [deleteTarget, setDeleteTarget] = useState<AnnouncementRecord | null>(null);
 
-    // 公告 API Token(後端 ADMIN_API_TOKEN 簡易保護;admin 輸入一次,存 localStorage)
-    const [tokenInput, setTokenInput] = useState('');
-    // 與投稿、回報分頁共用：任一分頁設定或清除 token 都會同步；重新讀取由 AdminDashboard 統一處理
-    const hasToken = useAdminTokenPresent();
-
-    const handleSaveToken = () => {
-        const t = tokenInput.trim();
-        if (!t) return;
-        setAdminToken(t);
-        setTokenInput('');
-    };
-
-    const handleResetToken = () => {
-        clearAdminToken();
-    };
-
     const handleCreate = () => {
         setEditTarget(null);
         setEditOpen(true);
@@ -135,44 +116,6 @@ export function AnnouncementsTab() {
 
     return (
         <div className="space-y-4">
-            {/* Admin API Token 設定列 */}
-            <div className="flex items-center gap-2 px-4 py-3 rounded-lg border border-border bg-card">
-                <KeyRound className="w-4 h-4 text-muted-foreground shrink-0" />
-                {hasToken ? (
-                    <>
-                        <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                        <span className="text-[13px] text-foreground">已設定公告 API Token</span>
-                        <button
-                            onClick={handleResetToken}
-                            className="ml-auto text-[12px] text-muted-foreground hover:text-foreground underline transition-colors"
-                        >
-                            重設
-                        </button>
-                    </>
-                ) : (
-                    <>
-                        <span className="text-[13px] text-muted-foreground shrink-0">公告 API Token:</span>
-                        <Input
-                            type="password"
-                            value={tokenInput}
-                            onChange={(e) => setTokenInput(e.target.value)}
-                            onKeyDown={(e) => { if (e.key === 'Enter') handleSaveToken(); }}
-                            placeholder="輸入 ADMIN_API_TOKEN"
-                            className="h-8 max-w-xs text-[13px]"
-                        />
-                        <Button
-                            size="sm"
-                            variant="secondary"
-                            onClick={handleSaveToken}
-                            disabled={!tokenInput.trim()}
-                            className="h-8 text-xs"
-                        >
-                            儲存
-                        </Button>
-                    </>
-                )}
-            </div>
-
             {/* Header row */}
             <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
@@ -184,7 +127,7 @@ export function AnnouncementsTab() {
                 <Button
                     size="sm"
                     onClick={handleCreate}
-                    disabled={!hasToken}
+                    disabled={isAccessDenied(error)}
                     className="gap-1.5 text-xs h-8"
                 >
                     <Plus className="w-3.5 h-3.5" />

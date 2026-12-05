@@ -6,6 +6,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import i18n from '../../../src/i18n/i18n';
 import { AdminSongLibrary } from '../../../src/features/admin/components/AdminSongLibrary';
 
+vi.mock('../../../src/lib/supabase', () => ({
+    getSupabase: async () => ({ auth: { getSession: async () => ({ data: { session: { access_token: 'tok' } } }) } }),
+}));
+
 const SEG1 = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const SEG2 = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const SEG3 = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
@@ -45,7 +49,6 @@ beforeAll(async () => {
 
 beforeEach(() => {
     calls = [];
-    localStorage.setItem('ms_admin_api_token', 'tok');
     source = brief(1, '來源歌', '原唱甲', 3);
     target = brief(2, '目標歌', '原唱乙', 5);
     postResponse = () => json({ ok: true, data: {} });

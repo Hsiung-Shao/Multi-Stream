@@ -1,4 +1,4 @@
-// Admin：VTuber 投稿審核（ADMIN_API_TOKEN，見 lib/auth-helper.js gateAdmin）
+// Admin：VTuber 投稿審核（管理者本人的登入權杖＋aal2，見 lib/auth-helper.js gateAdmin）
 //
 // GET  /api/admin/contributions?status=pending|approved|rejected|all&limit=  → 列表（不含 ip_hash）
 // POST /api/admin/contributions?id=<uuid>&action=approve  body: { overrides }  → 呼叫 approve_vtuber_contribution（單一交易）
@@ -49,7 +49,7 @@ const RPC_ERRORS = {
 
 export async function onRequestGet(context) {
     const { request, env } = context;
-    const gate = gateAdmin(request, env);
+    const gate = await gateAdmin(request, env);
     if (!gate.ok) return gate.response;
 
     const url = new URL(request.url);
@@ -66,7 +66,7 @@ export async function onRequestGet(context) {
 
 export async function onRequestPost(context, deps = {}) {
     const { request, env } = context;
-    const gate = gateAdmin(request, env);
+    const gate = await gateAdmin(request, env);
     if (!gate.ok) return gate.response;
 
     const url = new URL(request.url);
@@ -117,7 +117,8 @@ export async function onRequestPost(context, deps = {}) {
         }
         if (!res.data?.length) return jsonResponse({ ok: false, error: 'not_pending' }, 409, request);
         const audit = await insert(env, 'admin_actions', {
-            actor: 'admin_token',
+            admin_user_id: gate.userId,
+            actor: 'admin',
             action_type: 'review_vtuber_contribution',
             target_id: id,
             decision: 'reject',
