@@ -371,6 +371,19 @@ describe('統計 record 的呼叫時機', () => {
     });
 });
 
+describe('舊資料頂著（stale）時只短暫快取', () => {
+    const deps = (over: Record<string, unknown>) => ({ resolve: vi.fn(async () => found([], [], over)), avatar: vi.fn(async () => null), record: vi.fn(), cache: null });
+    it('嵌入頁與週表圖', async () => {
+        for (const handle of [handleEmbed, handleCard]) {
+            const stale = await handle(ctx('taione'), deps({ stale: true }));
+            expect(stale.status).toBe(200);
+            expect(stale.headers.get('Cache-Control')).toContain(`max-age=${EMBED_ERROR_TTL_S}`);
+            const fresh = await handle(ctx('taione'), deps({}));
+            expect(fresh.headers.get('Cache-Control')).toContain(`max-age=${EMBED_CACHE_TTL_S}`);
+        }
+    });
+});
+
 describe('card 快取', () => {
     it('第二次相同請求命中快取，resolve 只被呼叫一次', async () => {
         const store = new Map<string, Response>();

@@ -245,6 +245,30 @@ export function buildSnapshot(
 
 /** 距上次上傳達這麼多分鐘就算資料沒變也重傳一次（generated_at 至多這麼舊；指紋不含 generated_at） */
 export const SNAPSHOT_FORCE_MINUTES = 60;
+/**
+ * 資料有變也最快隔這麼久才重建上傳（出口流量：每次重建要把約 1 MB 的來源讀出來）。
+ * 排程只有 schedule-live（:00／:20／:40）與 heavy（:02）會發布，所以實際是約 40 分鐘一次、一天約 36 次。
+ * 設成 20 以下＝每輪都可發布（約每 20 分鐘）。
+ */
+export const SNAPSHOT_MIN_MINUTES = 30;
+
+/** 距上次成功發布是否未滿 SNAPSHOT_MIN_MINUTES；查不到就當不是（照常走指紋檢查） */
+async function publishedRecently(db: Db, now: number): Promise<boolean> {
+  try {
+    const rows = await db.select<{ last_run_stats: { fingerprint?: string; checked_at?: string } | null }>(
+      'cron_shard_state',
+      'select=last_run_stats&job_name=eq.snapshot&limit=1',
+    );
+    const mark = rows[0]?.last_run_stats;
+    // 沒發布過，或較舊的一輪晚到把指紋作廢了（schedule_snapshot_mark）：要立刻重傳
+    if (!mark?.fingerprint) return false;
+    // 取絕對值：兩支排程重疊時對方的時間可能比本輪晚一點；差很遠的壞值不能永遠擋住發布
+    return Math.abs(now - Date.parse(mark.checked_at ?? '')) < SNAPSHOT_MIN_MINUTES * 60_000;
+  } catch (e) {
+    console.warn(`snapshot mark read: ${e instanceof Error ? e.message : 'error'}`);
+    return false;
+  }
+}
 
 interface SnapshotCheck {
   changed: boolean;
@@ -266,7 +290,7 @@ interface SnapshotSource {
 }
 
 /**
- * 從資料庫組 snapshot 並上傳；回傳位元組數，資料沒變（跳過上傳）時回 0。
+ * 從資料庫組 snapshot 並上傳；回傳位元組數，跳過上傳（資料沒變、或剛發布過）時回 0。
  *
  * 出口流量（2026-10-09）：一天約 240 輪，原本每輪都把全部場次、實況主、團體讀回來重組上傳。改成：
  *   1. schedule_snapshot_check：資料庫端算 buildSnapshot 輸入的指紋（範圍與欄位見 migration 20261009120000、20261009130000）。
@@ -278,6 +302,7 @@ interface SnapshotSource {
  * 改 buildSnapshot 用到的欄位或時間窗，要同步改 migration 裡 schedule_snapshot_check 的指紋範圍。
  */
 export async function publishSnapshot(db: Db, now: number, heavyRefreshedAt: string | null): Promise<number> {
+  if (await publishedRecently(db, now)) return 0;
   const sinceIso = new Date(now - RECENT_WINDOW_HOURS * 3_600_000).toISOString();
   const check = await db.rpc<SnapshotCheck>('schedule_snapshot_check', {
     p_now: new Date(now).toISOString(),

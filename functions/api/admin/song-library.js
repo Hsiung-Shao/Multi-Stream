@@ -15,6 +15,7 @@
 
 import { jsonResponse, handleOptions, readJsonBody } from '../../lib/cors.js';
 import { rpc } from '../../lib/supabase-server.js';
+import { purgeCatalogCache } from '../../lib/song-catalog-cache.js';
 import { gateAdmin } from '../../lib/auth-helper.js';
 import { logError, logWarn } from '../../lib/logger.js';
 import {
@@ -75,9 +76,11 @@ async function callRpc(context, fn, args) {
     return { response: jsonResponse({ ok: false, error: 'library_failed' }, 500, request) };
 }
 
-async function respond(context, fn, args) {
+/** writes＝這支 RPC 會改到歌回目錄的內容，成功後讓目錄快取失效 */
+async function respond(context, fn, args, { writes = false } = {}) {
     const out = await callRpc(context, fn, args);
     if (out.response) return out.response;
+    if (writes) purgeCatalogCache(context);
     return jsonResponse({ ok: true, data: out.data }, 200, context.request, NO_STORE);
 }
 
@@ -137,6 +140,7 @@ export async function onRequestPost(context) {
             p_allow_artist_mismatch: v.allowArtistMismatch,
         });
         if (out.response) return out.response;
+        purgeCatalogCache(context);
         // 合併會把片段與鍵搬到 target、刪掉 source;留下搬動清單,出事時可手動還原
         const done = context.waitUntil ? (p) => context.waitUntil(p) : (p) => void p;
         done(
@@ -152,9 +156,9 @@ export async function onRequestPost(context) {
         );
         return jsonResponse({ ok: true, data: out.data }, 200, request, NO_STORE);
     }
-    if (action === 'split') return respond(context, 'admin_split_segment', { p_segment_id: v.segmentId });
+    if (action === 'split') return respond(context, 'admin_split_segment', { p_segment_id: v.segmentId }, { writes: true });
     if (action === 'rename') {
-        return respond(context, 'admin_rename_song', { p_song_id: v.id, p_title: v.title, p_artist: v.artist });
+        return respond(context, 'admin_rename_song', { p_song_id: v.id, p_title: v.title, p_artist: v.artist }, { writes: true });
     }
     return respond(context, 'admin_match_songs', { p_items: v.items });
 }

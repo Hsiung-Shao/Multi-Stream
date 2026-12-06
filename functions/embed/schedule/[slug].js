@@ -16,7 +16,7 @@ export async function handleEmbed(context, deps = {}) {
     const opts = parseEmbedOptions(url.searchParams);
     const t = EMBED_TEXT[opts.lang] ?? EMBED_TEXT.en;
     const raw = typeof params?.slug === 'string' ? params.slug : '';
-    const person = await resolve(env, `/schedule/${raw}`);
+    const person = await resolve(env, `/schedule/${raw}`, undefined, undefined, undefined, { waitUntil: context.waitUntil?.bind(context) });
     if (person.kind === 'redirect') {
         return Response.redirect(url.origin + person.location.replace('/schedule/', '/embed/schedule/') + url.search, 301);
     }
@@ -25,7 +25,8 @@ export async function handleEmbed(context, deps = {}) {
     const slug = raw.toLowerCase();
     const stat = record({ request, env, kind: 'person', slug });
     if (context.waitUntil) context.waitUntil(stat);
-    return html(renderEmbedHtml(personSubject(person, slug), opts), 200, EMBED_CACHE_TTL_S);
+    // stale＝資料庫查不到、拿舊資料頂著：和錯誤一樣只短暫快取，恢復後盡快換新
+    return html(renderEmbedHtml(personSubject(person, slug), opts), 200, person.stale ? EMBED_ERROR_TTL_S : EMBED_CACHE_TTL_S);
 }
 
 export const onRequestGet = (context) => handleEmbed(context);

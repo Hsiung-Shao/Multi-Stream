@@ -254,10 +254,33 @@ describe('T7／T8 snapshot 指紋', () => {
       return empty(200);
     });
     const bytes = await publishSnapshot(db, NOW, null);
-    expect(calls).toHaveLength(1);
-    expect(isRpc(calls[0], 'schedule_snapshot_check')).toBe(true);
-    expect(calls[0].body).toEqual({ p_now: iso(NOW), p_since: since, p_force_minutes: 60 });
+    expect(calls).toHaveLength(2);
+    expect(calls[0].url).toContain('/rest/v1/cron_shard_state?select=last_run_stats&job_name=eq.snapshot');
+    expect(isRpc(calls[1], 'schedule_snapshot_check')).toBe(true);
+    expect(calls[1].body).toEqual({ p_now: iso(NOW), p_since: since, p_force_minutes: 60 });
     expect(bytes).toBe(0);
+  });
+
+  it('最短間隔：剛發布過 → 只讀發布時間就跳過；滿 30 分、指紋被作廢、時間壞掉、讀取失敗 → 照常檢查', async () => {
+    const run = async (state: Response) => {
+      const { db, calls } = fakeDb((url, method) => {
+        if (method === 'GET' && url.includes('job_name=eq.snapshot')) return state;
+        if (method === 'POST' && url.includes('/rpc/schedule_snapshot_check')) return json({ changed: false, fingerprint: 'fp' });
+        return empty(200);
+      });
+      expect(await publishSnapshot(db, NOW, null)).toBe(0);
+      return calls.some((c) => isRpc(c, 'schedule_snapshot_check'));
+    };
+    const mark = (minutesAgo: number, extra: Record<string, unknown> = { fingerprint: 'fp' }) =>
+      json([{ last_run_stats: { ...extra, checked_at: iso(NOW - minutesAgo * 60_000) } }]);
+    expect(await run(mark(2))).toBe(false);
+    expect(await run(mark(29))).toBe(false);
+    expect(await run(mark(-1))).toBe(false); // 另一支排程比本輪晚一點發布
+    expect(await run(mark(30))).toBe(true);
+    expect(await run(mark(-600))).toBe(true);
+    expect(await run(mark(2, {}))).toBe(true); // 指紋被作廢：要立刻重傳
+    expect(await run(json([{ last_run_stats: { fingerprint: 'fp', checked_at: 'x' } }]))).toBe(true);
+    expect(await run(new Response('boom', { status: 500 }))).toBe(true);
   });
 
   it('T8 指紋變了才上傳：check → source → Storage 上傳（含新標題）→ mark；不 GET 舊表', async () => {
@@ -276,10 +299,10 @@ describe('T7／T8 snapshot 指紋', () => {
             : c.method === 'POST' && c.url.includes('/storage/v1/object/streams/v1/snapshot.json') ? 'upload'
               : `${c.method} ${c.url}`,
     );
-    expect(kinds).toEqual(['check', 'source', 'upload', 'mark']);
-    expect(calls[1].body).toEqual({ p_since: since });
-    expect(calls[3].body).toEqual({ p_fingerprint: 'fp2' });
-    const uploaded = calls[2].body as { live: { external_id: string; title?: string }[]; channels: Record<string, unknown>; heavy_refreshed_at?: string };
+    expect(kinds.slice(1)).toEqual(['check', 'source', 'upload', 'mark']);
+    expect(calls[2].body).toEqual({ p_since: since });
+    expect(calls[4].body).toEqual({ p_fingerprint: 'fp2' });
+    const uploaded = calls[3].body as { live: { external_id: string; title?: string }[]; channels: Record<string, unknown>; heavy_refreshed_at?: string };
     expect(uploaded.live).toEqual([expect.objectContaining({ external_id: 'LiveVideo01', title: '新標題：雜談' })]);
     expect(uploaded.channels.v1).toMatchObject({ name: '甲', slug: 'jia' });
     expect(uploaded.heavy_refreshed_at).toBe('2026-10-09T10:00:00Z');

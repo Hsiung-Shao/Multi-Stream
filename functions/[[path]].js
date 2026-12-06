@@ -80,7 +80,10 @@ export async function onRequest(context) {
     // 200（注入該實況主的 title/description/og:image）、301（大小寫）或真 404。
     // 個人頁一律 noindex（2026-11-25：模板頁佔送審網址 98.6%、AdSense 低價值內容；決策見 Obsidian D7 推翻）。
     // 查詢失敗時照常回 SPA 殼＋週表通用 meta：暫時性錯誤不能讓頁面被當成 404。
-    const person = entry ? { kind: 'none' } : await resolveSchedulePerson(env, rawPath);
+    // SSR 內文會被前端重抓的資料換掉：D1 裡的資料照該筆自己的 TTL 用（嵌入小工具用預設的 5 分鐘）
+    const person = entry
+        ? { kind: 'none' }
+        : await resolveSchedulePerson(env, rawPath, undefined, undefined, undefined, { maxAgeMs: Infinity, waitUntil: context.waitUntil?.bind(context) });
     if (person.kind === 'redirect') {
         return Response.redirect(url.origin + withLang(lang, person.location) + url.search, 301);
     }

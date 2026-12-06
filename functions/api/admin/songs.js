@@ -23,6 +23,7 @@ import { select, remove, rpc } from '../../lib/supabase-server.js';
 import { gateAdmin } from '../../lib/auth-helper.js';
 import { logError, logWarn } from '../../lib/logger.js';
 import { buildSongVideoPayload, isUuid } from '../../lib/songs.js';
+import { purgeCatalogCache } from '../../lib/song-catalog-cache.js';
 
 const MAX_BODY_BYTES = 128 * 1024; // 200 片段 × 約 300 bytes 仍遠低於此
 /** 列表每頁筆數只接受這幾種（後台選單同一份） */
@@ -186,6 +187,7 @@ export async function onRequestPost(context) {
 
     const saved = await saveVideo(env, request, null, built, 'create failed');
     if (saved.response) return saved.response;
+    purgeCatalogCache(context);
     const { id, segments } = saved.res.data;
 
     return jsonResponse({ ok: true, video: { id, ...built.video }, segments: segments || [] }, 200, request);
@@ -217,6 +219,7 @@ export async function onRequestPut(context) {
 
     const saved = await saveVideo(env, request, id, built, 'update failed');
     if (saved.response) return saved.response;
+    purgeCatalogCache(context);
     const segments = saved.res.data?.segments || [];
 
     return jsonResponse({ ok: true, video: { id, ...built.video }, segments }, 200, request);
@@ -247,6 +250,7 @@ export async function onRequestDelete(context) {
         return jsonResponse({ ok: false, error: 'not_found' }, 404, request);
     }
 
+    purgeCatalogCache(context);
     void logWarn(env, 'admin-songs', 'song video deleted', { metadata: { id } });
     return jsonResponse({ ok: true }, 200, request);
 }

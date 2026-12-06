@@ -4,6 +4,7 @@
 // 文案與 src/i18n/locales/{zh-TW,en}/schedule.ts 的 person.seo.* 同步；tests/functions/schedulePersonEdge.test.ts 鎖住兩邊。
 // functions 無法 import src/ 的 TS，所以這裡是複本。
 import { withLang } from './locale.js';
+import { hasSharedCache, invalidateShared, readShared, writeShared } from './d1-cache.js';
 export const SCHEDULE_SLUG_RE = /^[a-z0-9][a-z0-9_-]{1,39}$/;
 const PERSON_PATH_RE = /^\/schedule\/([^/]+)$/;
 /** DB 查詢逾時：超過就當暫時錯誤回 SPA 殼，不讓 HTML 首位元組跟著卡住 */
@@ -28,6 +29,21 @@ export const PERSON_ACTIVE_LIMIT = 100;
 /** 可索引但場次資料拿不到時的快取秒數：短一點，別讓暫時失敗的薄內容掛 5 分鐘 */
 export const PERSON_DEGRADED_CACHE_TTL_S = 30;
 const DAY_MS = 86_400_000;
+// D1 全球共用快取（lib/d1-cache.js）：存查詢回來的原始列，讀出時用當下時間重新整理。personQuery 的欄位改了要升版號
+export const PERSON_SHARED_ROW_KEY = 'person-row/v1/';
+export const PERSON_SHARED_RELATED_KEY = 'person-related/v1/';
+/** 沒有直播、近期沒有排程的人可以放多久 */
+export const PERSON_SHARED_IDLE_TTL_MS = 6 * 3_600_000;
+/** 直播中、或排程時間剛過還沒更新狀態的人 */
+export const PERSON_SHARED_ACTIVE_TTL_MS = 15 * 60_000;
+/** 下一場快開始時的下限 */
+const PERSON_SHARED_MIN_TTL_MS = 5 * 60_000;
+/** 排程時間過了多久內仍視為「可能隨時開台」 */
+const PERSON_SHARED_LATE_MS = 3 * 3_600_000;
+export const PERSON_SHARED_RELATED_TTL_MS = DAY_MS;
+/** Supabase 查不到時，D1 的舊資料最多舊到多久還能頂著用 */
+export const PERSON_STALE_MAX_MS = DAY_MS;
+const PERSON_RELATED_STALE_MAX_MS = 7 * DAY_MS;
 const YT_CHANNEL_RE = /^UC[A-Za-z0-9_-]{22}$/;
 const TWITCH_LOGIN_RE = /^[A-Za-z0-9_]{3,25}$/;
 const STREAM_COLS = 'title,status,platform,external_id,scheduled_start,time_tbd,actual_start,actual_end,vod_id,vod_status';
@@ -310,6 +326,46 @@ export function renderPersonBodyHtml(lang, person, slug) {
     return `<div class="min-h-svh"><main class="mx-auto max-w-5xl px-4 py-8">${parts.filter(Boolean).join('')}</main></div>`;
 }
 
+/** 這一列在 D1 可以直接用多久：越可能馬上變動的越短 */
+export function personSharedTtlMs(row, now) {
+    let ttl = PERSON_SHARED_IDLE_TTL_MS;
+    for (const x of row?.active ?? []) {
+        if (x?.status === 'live') return PERSON_SHARED_ACTIVE_TTL_MS;
+        // 時間未定的場次沒有確切時刻，不影響
+        if (x?.status !== 'scheduled' || x.time_tbd === true) continue;
+        const wait = Date.parse(x.scheduled_start) - now;
+        if (!Number.isFinite(wait)) continue;
+        if (wait > 0) ttl = Math.min(ttl, Math.max(wait, PERSON_SHARED_MIN_TTL_MS));
+        else if (-wait <= PERSON_SHARED_LATE_MS) ttl = Math.min(ttl, PERSON_SHARED_ACTIVE_TTL_MS);
+    }
+    return ttl;
+}
+
+/** D1 的一筆 → { data, storedAt, expiresAt }；沒有或內容壞掉回 null */
+function sharedEntry(map, key) {
+    const e = map.get(key);
+    if (!e) return null;
+    try {
+        const data = JSON.parse(e.value);
+        return data && typeof data === 'object' ? { data, storedAt: e.storedAt, expiresAt: e.expiresAt } : null;
+    } catch {
+        return null;
+    }
+}
+
+function foundFromRow(row, now) {
+    return {
+        kind: 'found',
+        name: String(row.name),
+        image: typeof row.img_url === 'string' && /^https:\/\//.test(row.img_url) ? largerAvatar(row.img_url) : null,
+        indexable: row.schedule_indexable === true,
+        youtube: typeof row.youtube_channel_id === 'string' && YT_CHANNEL_RE.test(row.youtube_channel_id) ? row.youtube_channel_id : null,
+        twitch: typeof row.twitch_channel_id === 'string' && TWITCH_LOGIN_RE.test(row.twitch_channel_id) ? row.twitch_channel_id.toLowerCase() : null,
+        streams: personStreamsFromRow(row, now),
+        related: null,
+    };
+}
+
 /**
  * 解析 /schedule/<slug>：
  *   - { kind: 'none' }：不是個人頁網址（交回原本的白名單流程）
@@ -318,8 +374,13 @@ export function renderPersonBodyHtml(lang, person, slug) {
  *   - { kind: 'found', name, image, indexable, youtube, twitch, streams }（streams 見 personStreamsFromRow；嵌入資料異常為 null；不可索引者也有，但個人頁內文不列）
  *   - { kind: 'error' }：查詢失敗或逾時 → 呼叫端照常回 SPA 殼（不能因暫時性錯誤回 404；個人頁本來就一律 noindex）
  * found／notfound 會放進 edge 快取（cache 為 caches.default；測試或沒有 Cache API 時傳 null）。
+ *
+ * 有 D1 binding 時多一層全球共用快取（只存查得到的人的原始列與相關區塊）。shared：
+ *   - maxAgeMs：呼叫端接受多舊的場次資料，預設與 edge 快取相同（嵌入小工具要新）；個人頁 SSR 傳 Infinity＝照該筆自己的 TTL
+ *   - waitUntil：寫入 D1 交給它，不拖慢回應
+ * Supabase 查詢失敗而 D1 有 24 小時內的舊資料時回舊資料（不再宣稱「直播中」）並標 stale: true，呼叫端的快取要跟著縮短；這裡只在本機房快取 30 秒。
  */
-export async function resolveSchedulePerson(env, rawPath, queryFn = anonSelect, cache = globalThis.caches?.default ?? null, relatedFn = anonRpc) {
+export async function resolveSchedulePerson(env, rawPath, queryFn = anonSelect, cache = globalThis.caches?.default ?? null, relatedFn = anonRpc, shared = {}) {
     const m = PERSON_PATH_RE.exec(rawPath);
     if (!m) return { kind: 'none' };
     let slug;
@@ -341,40 +402,82 @@ export async function resolveSchedulePerson(env, rawPath, queryFn = anonSelect, 
     }
 
     const now = Date.now();
-    const res = await queryFn(env, personQuery(slug, now));
-    if (!res.ok || !Array.isArray(res.data)) return { kind: 'error' };
-    const row = res.data[0];
+    const maxAgeMs = shared.maxAgeMs ?? PERSON_CACHE_TTL_S * 1000;
+    const later = async (p) => { if (shared.waitUntil) shared.waitUntil(p); else await p; };
+    const rowKey = PERSON_SHARED_ROW_KEY + slug;
+    const relatedKey = PERSON_SHARED_RELATED_KEY + slug;
+    const stored = await readShared(env, [rowKey, relatedKey]);
+    const storedRow = sharedEntry(stored, rowKey);
+
+    let row;
+    let dataAt = now; // 這份場次資料是什麼時候查的
+    let stale = false; // Supabase 查不到、拿舊資料頂著
+    if (storedRow && now < storedRow.expiresAt && now - storedRow.storedAt <= maxAgeMs) {
+        row = storedRow.data;
+        dataAt = storedRow.storedAt;
+    } else {
+        const res = await queryFn(env, personQuery(slug, now));
+        if (res.ok && Array.isArray(res.data)) {
+            row = res.data[0];
+            // 查無此人不寫進 D1（亂掃 slug 會耗掉寫入額度）；原本有、現在沒了就讓舊資料失效
+            if (!row) {
+                if (storedRow) await later(invalidateShared(env, rowKey, now));
+            } else if (hasSharedCache(env) && Array.isArray(row.active) && Array.isArray(row.recent)) {
+                await later(writeShared(env, rowKey, JSON.stringify(row), { startedAt: now, ttlMs: personSharedTtlMs(row, now) }));
+            }
+        } else {
+            if (!storedRow || now - storedRow.storedAt > PERSON_STALE_MAX_MS) return { kind: 'error' };
+            row = storedRow.data;
+            dataAt = storedRow.storedAt;
+            stale = true;
+        }
+    }
+
     let result = { kind: 'notfound' };
     let relatedFailed = false;
     if (row) {
-        const indexable = row.schedule_indexable === true;
-        result = {
-            kind: 'found',
-            name: String(row.name),
-            image: typeof row.img_url === 'string' && /^https:\/\//.test(row.img_url) ? largerAvatar(row.img_url) : null,
-            indexable,
-            youtube: typeof row.youtube_channel_id === 'string' && YT_CHANNEL_RE.test(row.youtube_channel_id) ? row.youtube_channel_id : null,
-            twitch: typeof row.twitch_channel_id === 'string' && TWITCH_LOGIN_RE.test(row.twitch_channel_id) ? row.twitch_channel_id.toLowerCase() : null,
-            streams: personStreamsFromRow(row, now),
-            related: null,
-        };
+        result = foundFromRow(row, now);
+        if (stale) {
+            result.stale = true;
+            if (result.streams) result.streams.live = [];
+        }
         // 內鏈區塊（同團／同時段）：主查詢先回、確定可索引才發第二支（查無此人／不可索引的掃描路徑維持 1 支 subrequest）；
         // 逾時 RPC_TIMEOUT_MS，最壞首位元組多等 2.5 秒；失敗就不出這段，不影響本頁狀態
-        if (indexable) {
-            const rel = await relatedFn(env, 'schedule_person_related', { p_slug: slug }).catch(() => null);
-            relatedFailed = !(rel && rel.ok);
-            result.related = relatedFailed ? null : personRelatedFromRpc(rel.data);
+        if (result.indexable) {
+            const storedRelated = sharedEntry(stored, relatedKey);
+            let data = null;
+            if (storedRelated && now < storedRelated.expiresAt) {
+                data = storedRelated.data;
+            } else {
+                // 主查詢剛失敗就不再多打一次
+                const rel = stale ? null : await relatedFn(env, 'schedule_person_related', { p_slug: slug }).catch(() => null);
+                if (rel && rel.ok) {
+                    data = rel.data;
+                    if (hasSharedCache(env) && personRelatedFromRpc(data)) {
+                        await later(writeShared(env, relatedKey, JSON.stringify(data), { startedAt: now, ttlMs: PERSON_SHARED_RELATED_TTL_MS }));
+                    }
+                } else if (storedRelated && now - storedRelated.storedAt <= PERSON_RELATED_STALE_MAX_MS) {
+                    data = storedRelated.data;
+                } else {
+                    relatedFailed = true;
+                }
+            }
+            result.related = relatedFailed ? null : personRelatedFromRpc(data);
         }
     }
     if (cache) {
         // 可索引卻沒拿到場次（嵌入資料異常）或相關 RPC 失敗時短暫快取，別讓暫時的薄內容掛滿 5 分鐘
         // 不可索引者現在也會被嵌入小工具用到：場次資料拿不到一律短快取
         const degraded = result.kind === 'found' && (!result.streams || (result.indexable && relatedFailed));
-        const ttl = degraded ? PERSON_DEGRADED_CACHE_TTL_S : PERSON_CACHE_TTL_S;
-        const body = new Response(JSON.stringify(result), {
-            headers: { 'Content-Type': 'application/json', 'Cache-Control': `public, max-age=${ttl}` },
-        });
-        await cache.put(cacheKey, body).catch(() => {});
+        // edge 快取是各呼叫端共用的：D1 拿來的場次資料只能放到「查詢時間＋5 分鐘」為止，更舊的不放（嵌入小工具會讀到）
+        const left = PERSON_CACHE_TTL_S - Math.floor((now - dataAt) / 1000);
+        const ttl = stale ? PERSON_DEGRADED_CACHE_TTL_S : Math.min(degraded ? PERSON_DEGRADED_CACHE_TTL_S : PERSON_CACHE_TTL_S, left);
+        if (ttl > 0) {
+            const body = new Response(JSON.stringify(result), {
+                headers: { 'Content-Type': 'application/json', 'Cache-Control': `public, max-age=${ttl}` },
+            });
+            await cache.put(cacheKey, body).catch(() => {});
+        }
     }
     return result;
 }

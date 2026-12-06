@@ -301,7 +301,7 @@ describe('catch-all 接線', () => {
 describe('catch-all 接線（既有）', () => {
     const src = readFileSync(resolve(__dirname, '../../functions/[[path]].js'), 'utf8');
     it('個人頁查詢只在白名單沒命中時才做（已知路由不多打資料庫）', () => {
-        expect(src).toMatch(/const person = entry \? \{ kind: 'none' \} : await resolveSchedulePerson\(env, rawPath\);/);
+        expect(src).toMatch(/const person = entry\s+\? \{ kind: 'none' \}\s+: await resolveSchedulePerson\(env, rawPath, /);
     });
     it('robots.txt 只列靜態 sitemap（個人頁已全數 noindex）', () => {
         const robots = readFileSync(resolve(__dirname, '../../robots.txt'), 'utf8');
