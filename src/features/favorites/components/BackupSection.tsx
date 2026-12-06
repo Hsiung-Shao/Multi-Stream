@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { backupService } from '../../backup/index';
 import { sanitizeCustomLayouts } from '../../backup/customLayoutsBackup';
 import { sanitizeBackup } from '../../backup/sanitizeBackup';
+import { usePlaylistStore } from '../../songs/store/usePlaylistStore';
 import { useStreamStore } from '../../../store/useStreamStore';
 import { layoutStorage } from '../../../utils/layoutStorage';
 import { favoritesService } from '../FavoritesService';
@@ -35,6 +36,7 @@ export async function applyImportedBackup(raw: unknown): Promise<void> {
         useStreamStore.setState({ customLayouts });
         await layoutStorage.saveToBackup(customLayouts);
     }
+    usePlaylistStore.getState().importPlaylists(data.songPlaylists);
     tagsService.initializeDefaults();
     if (backupService.isEnabled()) await backupService.backup();
 }

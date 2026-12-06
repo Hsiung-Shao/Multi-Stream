@@ -130,11 +130,11 @@ export default {
   'island.scope_all': '全部',
   'island.scope': '顯示範圍',
   'island.title': '收藏',
-  'backup.export_desc': '將您的所有收藏、分類、自訂布局與設定下載為 JSON 檔案。',
+  'backup.export_desc': '將您的所有收藏、分類、自訂布局、歌單與設定下載為 JSON 檔案。',
   'backup.export_helper': '這是最安全的備份方式。您可以將此檔案儲存在外部硬碟或雲端硬碟中，以便在其他電腦上恢復您的個人化配置。',
   'backup.export_btn': '立即下載備份檔案（.json）',
   'backup.import_desc': '從先前備份的 JSON 檔案中恢復資料。',
-  'backup.import_warning_detail': '匯入會換掉這台裝置上的收藏、標籤與版面設定，雲端的收藏不會被刪掉。匯入後頁面會自動重新整理。',
+  'backup.import_warning_detail': '匯入會換掉這台裝置上的收藏、標籤與布局設定，雲端的收藏不會被刪掉；歌單只會併入，現有的歌單保留，同一份歌單以較新的版本為準。匯入後頁面會自動重新整理。',
   'backup.processing': '正在處理並準備刷新...',
   'backup.select_file': '選擇檔案並開始還原',
 

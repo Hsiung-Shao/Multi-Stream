@@ -117,11 +117,11 @@ export default {
   'island.scope_all': '全部',
   'island.scope': '显示范围',
   'island.title': '收藏',
-  'backup.export_desc': '将您的所有收藏、分类、自定义布局与设置下载为 JSON 文件。',
+  'backup.export_desc': '将您的所有收藏、分类、自定义布局、歌单与设置下载为 JSON 文件。',
   'backup.export_helper': '这是最安全的备份方式。您可以将此文件保存在外部硬盘或云端，以便在其他电脑上恢复您的个性化配置。',
   'backup.export_btn': '立即下载备份文件 (.json)',
   'backup.import_desc': '从之前备份的 JSON 文件中恢复数据。',
-  'backup.import_warning_detail': '导入会换掉这台设备上的收藏、标签与版面设置，云端的收藏不会被删除。导入后页面会自动重新加载。',
+  'backup.import_warning_detail': '导入会换掉这台设备上的收藏、标签与布局设置，云端的收藏不会被删除；歌单只会并入，现有的歌单保留，同一份歌单以较新的版本为准。导入后页面会自动重新加载。',
   'backup.processing': '正在处理并准备刷新...',
   'backup.select_file': '选择文件并开始还原',
 

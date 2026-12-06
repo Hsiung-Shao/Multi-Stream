@@ -129,11 +129,11 @@ export default {
   'island.scope_all': 'All',
   'island.scope': 'Show',
   'island.title': 'Favorites',
-  'backup.export_desc': 'Download all your favorites, categories, custom layouts, and settings as a JSON file.',
+  'backup.export_desc': 'Download all your favorites, categories, custom layouts, playlists, and settings as a JSON file.',
   'backup.export_helper': 'This is the safest way to backup. You can save this file to an external drive or cloud storage to restore your configuration on other computers.',
   'backup.export_btn': 'Download Backup (.json)',
   'backup.import_desc': 'Restore data from a previously backed up JSON file.',
-  'backup.import_warning_detail': 'Importing replaces the favorites, tags and layout settings on this device. Your cloud favorites are not deleted. The page reloads automatically afterwards.',
+  'backup.import_warning_detail': 'Importing replaces the favorites, tags and layout settings on this device. Your cloud favorites are not deleted. Playlists in the file are merged in: existing playlists are kept, and for the same playlist the newer version wins. The page reloads automatically afterwards.',
   'backup.processing': 'Processing and refreshing...',
   'backup.select_file': 'Select File and Restore',
 

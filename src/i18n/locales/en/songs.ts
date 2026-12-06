@@ -51,7 +51,7 @@ export default {
     'playlists.moveDown': 'Move down',
     'playlists.removeItem': 'Remove from playlist',
     'playlists.nothingPlayable': 'None of the songs in this playlist are available anymore',
-    'playlists.localNote': 'Playlists are stored in this browser only; use a share link to take one to another device.',
+    'playlists.localNote': 'Playlists are stored in this browser only; use a share link or a backup file to take them to another device.',
     'share.loaded': 'Loaded a shared playlist ({{count}} songs). Press play to start.',
     'share.missing': 'Skipped songs that are no longer available: {{count}}.',
     'share.none': 'None of the songs in this share link are available anymore.',

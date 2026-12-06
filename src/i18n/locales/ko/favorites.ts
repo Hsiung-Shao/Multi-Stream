@@ -117,11 +117,11 @@ export default {
   'island.scope_all': '전체',
   'island.scope': '표시 범위',
   'island.title': '즐겨찾기',
-  'backup.export_desc': '모든 즐겨찾기, 리스트, 사용자 레이아웃 및 설정을 JSON 파일로 다운로드합니다.',
+  'backup.export_desc': '모든 즐겨찾기, 리스트, 사용자 레이아웃, 플레이리스트 및 설정을 JSON 파일로 다운로드합니다.',
   'backup.export_helper': '가장 안전한 백업 방법입니다. 이 파일을 외장 드라이브나 클라우드에 저장하여 다른 컴퓨터에서 구성을 복원할 수 있습니다.',
   'backup.export_btn': '백업 파일 다운로드 (.json)',
   'backup.import_desc': '이전 백업 JSON 파일에서 데이터를 복원합니다.',
-  'backup.import_warning_detail': '가져오면 이 기기의 즐겨찾기, 태그, 레이아웃 설정이 교체됩니다. 클라우드의 즐겨찾기는 삭제되지 않습니다. 가져온 뒤 페이지가 자동으로 새로 고쳐집니다.',
+  'backup.import_warning_detail': '가져오면 이 기기의 즐겨찾기, 태그, 레이아웃 설정이 교체됩니다. 클라우드의 즐겨찾기는 삭제되지 않습니다. 파일의 플레이리스트는 추가됩니다. 기존 플레이리스트는 유지되고, 같은 플레이리스트는 더 최신 버전이 사용됩니다. 가져온 뒤 페이지가 자동으로 새로 고쳐집니다.',
   'backup.processing': '처리 중, 새로고침 준비 중...',
   'backup.select_file': '파일 선택 및 복원',
 

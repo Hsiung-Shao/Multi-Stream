@@ -29,6 +29,8 @@ interface PlaylistState {
     addToPlaylist: (id: string, codes: string[]) => void;
     removeFromPlaylist: (id: string, code: string) => void;
     moveInPlaylist: (id: string, from: number, to: number) => void;
+    /** 併入備份檔的歌單（localStorage 原字串）；歌單只存在本機，所以只加不刪 */
+    importPlaylists: (raw: unknown) => void;
 }
 
 const cleanName = (name: string): string => name.trim().slice(0, NAME_MAX_LENGTH) || DEFAULT_NAME;
@@ -54,6 +56,25 @@ function sanitizePlaylists(persisted: unknown): Playlist[] {
         });
     }
     return result;
+}
+
+function parseBackupPlaylists(raw: unknown): Playlist[] {
+    if (typeof raw !== 'string') return [];
+    try {
+        return sanitizePlaylists(JSON.parse(raw)?.state);
+    } catch {
+        return [];
+    }
+}
+
+/** 目前有、備份沒有的保留；同一份（同 id）取較新的，一樣新就用目前的 */
+function mergePlaylists(current: Playlist[], incoming: Playlist[]): Playlist[] {
+    const byId = new Map(current.map((p) => [p.id, p]));
+    for (const p of incoming) {
+        const mine = byId.get(p.id);
+        if (!mine || p.updatedAt > mine.updatedAt) byId.set(p.id, p);
+    }
+    return [...byId.values()];
 }
 
 export const usePlaylistStore = create<PlaylistState>()(
@@ -104,6 +125,14 @@ export const usePlaylistStore = create<PlaylistState>()(
                             : null,
                     ),
 
+                importPlaylists: (raw) => {
+                    const incoming = parseBackupPlaylists(raw);
+                    if (incoming.length === 0) return;
+                    // 併之前先讀一次 localStorage 的最新內容
+                    void usePlaylistStore.persist.rehydrate();
+                    set((state) => ({ playlists: mergePlaylists(state.playlists, incoming) }));
+                },
+
                 moveInPlaylist: (id, from, to) =>
                     update(id, (p) => {
                         const last = p.codes.length - 1;
@@ -126,3 +155,10 @@ export const usePlaylistStore = create<PlaylistState>()(
         },
     ),
 );
+
+// 其他分頁寫入後重讀，否則這個分頁下一次修改會用舊清單整份蓋回去
+if (typeof window !== 'undefined') {
+    window.addEventListener('storage', (e) => {
+        if (e.key === 'song-playlists') void usePlaylistStore.persist.rehydrate();
+    });
+}

@@ -51,7 +51,7 @@ export default {
     'playlists.moveDown': '아래로 이동',
     'playlists.removeItem': '플레이리스트에서 삭제',
     'playlists.nothingPlayable': '이 플레이리스트의 곡이 모두 내려갔습니다',
-    'playlists.localNote': '플레이리스트는 이 브라우저에만 저장됩니다. 다른 기기로는 공유 링크로 옮길 수 있습니다.',
+    'playlists.localNote': '플레이리스트는 이 브라우저에만 저장됩니다. 다른 기기로는 공유 링크나 백업 파일로 옮길 수 있습니다.',
     'share.loaded': '공유된 플레이리스트({{count}}곡)를 불러왔습니다. 재생을 누르면 시작합니다.',
     'share.missing': '찾을 수 없는 곡 {{count}}곡을 건너뛰었습니다.',
     'share.none': '공유 링크의 곡을 하나도 찾을 수 없습니다.',

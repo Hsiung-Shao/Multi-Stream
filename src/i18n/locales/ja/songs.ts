@@ -51,7 +51,7 @@ export default {
     'playlists.moveDown': '下へ移動',
     'playlists.removeItem': 'プレイリストから削除',
     'playlists.nothingPlayable': 'このプレイリストの曲はすべて公開終了しています',
-    'playlists.localNote': 'プレイリストはこのブラウザにのみ保存されます。別の端末へは共有リンクで持っていけます。',
+    'playlists.localNote': 'プレイリストはこのブラウザにのみ保存されます。別の端末へは共有リンクかバックアップファイルで持っていけます。',
     'share.loaded': '共有されたプレイリスト（{{count}} 曲）を読み込みました。再生を押すと始まります。',
     'share.missing': '見つからない曲 {{count}} 曲をスキップしました。',
     'share.none': '共有リンクの曲はどれも見つかりませんでした。',

@@ -51,7 +51,7 @@ export default {
     'playlists.moveDown': '下移',
     'playlists.removeItem': '从歌单移除',
     'playlists.nothingPlayable': '这个歌单里的歌曲都已下架',
-    'playlists.localNote': '歌单只存在这个浏览器；换设备可以用分享链接带过去。',
+    'playlists.localNote': '歌单只存在这个浏览器；换设备可以用分享链接或备份文件带过去。',
     'share.loaded': '已加载分享的歌单（{{count}} 首），点播放开始。',
     'share.missing': '有 {{count}} 首已找不到，已跳过。',
     'share.none': '分享链接里的歌曲都找不到了。',
