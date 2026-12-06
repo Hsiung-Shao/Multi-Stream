@@ -31,6 +31,8 @@ const controlPanel = {
   'masterVolume': '总音量',
   'masterVolumeValue': '总音量数值',
   'streamVolumeValue': '#{{index}} {{name}} 音量数值',
+  'actualVolume': '实际 {{value}}%',
+  'actualVolumeHint': '总音量 {{master}} 会把每一路一起压低：实际音量＝{{volume}} × {{master}}% ≈ {{actual}}%，播放器上显示的就是这个值',
   'masterVolumeDoubleClickHint': '双击此处可解除所有直播的单独静音',
   'muteAll': '全部静音',
   'unmuteAll': '解除静音',

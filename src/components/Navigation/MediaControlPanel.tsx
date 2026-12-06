@@ -211,6 +211,7 @@ export const MediaControlPanel = ({ isExpanded, onMouseLeave, variant = 'popover
                                             compact={compact}
                                             selected={stream.id === selectedId}
                                             masterMuted={masterMuted}
+                                            masterVolume={masterVolume}
                                             onSelect={(id) => setSelectedId(prev => (prev === id ? null : id))}
                                             onToggleMute={handleToggleMute}
                                             onVolumeChange={handleVolumeChange}

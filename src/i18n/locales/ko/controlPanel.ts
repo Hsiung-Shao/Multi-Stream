@@ -31,6 +31,8 @@ const controlPanel = {
   'masterVolume': '마스터 볼륨',
   'masterVolumeValue': '마스터 볼륨 값',
   'streamVolumeValue': '#{{index}} {{name}} 볼륨 값',
+  'actualVolume': '실제 {{value}}%',
+  'actualVolumeHint': '마스터 볼륨 {{master}}은(는) 모든 방송을 함께 낮춥니다. 실제 볼륨 = {{volume}} × {{master}}% ≈ {{actual}}% (플레이어에 표시되는 값)',
   'masterVolumeDoubleClickHint': '더블클릭하면 모든 스트림의 개별 음소거가 해제됩니다',
   'muteAll': '모두 음소거',
   'unmuteAll': '음소거 해제',

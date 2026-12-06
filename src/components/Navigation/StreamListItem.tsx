@@ -32,6 +32,8 @@ interface StreamListItemProps {
     selected: boolean;
     isDragging?: boolean;
     masterMuted: boolean;
+    /** 總音量：小於 100 時在數字框下顯示這一路壓制後的實際音量（＝播放器上看到的值） */
+    masterVolume: number;
     onSelect: (id: number) => void;
     onToggleMute: (id: number) => void;
     onVolumeChange: (id: number, volume: number) => void;
@@ -48,6 +50,7 @@ export const StreamListItem = ({
     selected,
     isDragging,
     masterMuted,
+    masterVolume,
     onSelect,
     onToggleMute,
     onVolumeChange,
@@ -57,6 +60,9 @@ export const StreamListItem = ({
     const name = streamDisplayName(stream, t);
     const muted = !!stream.isMuted;
     const volume = stream.volume ?? 100;
+    // 實際音量＝每路 × 總音量（2026-12 用戶回報「推桿 38、播放器 11%」看不懂）；總音量 100 時兩者相同就不重複顯示
+    const actual = Math.round((volume * masterVolume) / 100);
+    const showActual = masterVolume < 100;
 
     return (
         <div
@@ -105,6 +111,18 @@ export const StreamListItem = ({
                 onCommit={(v) => onVolumeChange(stream.id, v)}
                 className={selected ? 'border-[#7c3aed]' : undefined}
             />
+            {/* 總音量 100 時保留空位（invisible），拖總音量時面板高度才不會跳 */}
+            <span
+                aria-hidden={!showActual}
+                title={showActual ? t('controlPanel:actualVolumeHint', { volume, master: masterVolume, actual }) : undefined}
+                className={cn(
+                    '-mt-1.5 whitespace-nowrap text-[10px] leading-none tabular-nums text-[#85858b]',
+                    !showActual && 'invisible',
+                    (masterMuted || muted) && 'opacity-40',
+                )}
+            >
+                {t('controlPanel:actualVolume', { value: actual })}
+            </span>
             <button
                 type="button"
                 aria-pressed={muted}

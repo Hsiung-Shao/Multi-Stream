@@ -31,6 +31,8 @@ const controlPanel = {
   'masterVolume': 'マスターボリューム',
   'masterVolumeValue': 'マスターボリュームの値',
   'streamVolumeValue': '#{{index}} {{name}} のボリューム値',
+  'actualVolume': '実際 {{value}}%',
+  'actualVolumeHint': 'マスター音量 {{master}} はすべての配信をまとめて下げます。実際の音量＝{{volume}} × {{master}}% ≈ {{actual}}%（プレイヤーに表示される値）',
   'masterVolumeDoubleClickHint': 'ダブルクリックで個別ミュートをすべて解除',
   'muteAll': 'すべてミュート',
   'unmuteAll': 'ミュート解除',

@@ -31,6 +31,8 @@ const controlPanel = {
   'masterVolume': 'Master Volume',
   'masterVolumeValue': 'Master volume value',
   'streamVolumeValue': '#{{index}} {{name}} volume value',
+  'actualVolume': 'Actual {{value}}%',
+  'actualVolumeHint': 'Master volume {{master}} scales every stream down: actual volume = {{volume}} × {{master}}% ≈ {{actual}}%, which is what the player shows',
   'masterVolumeDoubleClickHint': 'Double-click to unmute all individually muted streams',
   'muteAll': 'Mute All',
   'unmuteAll': 'Unmute All',
