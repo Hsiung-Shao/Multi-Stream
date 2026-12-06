@@ -356,7 +356,7 @@ const common = {
   'landing.feature.multiview': '多重画面',
   'landing.feature.multiview_desc': '支持同时播放多个 Twitch 与 YouTube 直播源，可以自由拖拽缩放、把单一窗口放大或用 ★ 设为主画面，让您不错过任何一位主播的精彩瞬间。',
   'landing.feature.chat': '聊天室整合',
-  'landing.feature.chat_desc': '通过标签页快速切换不同频道的聊天室，或是同时展开多个聊天窗口，即时参与所有热烈讨论。桌面版的房间模式还能把所有 Twitch 聊天室合并成一栏。',
+  'landing.feature.chat_desc': '通过标签页快速切换不同频道的聊天室，或是同时展开多个聊天窗口，即时参与所有热烈讨论。桌面版还能把所有 Twitch 聊天室合并成一栏。',
   'landing.feature.layout': '自由布局',
   'landing.feature.layout_desc': '提供自动排列网格与自由拖放两种模式，桌面版另有可切换舞台与平分画面的房间模式，无论是双屏幕还是超宽屏幕，都能找到最舒适的配置。',
   'landing.feature.performance': '极致效能',

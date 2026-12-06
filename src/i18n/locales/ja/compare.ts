@@ -27,7 +27,7 @@ export default {
     'row.layout.twitchtheater': '列数を調整できるグリッド、非表示・入れ替え',
     'row.layout.multistream': '1〜8 の番号付きレイアウト',
     'row.multiChat': '複数チャット',
-    'row.multiChat.msh': 'あり（独立ウィンドウ。PC 版ルームモードでは Twitch チャットを統合表示）',
+    'row.multiChat.msh': 'あり（独立ウィンドウ。PC 版では Twitch チャットを統合表示可能）',
     'row.multiChat.multitwitch': '切替式の単一チャット',
     'row.multiChat.twitchtheater': 'あり',
     'row.multiChat.multistream': 'あり',

@@ -37,7 +37,7 @@ const about = {
   'feature14.title': '房間模式',
   'feature14.description': '桌面版可以切換成房間模式：畫面全部留給直播，指令列在底部、需要時才出現；可以在舞台與平分之間切換，聲音跟著焦點走',
   'feature15.title': '合併聊天室',
-  'feature15.description': '房間模式裡，所有 Twitch 頻道的聊天收進同一欄，支援 Twitch、7TV、BetterTTV 與 FrankerFaceZ 貼圖；用 Twitch 登入後可以直接發言',
+  'feature15.description': '桌面版的畫布共用聊天室與房間模式裡，所有 Twitch 頻道的聊天可以收進同一欄，支援 Twitch、7TV、BetterTTV 與 FrankerFaceZ 貼圖；用 Twitch 登入後可以直接發言',
   'feature16.title': '帳號與雲端同步',
   'feature16.description': '登入是選用的（Twitch、Google 或 Discord）：登入後收藏、分類與標籤會同步到雲端，換裝置登入同一個帳號就能用，也可以啟用兩步驟驗證',
   'feature17.title': '開台週表與歌回',

@@ -356,7 +356,7 @@ const common = {
   'landing.feature.multiview': 'Multi-View',
   'landing.feature.multiview_desc': 'Play multiple Twitch and YouTube streams at once, drag and resize them freely, maximize a single window or set one as your main view with ★, so you never miss a moment from any streamer.',
   'landing.feature.chat': 'Unified Chat',
-  'landing.feature.chat_desc': 'Quickly switch between chat rooms using tabs, or open multiple chat windows simultaneously to stay engaged in every conversation. On desktop, room mode can also merge all Twitch chats into one column.',
+  'landing.feature.chat_desc': 'Quickly switch between chat rooms using tabs, or open multiple chat windows simultaneously to stay engaged in every conversation. On desktop, you can also merge all Twitch chats into one column.',
   'landing.feature.layout': 'Flexible Layout',
   'landing.feature.layout_desc': 'Offers both auto-grid and free-drag modes, plus a desktop room mode that switches between stage and split view. Find the perfect configuration whether you are using dual monitors or ultrawide screens.',
   'landing.feature.performance': 'High Performance',

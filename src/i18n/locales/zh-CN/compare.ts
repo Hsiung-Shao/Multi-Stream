@@ -27,7 +27,7 @@ export default {
     'row.layout.twitchtheater': '可自定义列数网格、隐藏与交换',
     'row.layout.multistream': '1–8 路编号布局',
     'row.multiChat': '多聊天室',
-    'row.multiChat.msh': '是，独立窗口；桌面端房间模式可合并 Twitch 聊天室',
+    'row.multiChat.msh': '是，独立窗口；桌面端可合并 Twitch 聊天室',
     'row.multiChat.multitwitch': '单一切换聊天',
     'row.multiChat.twitchtheater': '是',
     'row.multiChat.multistream': '是',

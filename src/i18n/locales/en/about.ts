@@ -37,7 +37,7 @@ const about = {
   'feature14.title': 'Room Mode',
   'feature14.description': 'On desktop, switch to Room mode: the whole screen goes to the streams, and the command bar at the bottom appears only when needed. Switch between stage and split view, and the audio follows your focus',
   'feature15.title': 'Merged Chat',
-  'feature15.description': 'In Room mode, chat from every Twitch channel lands in one column, with Twitch, 7TV, BetterTTV and FrankerFaceZ emotes. Sign in with Twitch to send messages right there',
+  'feature15.description': 'On desktop, in the canvas shared chat window or in Room mode, chat from every Twitch channel lands in one column, with Twitch, 7TV, BetterTTV and FrankerFaceZ emotes. Sign in with Twitch to send messages right there',
   'feature16.title': 'Account and Cloud Sync',
   'feature16.description': 'Signing in is optional (Twitch, Google or Discord). Once signed in, your favorites, lists and tags sync to the cloud so you can use them on another device, and you can turn on two-step verification',
   'feature17.title': 'Stream Schedule and Song Streams',

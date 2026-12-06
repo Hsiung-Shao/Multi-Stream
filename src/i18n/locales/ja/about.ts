@@ -37,7 +37,7 @@ const about = {
   'feature14.title': 'ルームモード',
   'feature14.description': 'デスクトップ版ではルームモードに切り替えられます。画面をすべて配信に使い、下部のコマンドバーは必要なときだけ表示。ステージと均等分割を切り替えられ、音声はフォーカスに追従します',
   'feature15.title': 'まとめチャット',
-  'feature15.description': 'ルームモードでは、すべての Twitch チャンネルのチャットを 1 列にまとめて表示。Twitch・7TV・BetterTTV・FrankerFaceZ のエモートに対応し、Twitch でログインすればそのまま発言できます',
+  'feature15.description': 'PC 版のキャンバスの共有チャットとルームモードでは、すべての Twitch チャンネルのチャットを 1 列にまとめて表示できます。Twitch・7TV・BetterTTV・FrankerFaceZ のエモートに対応し、Twitch でログインすればそのまま発言できます',
   'feature16.title': 'アカウントとクラウド同期',
   'feature16.description': 'ログインは任意です（Twitch、Google、Discord）。ログインするとお気に入り・カテゴリ・タグがクラウドに同期され、別の端末でも同じアカウントで使えます。2 段階認証も有効にできます',
   'feature17.title': '配信スケジュールと歌枠',

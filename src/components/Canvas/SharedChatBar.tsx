@@ -13,7 +13,7 @@ import { PLATFORM_DOT } from './ChatStreamSelect';
 import { cn } from '../ui/utils';
 
 const tabClass = (on: boolean) => cn(
-    'flex h-6 shrink-0 items-center gap-1.5 rounded-full border px-2 text-[11px] transition-colors',
+    'flex h-6 max-w-full shrink-0 items-center gap-1.5 rounded-full border px-2 text-[11px] transition-colors',
     on ? 'border-white/25 bg-white/15 text-white' : 'border-transparent text-white/60 hover:bg-white/10 hover:text-white',
 );
 
@@ -44,11 +44,12 @@ export const SharedChatBar = memo(function SharedChatBar({ chatItemId, view }: S
     const onlyMerged = view.tabs.length === 1 && view.tabs[0] === 'merged';
 
     return (
-        <div className="relative z-10 mx-1 mt-1 flex h-7 shrink-0 items-center gap-1 rounded-md border border-white/10 bg-black/80 px-1" data-shared-chat-bar>
+        <div className="relative z-10 mx-1 mt-1 flex min-h-7 shrink-0 flex-wrap items-center gap-x-1 rounded-md border border-white/10 bg-black/80 px-1 py-px" data-shared-chat-bar>
             {onlyMerged ? (
                 <span className="min-w-0 flex-1 truncate px-1 text-[11px] text-white/70">{t('chat.merged_all')}</span>
             ) : (
-                <div role="group" aria-label={t('canvas.shared_chat_tabs')} className="flex min-w-0 flex-1 gap-1 overflow-x-auto [scrollbar-width:none]">
+                // 放不下就換行（橫向捲動沒有捲軸，滑鼠捲不到後面的分頁）；視窗太窄時開關讓到下一行，分頁拿整行寬度
+                <div role="group" aria-label={t('canvas.shared_chat_tabs')} className="flex min-w-0 flex-[1_1_9rem] flex-wrap gap-x-1 gap-y-px">
                     {view.tabs.map(tab => {
                         const on = view.selected === tab;
                         if (tab === 'merged') {
@@ -63,7 +64,7 @@ export const SharedChatBar = memo(function SharedChatBar({ chatItemId, view }: S
                         return (
                             <button key={tab} type="button" aria-pressed={on} onClick={() => show(tab)} className={tabClass(on)}>
                                 <span aria-hidden className="size-1.5 rounded-full" style={{ background: PLATFORM_DOT[platforms[idx]] ?? '#94a3b8' }} />
-                                <span className="max-w-[7rem] truncate">{labels[idx]}</span>
+                                <span className="max-w-[7rem] truncate" title={labels[idx]}>{labels[idx]}</span>
                             </button>
                         );
                     })}
@@ -77,7 +78,7 @@ export const SharedChatBar = memo(function SharedChatBar({ chatItemId, view }: S
                     aria-label={t('chat.merge_switch')}
                     title={t('chat.merge_switch')}
                     onClick={() => toggleChatMerge(!merge)}
-                    className="flex h-6 shrink-0 items-center gap-1.5 rounded px-1 text-[11px] text-white/70 hover:text-white"
+                    className="ml-auto flex h-6 shrink-0 items-center gap-1.5 rounded px-1 text-[11px] text-white/70 hover:text-white"
                 >
                     {/* 有「合併」分頁時，窄視窗省掉開關旁的同一個詞，把寬度留給分頁 */}
                     {!onlyMerged && <span aria-hidden className={cn(view.tabs.includes('merged') && '@max-[18rem]:hidden')}>{t('room.chat_merged')}</span>}

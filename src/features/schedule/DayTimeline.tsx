@@ -135,20 +135,23 @@ export function DayTimeline({ streams, channels, now, selected, onToggle, onSele
                                             </button>
                                         )}
                                     </div>
-                                    <ul className="grid min-w-0 flex-1 grid-cols-1 gap-1 lg:grid-cols-2">
-                                        {h.streams.map((s) => (
-                                            <SlotRow
-                                                key={streamKey(s)}
-                                                stream={s}
-                                                channel={channels[s.vtuber_id]}
-                                                now={now}
-                                                selected={selected.has(streamKey(s))}
-                                                onToggle={onToggle}
-                                                personLinks={personLinks}
-                                                songs={s.platform === 'youtube' ? songsByVideo?.get(s.external_id) ?? null : null}
-                                            />
-                                        ))}
-                                    </ul>
+                                    {/* 兩欄看這一欄實際多寬，不看視窗：個人頁左側有資料卡，用視窗斷點會擠到標題只剩兩個字 */}
+                                    <div className="@container min-w-0 flex-1">
+                                        <ul className="grid grid-cols-1 gap-1 @[50rem]:grid-cols-2">
+                                            {h.streams.map((s) => (
+                                                <SlotRow
+                                                    key={streamKey(s)}
+                                                    stream={s}
+                                                    channel={channels[s.vtuber_id]}
+                                                    now={now}
+                                                    selected={selected.has(streamKey(s))}
+                                                    onToggle={onToggle}
+                                                    personLinks={personLinks}
+                                                    songs={s.platform === 'youtube' ? songsByVideo?.get(s.external_id) ?? null : null}
+                                                />
+                                            ))}
+                                        </ul>
+                                    </div>
                                 </div>
                             </li>
                         );

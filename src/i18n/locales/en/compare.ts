@@ -27,7 +27,7 @@ export default {
     'row.layout.twitchtheater': 'Custom column grid, hide & swap',
     'row.layout.multistream': 'Numbered 1–8 layouts',
     'row.multiChat': 'Multiple chats',
-    'row.multiChat.msh': 'Yes, separate windows; desktop room mode can merge Twitch chats',
+    'row.multiChat.msh': 'Yes, separate windows; Twitch chats can be merged on desktop',
     'row.multiChat.multitwitch': 'Single toggle chat',
     'row.multiChat.twitchtheater': 'Yes',
     'row.multiChat.multistream': 'Yes',

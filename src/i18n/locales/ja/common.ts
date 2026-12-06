@@ -356,7 +356,7 @@ const common = {
   'landing.feature.multiview': 'マルチビュー',
   'landing.feature.multiview_desc': '複数の Twitch と YouTube の配信を同時再生。自由にドラッグ・リサイズでき、1 つのウィンドウを拡大したり ★ でメイン画面にしたりできるので、配信者の瞬間を見逃しません。',
   'landing.feature.chat': 'チャット統合',
-  'landing.feature.chat_desc': 'タブでチャットを素早く切り替えたり、複数のチャットウィンドウを同時に開いて、すべての会話に参加しましょう。PC 版のルームモードでは、すべての Twitch チャットを 1 列にまとめることもできます。',
+  'landing.feature.chat_desc': 'タブでチャットを素早く切り替えたり、複数のチャットウィンドウを同時に開いて、すべての会話に参加しましょう。PC 版では、すべての Twitch チャットを 1 列にまとめることもできます。',
   'landing.feature.layout': '自由なレイアウト',
   'landing.feature.layout_desc': '自動グリッドとフリードラッグの2つのモードに加え、PC 版にはステージ表示と均等表示を切り替えられるルームモードがあります。デュアルモニターでもウルトラワイド画面でも、最適な配置が見つかります。',
   'landing.feature.performance': '最高峰のパフォーマンス',

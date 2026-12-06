@@ -356,7 +356,7 @@ const common = {
   'landing.feature.multiview': '멀티 뷰',
   'landing.feature.multiview_desc': '여러 Twitch 및 YouTube 방송을 동시에 재생합니다. 자유롭게 드래그하고 크기를 조절하며, 창 하나를 확대하거나 ★로 메인 화면을 지정해 어떤 순간도 놓치지 마세요.',
   'landing.feature.chat': '통합 채팅',
-  'landing.feature.chat_desc': '탭을 사용하여 채팅방을 빠르게 전환하거나, 여러 채팅 창을 동시에 열어 모든 대화에 참여하세요. 데스크톱의 룸 모드에서는 모든 Twitch 채팅을 한 열로 합칠 수도 있습니다.',
+  'landing.feature.chat_desc': '탭을 사용하여 채팅방을 빠르게 전환하거나, 여러 채팅 창을 동시에 열어 모든 대화에 참여하세요. 데스크톱에서는 모든 Twitch 채팅을 한 열로 합칠 수도 있습니다.',
   'landing.feature.layout': '자유로운 레이아웃',
   'landing.feature.layout_desc': '자동 격자 모드와 자유 드래그 모드 제공. 데스크톱에는 스테이지 보기와 균등 보기를 전환하는 룸 모드도 있습니다. 듀얼 모니터든 울트라 와이드 화면이든 최적의 구성을 찾을 수 있습니다.',
   'landing.feature.performance': '고성능',

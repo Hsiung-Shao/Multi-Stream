@@ -37,7 +37,7 @@ const about = {
   'feature14.title': '룸 모드',
   'feature14.description': '데스크톱 버전에서 룸 모드로 전환할 수 있습니다. 화면 전체를 방송에 쓰고, 하단 명령 바는 필요할 때만 나타납니다. 스테이지와 균등 분할을 전환할 수 있으며, 소리는 포커스를 따라갑니다',
   'feature15.title': '통합 채팅',
-  'feature15.description': '룸 모드에서는 모든 Twitch 채널의 채팅을 한 열에 모아 보여 주며, Twitch·7TV·BetterTTV·FrankerFaceZ 이모트를 지원합니다. Twitch로 로그인하면 바로 채팅을 보낼 수 있습니다',
+  'feature15.description': '데스크톱의 캔버스 공용 채팅방과 룸 모드에서는 모든 Twitch 채널의 채팅을 한 열에 모아 볼 수 있으며, Twitch·7TV·BetterTTV·FrankerFaceZ 이모트를 지원합니다. Twitch로 로그인하면 바로 채팅을 보낼 수 있습니다',
   'feature16.title': '계정과 클라우드 동기화',
   'feature16.description': '로그인은 선택 사항입니다(Twitch, Google 또는 Discord). 로그인하면 즐겨찾기, 분류, 태그가 클라우드에 동기화되어 다른 기기에서도 같은 계정으로 쓸 수 있고, 2단계 인증도 켤 수 있습니다',
   'feature17.title': '방송 스케줄과 노래 방송',

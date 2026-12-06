@@ -27,7 +27,7 @@ export default {
     'row.layout.twitchtheater': '열 수 조절 그리드, 숨기기·교체',
     'row.layout.multistream': '1–8 번호 레이아웃',
     'row.multiChat': '다중 채팅',
-    'row.multiChat.msh': '예, 독립 창(데스크톱 룸 모드에서는 Twitch 채팅 통합)',
+    'row.multiChat.msh': '예, 독립 창(데스크톱에서는 Twitch 채팅 통합 가능)',
     'row.multiChat.multitwitch': '전환식 단일 채팅',
     'row.multiChat.twitchtheater': '예',
     'row.multiChat.multistream': '예',

@@ -1,6 +1,6 @@
 const terms = {
   'title': 'Terms of Service',
-  'updated': 'Last updated: December 4, 2026',
+  'updated': 'Last updated: December 5, 2026',
   'intro': 'These terms cover your use of MultiStream Hub (the "site"), run by Hsiung-Shao as an individual. By using the site you agree to them; if you do not agree, please do not use it. How personal data is handled is described in the Privacy Policy.',
   's1.title': '1. The service and changes to it',
   's1.body': 'The site lets you watch several Twitch and YouTube streams on one screen, and offers schedules, song playlists, favorites sync and more.\nIt is currently free, and every viewing feature works without signing in. Features may be added, changed or removed, and new features may be paid in the future. Any charge will be announced first, and you will never be charged without your consent.\nThe site may show ads or sponsor links.',
