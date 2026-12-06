@@ -158,7 +158,9 @@ export const CanvasStreamContent = memo(function CanvasStreamContent({
     // masterMuted is now handled as logic-only in ControlPanel (visual state/batch trigger), not rendering state override.
 
     // Calculate effective volume and mute
-    const effectiveVolume = Math.round((stream.volume ?? 100) * (masterVolume / 100));
+    // 不取整數：總音量很低時取整會讓各路只剩幾段（總音量 5 → 0～5 六段，推桿 20 和 68 聽起來幾乎一樣）。
+    // Twitch 收 0～1 小數照用；YouTube 只收整數，在 applyVolume 才取整
+    const effectiveVolume = (stream.volume ?? 100) * (masterVolume / 100);
     // Requirement: Individual Mute > Master Mute (Priority).
     // ...
     const effectiveMuted = stream.isMuted ?? false;

@@ -11,7 +11,7 @@ interface StreamIframeProps {
     onReady?: () => void;
     onError?: (error: string) => void;
     className?: string; // Allow styling from parent
-    /** 使用者在播放器裡自己按了靜音或調音量（store 不知道）時回報實際值；有傳才輪詢。回 false 表示不採用，會把播放器拉回目前設定 */
+    /** 使用者在播放器裡自己按了靜音或調音量（store 不知道）時回報實際值；有傳才輪詢。回 false 表示 store 沒變但播放器不是設定值（超過總音量且每路已是 100），會把播放器套回目前設定 */
     onAudioDrift?: (actual: AudioState) => boolean;
 }
 
@@ -160,7 +160,7 @@ export function StreamIframe({
             if (!report) return;
             // 套用時頁面還沒被互動過（瀏覽器擋開聲音）：這個靜音不是使用者按的，不寫回；等第一次互動時重新套用（下方 effect）
             if (!isUserDrift(report, state.applied, appliedActivatedRef.current, navigator.userActivation?.hasBeenActive ?? true)) return;
-            // 不採用（播放器音量超過總音量上限）：拉回目前設定
+            // store 沒變但播放器超過總音量（每路已是 100）：套回目前設定，也就是壓回總音量
             if (onAudioDriftRef.current?.(report) === false) {
                 const { volume: v, isMuted: m } = latestAudioRef.current;
                 apply(player, v, m);
@@ -376,7 +376,8 @@ function applyVolume(player: any, vol: number, muted: boolean, platform: string)
                 if (typeof player.mute === 'function') player.mute();
             } else {
                 if (typeof player.unMute === 'function') player.unMute();
-                if (typeof player.setVolume === 'function') player.setVolume(vol);
+                // YouTube 只收 0～100 整數；有聲音時至少 1，免得低總音量時「沒靜音卻無聲」
+                if (typeof player.setVolume === 'function') player.setVolume(vol > 0 ? Math.max(1, Math.round(vol)) : 0);
             }
         }
     } catch (e) {

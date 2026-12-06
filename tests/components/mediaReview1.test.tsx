@@ -76,8 +76,43 @@ describe('R3 syncAudioDrift 回寫分支', () => {
         expect(cur().volume).toBe(80);
     });
 
-    it('播放器音量調得比總音量高：不採用（回 false，讓播放器被拉回）', () => {
+    it('播放器音量調得比總音量高、每路已是 100：store 不變，回 false 讓播放器壓回總音量', () => {
         expect(syncAudioDrift(ID, { volume: 80, muted: false })).toBe(false);
+        expect(cur().volume).toBe(100);
+    });
+
+    it('播放器音量調得比總音量高、每路不到 100：每路開到 100（調整生效、不退回原值）', () => {
+        useStreamStore.getState().updateStream(ID, { volume: 20 });
+        expect(syncAudioDrift(ID, { volume: 80, muted: false })).toBe(true);
+        expect(cur().volume).toBe(100);
+    });
+
+    it('總音量 5、每路 20 播 1%：播放器拉到 4% 換算成每路 80', () => {
+        useUIStore.setState({ masterVolume: 5 });
+        useStreamStore.getState().updateStream(ID, { volume: 20 });
+        // 差 3（>容差 2）才算調整
+        expect(syncAudioDrift(ID, { volume: 4, muted: false })).toBe(true);
+        expect(cur().volume).toBe(80);
+    });
+
+    it('總音量 5、每路 68：讀回取整的 3% 跟設定差不多，不改寫成 60（不會被吸到 20 的倍數）', () => {
+        useUIStore.setState({ masterVolume: 5 });
+        useStreamStore.getState().updateStream(ID, { volume: 68 });
+        expect(syncAudioDrift(ID, { volume: 3, muted: false })).toBe(true);
+        expect(cur().volume).toBe(68);
+    });
+
+    it('播放器內解除靜音：只寫靜音，不拿播放器記住的舊音量改寫每路音量', () => {
+        useUIStore.setState({ masterVolume: 5 });
+        useStreamStore.getState().updateStream(ID, { volume: 68, isMuted: true });
+        expect(syncAudioDrift(ID, { volume: 1, muted: false })).toBe(true);
+        expect(cur().isMuted).toBe(false);
+        expect(cur().volume).toBe(68);
+    });
+
+    it('總音量 0、播放器被拉出聲音：回 false 壓回無聲', () => {
+        useUIStore.setState({ masterVolume: 0 });
+        expect(syncAudioDrift(ID, { volume: 30, muted: false })).toBe(false);
         expect(cur().volume).toBe(100);
     });
 
