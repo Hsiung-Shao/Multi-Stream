@@ -8,8 +8,11 @@ export interface DriftState { applied: AudioState; appliedAt: number; pending: A
 
 /** 套用後這段時間內的讀值不算：Twitch 一律先靜音建立、就緒後才開聲音，套用也是非同步生效 */
 export const DRIFT_GRACE_MS = 1500;
-/** 音量差在這以內視為相同，避免四捨五入來回 */
-export const DRIFT_VOLUME_TOLERANCE = 2;
+/**
+ * 音量差在這以內視為相同。套用與讀回都用播放器實際收到的整數 %，
+ * 只需吸收讀值的小誤差；不能太大，每路音量可以小於 1（0.4 拉到 3 也要認得出是使用者調的）
+ */
+export const DRIFT_VOLUME_TOLERANCE = 0.5;
 
 const same = (a: AudioState, b: AudioState) =>
     a.muted === b.muted && Math.abs(a.volume - b.volume) <= DRIFT_VOLUME_TOLERANCE;
@@ -23,12 +26,6 @@ export function detectAudioDrift(state: DriftState, read: AudioState, now: numbe
         return { report: read, next: { applied: read, appliedAt: state.appliedAt, pending: null } };
     }
     return { report: null, next: { ...state, pending: read } };
-}
-
-/** 播放器實際音量 → store 的每路音量（播放器音量＝每路音量 × 總音量 ÷ 100）；總音量 0 時無法換算 */
-export function toStreamVolume(actual: number, master: number): number | null {
-    if (master <= 0) return null;
-    return Math.max(0, Math.min(100, Math.round((actual * 100) / master)));
 }
 
 /**

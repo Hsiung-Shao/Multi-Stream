@@ -3,6 +3,7 @@ import { usePlayerStore } from '../../../store/playerStore';
 import { apiLoader } from '../../../utils/apiLoader';
 import { StreamData } from '../../../utils/streamUtils';
 import { detectAudioDrift, isUserDrift, type AudioState, type DriftState } from './audioDrift';
+import { playerVolume } from '../../../utils/audioLevels';
 
 interface StreamIframeProps {
     streamData: StreamData;
@@ -11,8 +12,8 @@ interface StreamIframeProps {
     onReady?: () => void;
     onError?: (error: string) => void;
     className?: string; // Allow styling from parent
-    /** 使用者在播放器裡自己按了靜音或調音量（store 不知道）時回報實際值；有傳才輪詢。回 false 表示 store 沒變但播放器不是設定值（超過總音量且每路已是 100），會把播放器套回目前設定 */
-    onAudioDrift?: (actual: AudioState) => boolean;
+    /** 使用者在播放器裡自己按了靜音或調音量（store 不知道）時回報實際值；有傳才輪詢 */
+    onAudioDrift?: (actual: AudioState) => void;
 }
 
 // 讀播放器實際狀態的頻率：讀的是嵌入 API 的快取，不送網路請求
@@ -51,7 +52,8 @@ export function StreamIframe({
     onAudioDriftRef.current = onAudioDrift;
     const apply = (player: any, v: number, m: boolean) => {
         applyVolume(player, v, m, streamData.platform);
-        driftRef.current = { applied: { volume: v, muted: m }, appliedAt: Date.now(), pending: null };
+        // 記下播放器真正收到的值（取整、最低 1），讀回來比對才不會把取整當成使用者調整
+        driftRef.current = { applied: { volume: playerVolume(v), muted: m }, appliedAt: Date.now(), pending: null };
         appliedActivatedRef.current = navigator.userActivation?.hasBeenActive ?? true;
     };
 
@@ -160,11 +162,7 @@ export function StreamIframe({
             if (!report) return;
             // 套用時頁面還沒被互動過（瀏覽器擋開聲音）：這個靜音不是使用者按的，不寫回；等第一次互動時重新套用（下方 effect）
             if (!isUserDrift(report, state.applied, appliedActivatedRef.current, navigator.userActivation?.hasBeenActive ?? true)) return;
-            // store 沒變但播放器超過總音量（每路已是 100）：套回目前設定，也就是壓回總音量
-            if (onAudioDriftRef.current?.(report) === false) {
-                const { volume: v, isMuted: m } = latestAudioRef.current;
-                apply(player, v, m);
-            }
+            onAudioDriftRef.current?.(report);
         }, DRIFT_POLL_MS);
         return () => clearInterval(timer);
     }, [pollDrift, streamData.platform]);
@@ -369,15 +367,15 @@ function applyVolume(player: any, vol: number, muted: boolean, platform: string)
                 if (typeof player.setMuted === 'function') player.setMuted(true);
             } else {
                 if (typeof player.setMuted === 'function') player.setMuted(false);
-                if (typeof player.setVolume === 'function') player.setVolume(vol / 100);
+                if (typeof player.setVolume === 'function') player.setVolume(playerVolume(vol) / 100);
             }
         } else if (platform === 'youtube') {
             if (muted) {
                 if (typeof player.mute === 'function') player.mute();
             } else {
                 if (typeof player.unMute === 'function') player.unMute();
-                // YouTube 只收 0～100 整數；有聲音時至少 1，免得低總音量時「沒靜音卻無聲」
-                if (typeof player.setVolume === 'function') player.setVolume(vol > 0 ? Math.max(1, Math.round(vol)) : 0);
+                // 只收 0～100 整數；有聲音時至少 1，免得小於 1 的音量「沒靜音卻無聲」
+                if (typeof player.setVolume === 'function') player.setVolume(playerVolume(vol));
             }
         }
     } catch (e) {
@@ -390,7 +388,8 @@ function readAudio(player: any, platform: string): AudioState | null {
     try {
         if (platform === 'twitch') {
             if (typeof player.getMuted !== 'function' || typeof player.getVolume !== 'function') return null;
-            return { muted: !!player.getMuted(), volume: Math.round(Number(player.getVolume()) * 100) };
+            // Twitch 內部只到整數 %（0.13），乘 100 後取到 0.1 吸收浮點誤差
+            return { muted: !!player.getMuted(), volume: Math.round(Number(player.getVolume()) * 1000) / 10 };
         }
         if (platform === 'youtube') {
             if (typeof player.isMuted !== 'function' || typeof player.getVolume !== 'function') return null;

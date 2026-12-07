@@ -24,6 +24,7 @@ import { track } from '../../utils/analytics';
 import { cn } from '../ui/utils';
 import { useTranslation } from 'react-i18next';
 import { SOLID_PANEL_STYLE } from './islandTokens';
+import { setMasterLevel, setStreamLevel } from '../../store/audioLevelActions';
 
 // 一路一條推桿；拖曳把手是名稱鈕（點一下＝選取，拖超過 4px＝排序）
 const SortableStrip = (props: Omit<React.ComponentProps<typeof StreamListItem>, 'dragHandleProps' | 'isDragging'> & { id: string }) => {
@@ -52,7 +53,6 @@ export const MediaControlPanel = ({ isExpanded, onMouseLeave, variant = 'popover
 
     const masterVolume = useUIStore(s => s.masterVolume);
     const masterMuted = useUIStore(s => s.masterMuted);
-    const setMasterVolume = useUIStore(s => s.setMasterVolume);
     const setMasterMuted = useUIStore(s => s.setMasterMuted);
 
     const streams = useStreamStore(s => s.streams);
@@ -85,9 +85,9 @@ export const MediaControlPanel = ({ isExpanded, onMouseLeave, variant = 'popover
         track.toggleMuteAll(next);
     };
 
-    // 總音量（推桿與數字輸入共用）：拉到 0 自動全部靜音，從靜音拉回大於 0 自動解除
+    // 總音量（推桿與數字輸入共用）：所有路等比例一起變（setMasterLevel）；拉到 0 自動全部靜音，從靜音拉回大於 0 自動解除
     const applyMasterVolume = (newVal: number) => {
-        setMasterVolume(newVal);
+        setMasterLevel(newVal);
         if (newVal === 0 && !masterMuted) {
             setMasterMuted(true);
             useStreamStore.getState().setAllMuted(true);
@@ -118,7 +118,7 @@ export const MediaControlPanel = ({ isExpanded, onMouseLeave, variant = 'popover
 
     // 音量 > 0 且目前靜音 → 自動取消這一路的靜音（不動總靜音）
     const handleVolumeChange = (streamId: number, volume: number) => {
-        updateStream(streamId, { volume });
+        setStreamLevel(streamId, volume);
         const stream = streams.find(s => s.id === streamId);
         if (stream && stream.isMuted && volume > 0) {
             updateStream(streamId, { isMuted: false });

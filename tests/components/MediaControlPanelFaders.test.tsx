@@ -60,9 +60,9 @@ describe('MediaControlPanel 行為', () => {
         setup([mk(1, 'Alpha'), mk(2, 'Bravo', { isMuted: true })]);
         commit(within(group('Bravo')).getByLabelText('#2 Bravo 音量數值'), '30');
         const [a, b] = streams();
-        expect(b.volume).toBe(30);
+        expect(b.level).toBe(30);
         expect(b.isMuted).toBe(false);
-        expect(a.volume).toBe(100);
+        expect(a.level).toBe(100);
     });
 
     it('M2 按某一路的 M：只反轉該路靜音，總靜音不變', () => {

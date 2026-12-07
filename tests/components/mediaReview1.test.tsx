@@ -57,77 +57,50 @@ describe('R2 上次套用時頁面還沒被互動過，「變靜音」不算使�
     });
 });
 
-describe('R3 syncAudioDrift 回寫分支', () => {
+describe('R3 syncAudioDrift 回寫分支（每路音量＝播放器實際音量）', () => {
     const ID = 7;
     beforeEach(() => {
-        useStreamStore.setState({ streams: [{ id: ID, platform: 'twitch', channelId: 'x', videoId: '', originalUrl: '', volume: 100, isMuted: false } as never] });
+        useStreamStore.setState({ streams: [{ id: ID, platform: 'twitch', channelId: 'x', videoId: '', originalUrl: '', level: 50, isMuted: false } as never] });
         useUIStore.setState({ masterVolume: 50, masterMuted: false });
     });
     const cur = () => useStreamStore.getState().streams.find(s => s.id === ID)!;
 
     it('播放器內靜音：寫回 isMuted，音量不動', () => {
-        expect(syncAudioDrift(ID, { volume: 10, muted: true })).toBe(true);
+        syncAudioDrift(ID, { volume: 10, muted: true });
         expect(cur().isMuted).toBe(true);
-        expect(cur().volume).toBe(100);
+        expect(cur().level).toBe(50);
     });
 
-    it('總音量 50、播放器 40：每路音量換算成 80', () => {
-        expect(syncAudioDrift(ID, { volume: 40, muted: false })).toBe(true);
-        expect(cur().volume).toBe(80);
+    it('播放器拉到 40：這一路直接變 40（不換算）', () => {
+        syncAudioDrift(ID, { volume: 40, muted: false });
+        expect(cur().level).toBe(40);
+        expect(useUIStore.getState().masterVolume).toBe(50);
     });
 
-    it('播放器音量調得比總音量高、每路已是 100：store 不變，回 false 讓播放器壓回總音量', () => {
-        expect(syncAudioDrift(ID, { volume: 80, muted: false })).toBe(false);
-        expect(cur().volume).toBe(100);
+    it('播放器拉得比總音量高：這一路照拉的值，總音量跟著升上去（不會被拉回）', () => {
+        syncAudioDrift(ID, { volume: 80, muted: false });
+        expect(cur().level).toBe(80);
+        expect(useUIStore.getState().masterVolume).toBe(80);
     });
 
-    it('播放器音量調得比總音量高、每路不到 100：每路開到 100（調整生效、不退回原值）', () => {
-        useStreamStore.getState().updateStream(ID, { volume: 20 });
-        expect(syncAudioDrift(ID, { volume: 80, muted: false })).toBe(true);
-        expect(cur().volume).toBe(100);
-    });
-
-    it('總音量 5、每路 20 播 1%：播放器拉到 4% 換算成每路 80', () => {
+    it('舊資料（推桿 20、總音量 5＝實際 1）在播放器拉到 4：寫成實際 4、拿掉舊欄位', () => {
         useUIStore.setState({ masterVolume: 5 });
-        useStreamStore.getState().updateStream(ID, { volume: 20 });
-        // 差 3（>容差 2）才算調整
-        expect(syncAudioDrift(ID, { volume: 4, muted: false })).toBe(true);
-        expect(cur().volume).toBe(80);
+        useStreamStore.setState({ streams: [{ id: ID, platform: 'twitch', channelId: 'x', videoId: '', originalUrl: '', volume: 20, isMuted: false } as never] });
+        syncAudioDrift(ID, { volume: 4, muted: false });
+        expect(cur().level).toBe(4);
+        expect('volume' in cur()).toBe(false);
     });
 
-    it('總音量 5、每路 68：讀回取整的 3% 跟設定差不多，不改寫成 60（不會被吸到 20 的倍數）', () => {
-        useUIStore.setState({ masterVolume: 5 });
-        useStreamStore.getState().updateStream(ID, { volume: 68 });
-        expect(syncAudioDrift(ID, { volume: 3, muted: false })).toBe(true);
-        expect(cur().volume).toBe(68);
-    });
-
-    it('播放器內解除靜音：只寫靜音，不拿播放器記住的舊音量改寫每路音量', () => {
-        useUIStore.setState({ masterVolume: 5 });
-        useStreamStore.getState().updateStream(ID, { volume: 68, isMuted: true });
-        expect(syncAudioDrift(ID, { volume: 1, muted: false })).toBe(true);
-        expect(cur().isMuted).toBe(false);
-        expect(cur().volume).toBe(68);
-    });
-
-    it('總音量 0、播放器被拉出聲音：回 false 壓回無聲', () => {
-        useUIStore.setState({ masterVolume: 0 });
-        expect(syncAudioDrift(ID, { volume: 30, muted: false })).toBe(false);
-        expect(cur().volume).toBe(100);
-    });
-
-    it('靜音中、播放器記住的音量比總音量高時解除靜音：照常寫入解除，只略過音量', () => {
+    it('播放器內解除靜音：只寫靜音，不拿播放器記住的舊音量改寫', () => {
         useStreamStore.getState().updateStream(ID, { isMuted: true });
-        expect(syncAudioDrift(ID, { volume: 100, muted: false })).toBe(true);
+        syncAudioDrift(ID, { volume: 90, muted: false });
         expect(cur().isMuted).toBe(false);
-        expect(cur().volume).toBe(100);
+        expect(cur().level).toBe(50);
     });
 
-    it('總音量 0 時解除靜音：只寫靜音、不換算音量', () => {
-        useStreamStore.getState().updateStream(ID, { isMuted: true });
-        useUIStore.setState({ masterVolume: 0 });
-        expect(syncAudioDrift(ID, { volume: 30, muted: false })).toBe(true);
-        expect(cur().isMuted).toBe(false);
-        expect(cur().volume).toBe(100);
+    it('0.4 播成 1%：讀回 1 是取整，不算使用者調整', () => {
+        useStreamStore.setState({ streams: [{ id: ID, platform: 'youtube', channelId: '', videoId: 'v', originalUrl: '', level: 0.4, isMuted: false } as never] });
+        syncAudioDrift(ID, { volume: 1, muted: false });
+        expect(cur().level).toBe(0.4);
     });
 });

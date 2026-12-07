@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { WindowRenderProps } from '../Canvas';
 import { StreamIframe } from '../Canvas/WindowParts/StreamIframe';
 import { syncAudioDrift } from '../Canvas/WindowParts/syncAudioDrift';
+import { streamLevel } from '../../utils/audioLevels';
 import { StreamChat } from '../StreamChat';
 import { ChatPopoutButton } from '../ChatPopoutButton';
 import { Button } from '../ui/button';
@@ -157,10 +158,9 @@ export const CanvasStreamContent = memo(function CanvasStreamContent({
     const masterVolume = useUIStore(s => s.masterVolume);
     // masterMuted is now handled as logic-only in ControlPanel (visual state/batch trigger), not rendering state override.
 
-    // Calculate effective volume and mute
-    // 不取整數：總音量很低時取整會讓各路只剩幾段（總音量 5 → 0～5 六段，推桿 20 和 68 聽起來幾乎一樣）。
-    // Twitch 收 0～1 小數照用；YouTube 只收整數，在 applyVolume 才取整
-    const effectiveVolume = (stream.volume ?? 100) * (masterVolume / 100);
+    // 每路音量就是播放器的實際音量（utils/audioLevels）；舊資料沒有 level 時才用總音量換算。
+    // 不在這裡取整：小數留在 store 保住比例，播放器只吃整數 %，在 applyVolume（playerVolume）才取整
+    const effectiveVolume = streamLevel(stream, masterVolume);
     // Requirement: Individual Mute > Master Mute (Priority).
     // ...
     const effectiveMuted = stream.isMuted ?? false;

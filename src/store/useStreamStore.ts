@@ -3,6 +3,7 @@ import { persist } from 'zustand/middleware';
 import { v4 as uuidv4 } from 'uuid';
 import { useUIStore } from './useUIStore';
 import { StreamData, parseStreamUrl, validateUrl } from '../utils/streamUtils';
+import { defaultNewLevel, materializeLevel, streamLevel } from '../utils/audioLevels';
 import i18n from '../i18n/i18n';
 import { youtubeApi } from '../utils/youtubeApi';
 import { upsertChannel } from '../features/youtube/YouTubeChannelRepository';
@@ -419,7 +420,7 @@ export const useStreamStore = create<StreamStoreState>()(
                         channelId: streamData.channelId,
                         videoId: streamData.videoId,
                         originalUrl: finalUrl,
-                        volume: 50,
+                        level: defaultNewLevel(useUIStore.getState().masterVolume),
                         chatVisible: true,
                         isMuted: useUIStore.getState().autoMuteNewStream,
                         displayName: displayName
@@ -1381,9 +1382,12 @@ export const useStreamStore = create<StreamStoreState>()(
             // 0 會被 generateColumnLayout 當成「收合」。其餘欄位沿用 persist 預設的淺層合併
             merge: (persisted, current) => {
                 const saved: Partial<StreamStoreState> = persisted && typeof persisted === 'object' ? persisted : {};
+                // 舊格式的每路音量（推桿值）用目前總音量換算成實際音量，聽起來跟改版前一樣（useUIStore 先載入，總音量已就緒）
+                const master = useUIStore.getState().masterVolume;
                 return {
                     ...current,
                     ...saved,
+                    ...(Array.isArray(saved.streams) ? { streams: saved.streams.map(s => materializeLevel(s, master) as StreamData) } : {}),
                     chatColumnWidth: 'chatColumnWidth' in saved ? clampChatCols(Number(saved.chatColumnWidth)) : current.chatColumnWidth,
                 };
             },
@@ -1400,4 +1404,14 @@ export const useStreamStore = create<StreamStoreState>()(
     )
 );
 
-
+// 不變式「每路 ≤ 總音量」：套用別台裝置存的布局、從備份還原等，可能帶進比目前總音量還大聲的一路 →
+// 把總音量升到它（不縮放各路）。總音量 0（全部靜音中）不動，等使用者拉回來時再等比例處理
+useStreamStore.subscribe((state, prev) => {
+    if (state.streams === prev.streams) return;
+    const ui = useUIStore.getState();
+    const master = ui.masterVolume;
+    if (!(master > 0)) return;
+    let max = 0;
+    for (const s of state.streams) max = Math.max(max, streamLevel(s, master));
+    if (max > master + 1e-3) ui.setMasterVolume(Math.min(100, Math.ceil(max)));
+});

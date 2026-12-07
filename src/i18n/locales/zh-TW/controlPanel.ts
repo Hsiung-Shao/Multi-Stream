@@ -32,7 +32,7 @@ const controlPanel = {
   'masterVolumeValue': '總音量數值',
   'streamVolumeValue': '#{{index}} {{name}} 音量數值',
   'actualVolume': '實際 {{value}}%',
-  'actualVolumeHint': '總音量 {{master}} 會把每一路一起壓低：實際音量＝{{volume}} × {{master}}% ≈ {{actual}}%，播放器上顯示的就是這個值',
+  'playerMinVolumeHint': '播放器最低只能設 1%，小於 1 的音量實際會播 1%；數字仍會保留，拉高總音量時照比例放大',
   'masterVolumeDoubleClickHint': '雙擊此處可解除所有串流的個別靜音',
   'muteAll': '全部靜音',
   'unmuteAll': '解除靜音',

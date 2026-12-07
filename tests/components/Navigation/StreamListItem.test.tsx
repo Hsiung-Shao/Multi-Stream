@@ -41,15 +41,32 @@ describe('StreamListItem 音量顯示', () => {
     });
 });
 
-describe('StreamListItem 實際音量（推桿 × 總音量）', () => {
-    it('總音量 30、推桿 38 → 顯示實際 11（跟播放器上的 11% 一致）', () => {
-        renderItem(38, false, 30);
-        const label = screen.getByText('controlPanel:actualVolume:11');
-        expect(label.className).not.toContain('invisible');
+describe('StreamListItem 小數與 YouTube 下限', () => {
+    const renderStream = (extra: Record<string, unknown>) => render(
+        <StreamListItem
+            stream={{ id: 1, platform: 'twitch', channelId: 'a', videoId: '', originalUrl: '', chatVisible: false, displayName: 'Shroud', ...extra } as any}
+            index={0} compact={false} selected={false} masterMuted={false} masterVolume={20}
+            onSelect={noop} onToggleMute={noop} onVolumeChange={noop} t={t}
+        />
+    );
+
+    it('實際音量 0.4 → 數字框顯示 0.4', () => {
+        renderStream({ level: 0.4 });
+        expect(volumeInput().value).toBe('0.4');
     });
 
-    it('總音量 100 → 不顯示（與推桿相同），但保留空位', () => {
-        renderItem(38, false, 100);
-        expect(screen.getByText('controlPanel:actualVolume:38').className).toContain('invisible');
+    it('舊資料推桿 2、總音量 20 → 換算顯示 0.4', () => {
+        renderStream({ volume: 2 });
+        expect(volumeInput().value).toBe('0.4');
+    });
+
+    it('小於 1（Twitch、YouTube 都一樣）：註明實際 1%', () => {
+        renderStream({ level: 0.4, platform: 'youtube' });
+        expect(screen.getByText('controlPanel:actualVolume:1')).toBeTruthy();
+    });
+
+    it('1 以上不註明', () => {
+        renderStream({ level: 3 });
+        expect(screen.queryByText('controlPanel:actualVolume:1')).toBeNull();
     });
 });

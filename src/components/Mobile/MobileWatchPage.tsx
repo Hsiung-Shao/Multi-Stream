@@ -6,6 +6,8 @@ import { Volume2, VolumeX, X, Tv, ChevronDown, ChevronUp } from 'lucide-react';
 import { Slider } from '../ui/slider';
 import { cn } from '../ui/utils';
 import { StreamIframe } from '../Canvas/WindowParts/StreamIframe';
+import { streamLevel } from '../../utils/audioLevels';
+import { setMasterLevel } from '../../store/audioLevelActions';
 
 interface MobileWatchPageProps {
     isLandscape?: boolean;
@@ -18,17 +20,15 @@ export function MobileWatchPage({ isLandscape = false }: MobileWatchPageProps) {
     const masterVolume = useUIStore(s => s.masterVolume);
     const masterMuted = useUIStore(s => s.masterMuted);
     const setMasterMuted = useUIStore(s => s.setMasterMuted);
-    const setMasterVolume = useUIStore(s => s.setMasterVolume);
 
     const [expandedStream, setExpandedStream] = useState<number | null>(null);
 
     const activeStreams = streams.filter(s => s.channelId);
 
-    // 主音量 × 個別音量。算法對齊桌機版 CanvasStreamContent 的 effectiveVolume / effectiveMuted，
-    // 讓兩端行為一致。改用 StreamIframe（Twitch Player API / YouTube IFrame API）之後
-    // 這個值才真的會傳到播放器——先前是純 iframe embed，滑桿完全接不到任何東西。
-    const resolveAudio = (stream: { volume?: number; isMuted?: boolean }) => {
-        const volume = masterMuted ? 0 : Math.round(((stream.volume ?? 100) / 100) * masterVolume);
+    // 每路音量就是實際音量（utils/audioLevels），對齊桌機版 CanvasStreamContent 的 effectiveVolume / effectiveMuted；
+    // 總音量拉動時各路等比例一起變（setMasterLevel）。改用 StreamIframe 之後這個值才真的會傳到播放器。
+    const resolveAudio = (stream: { level?: number; volume?: number; isMuted?: boolean }) => {
+        const volume = masterMuted ? 0 : streamLevel(stream, masterVolume);
         return { volume, muted: masterMuted || (stream.isMuted ?? false) || volume === 0 };
     };
 
@@ -64,7 +64,7 @@ export function MobileWatchPage({ isLandscape = false }: MobileWatchPageProps) {
                         value={[masterMuted ? 0 : masterVolume]}
                         onValueChange={(vals) => {
                             if (masterMuted) setMasterMuted(false);
-                            setMasterVolume(vals[0]);
+                            setMasterLevel(vals[0]);
                         }}
                         max={100}
                         step={1}
@@ -140,7 +140,7 @@ export function MobileWatchPage({ isLandscape = false }: MobileWatchPageProps) {
                     value={[masterMuted ? 0 : masterVolume]}
                     onValueChange={(vals) => {
                         if (masterMuted) setMasterMuted(false);
-                        setMasterVolume(vals[0]);
+                        setMasterLevel(vals[0]);
                     }}
                     max={100}
                     step={1}

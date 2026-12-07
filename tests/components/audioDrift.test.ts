@@ -2,7 +2,6 @@
 import { describe, it, expect } from 'vitest';
 import {
     detectAudioDrift,
-    toStreamVolume,
     DRIFT_GRACE_MS,
     DRIFT_VOLUME_TOLERANCE,
     type DriftState,
@@ -15,9 +14,9 @@ const base = (volume: number, appliedAt = 0): DriftState => ({
 });
 
 describe('detectAudioDrift', () => {
-    it('常數：寬限 1500ms、音量容差 2', () => {
+    it('常數：寬限 1500ms、音量容差 0.5（每路音量可以小於 1）', () => {
         expect(DRIFT_GRACE_MS).toBe(1500);
-        expect(DRIFT_VOLUME_TOLERANCE).toBe(2);
+        expect(DRIFT_VOLUME_TOLERANCE).toBe(0.5);
     });
 
     it('D1 播放器內靜音：第一次讀到不回報，連兩次才回報並更新 applied', () => {
@@ -60,17 +59,17 @@ describe('detectAudioDrift', () => {
         expect(r.next.pending).toEqual({ volume: 50, muted: true });
     });
 
-    it('D3 音量差 1 不算偏移：連讀兩次 51 都不回報', () => {
-        const r1 = detectAudioDrift(base(50), { volume: 51, muted: false }, 5000);
+    it('D3 音量差 0.3 不算偏移：連讀兩次 50.3 都不回報', () => {
+        const r1 = detectAudioDrift(base(50), { volume: 50.3, muted: false }, 5000);
         expect(r1.report).toBeNull();
         expect(r1.next.pending).toBeNull();
-        const r2 = detectAudioDrift(r1.next, { volume: 51, muted: false }, 6000);
+        const r2 = detectAudioDrift(r1.next, { volume: 50.3, muted: false }, 6000);
         expect(r2.report).toBeNull();
     });
 
-    it('D3 音量差剛好 2 仍不算偏移', () => {
-        const r1 = detectAudioDrift(base(50), { volume: 52, muted: false }, 5000);
-        const r2 = detectAudioDrift(r1.next, { volume: 52, muted: false }, 6000);
+    it('D3 音量差剛好 0.5 仍不算偏移', () => {
+        const r1 = detectAudioDrift(base(50), { volume: 50.5, muted: false }, 5000);
+        const r2 = detectAudioDrift(r1.next, { volume: 50.5, muted: false }, 6000);
         expect(r1.report).toBeNull();
         expect(r2.report).toBeNull();
     });
@@ -84,16 +83,10 @@ describe('detectAudioDrift', () => {
     });
 });
 
-describe('toStreamVolume', () => {
-    it('D4 實際 40、總音量 50：換算成 80', () => {
-        expect(toStreamVolume(40, 50)).toBe(80);
-    });
-
-    it('D4 總音量 0：無法換算回 null', () => {
-        expect(toStreamVolume(40, 0)).toBeNull();
-    });
-
-    it('D4 實際 90、總音量 50：超過上限夾成 100', () => {
-        expect(toStreamVolume(90, 50)).toBe(100);
+describe('小音量也認得出使用者調整', () => {
+    it('套用 0.4、播放器讀到 3：連讀兩次回報', () => {
+        const r1 = detectAudioDrift(base(0.4), { volume: 3, muted: false }, 5000);
+        const r2 = detectAudioDrift(r1.next, { volume: 3, muted: false }, 6000);
+        expect(r2.report).toEqual({ volume: 3, muted: false });
     });
 });

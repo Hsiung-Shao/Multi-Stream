@@ -3,6 +3,7 @@ import { Slider } from '../ui/slider';
 import { VolumeNumberInput } from './VolumeNumberInput';
 import { cn } from '../ui/utils';
 import { StreamData } from '../../utils/streamUtils';
+import { isBelowPlayerMinimum, streamLevel } from '../../utils/audioLevels';
 import { TFunction } from 'i18next';
 
 /** 推桿共用樣式：灰色軌道、圓角方塊推頭；填色由各條自己給 */
@@ -32,7 +33,7 @@ interface StreamListItemProps {
     selected: boolean;
     isDragging?: boolean;
     masterMuted: boolean;
-    /** 總音量：小於 100 時在數字框下顯示這一路壓制後的實際音量（＝播放器上看到的值） */
+    /** 總音量：只用來換算還沒轉成新格式的舊資料（utils/audioLevels） */
     masterVolume: number;
     onSelect: (id: number) => void;
     onToggleMute: (id: number) => void;
@@ -59,10 +60,10 @@ export const StreamListItem = ({
 }: StreamListItemProps) => {
     const name = streamDisplayName(stream, t);
     const muted = !!stream.isMuted;
-    const volume = stream.volume ?? 100;
-    // 實際音量＝每路 × 總音量（2026-12 用戶回報「推桿 38、播放器 11%」看不懂）；總音量 100 時兩者相同就不重複顯示
-    const actual = Math.round((volume * masterVolume) / 100);
-    const showActual = masterVolume < 100;
+    // 每路音量＝播放器上的實際音量（可以小於 1）
+    const volume = streamLevel(stream, masterVolume);
+    // 播放器最低只能設 1%（Twitch、YouTube 都是）：小於 1 的音量實際會播 1%，在數字框下註明
+    const belowMin = isBelowPlayerMinimum(volume);
 
     return (
         <div
@@ -111,18 +112,14 @@ export const StreamListItem = ({
                 onCommit={(v) => onVolumeChange(stream.id, v)}
                 className={selected ? 'border-[#7c3aed]' : undefined}
             />
-            {/* 總音量 100 時保留空位（invisible），拖總音量時面板高度才不會跳 */}
-            <span
-                aria-hidden={!showActual}
-                title={showActual ? t('controlPanel:actualVolumeHint', { volume, master: masterVolume, actual }) : undefined}
-                className={cn(
-                    '-mt-1.5 whitespace-nowrap text-[10px] leading-none tabular-nums text-[#85858b]',
-                    !showActual && 'invisible',
-                    (masterMuted || muted) && 'opacity-40',
-                )}
-            >
-                {t('controlPanel:actualVolume', { value: actual })}
-            </span>
+            {belowMin && (
+                <span
+                    title={t('controlPanel:playerMinVolumeHint')}
+                    className={cn('-mt-1.5 whitespace-nowrap text-[10px] leading-none tabular-nums text-[#85858b]', (masterMuted || muted) && 'opacity-40')}
+                >
+                    {t('controlPanel:actualVolume', { value: 1 })}
+                </span>
+            )}
             <button
                 type="button"
                 aria-pressed={muted}

@@ -8,7 +8,10 @@ export interface StreamData {
   channelId: string;
   videoId: string;
   originalUrl: string;
-  volume: number;
+  /** 實際播放音量 0～100（可有小數）；見 utils/audioLevels */
+  level?: number;
+  /** 舊資料的推桿值（播放音量＝volume × 總音量 ÷ 100），只用來換算成 level，不再寫入 */
+  volume?: number;
   chatVisible: boolean;
   isMuted?: boolean;
   displayName?: string | null;
