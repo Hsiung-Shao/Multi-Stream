@@ -1,0 +1,325 @@
+// 伺服器那端結束登入（被其他裝置的新登入踢掉、session 過期）時，這個分頁要顯示對的提示、送一次 logout。
+// 用真的 Supabase SDK：只有網路（fetch）與事件出口（utils/analytics）是假的。
+// 每個「分頁」是一份重新載入的模組，共用同一個 localStorage 與 BroadcastChannel，等同一個瀏覽器的多個分頁。
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+
+const { track, setUserProperties } = vi.hoisted(() => ({
+    track: {
+        login: vi.fn(), signUp: vi.fn(), loginError: vi.fn(), logout: vi.fn(),
+        accountLink: vi.fn(), accountLinkError: vi.fn(), accountUnlink: vi.fn(), accountDelete: vi.fn(),
+    },
+    setUserProperties: vi.fn(),
+}));
+vi.mock('../../../src/utils/analytics', () => ({ track, setUserProperties }));
+
+// 每則測試用自己的 Supabase 專案：上一則測試的分頁還在背景重試的請求打不到這一則的假後端，localStorage 的鍵與 BroadcastChannel 也不相通
+let projectNo = 0;
+let supabaseUrl = '';
+let storedKey = '';
+const HOUR_MS = 3_600_000;
+
+const json = (status: number, body: unknown) =>
+    new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'x-supabase-api-version': '2024-01-01' } });
+const authError = (status: number, code: string) => () => json(status, { code, message: code });
+
+/** 假的 Supabase Auth：每個端點回什麼由測試決定。沒指定的端點是「這個 session 還在」 */
+type Backend = { refresh: () => Response | Promise<Response>; user: () => Response | Promise<Response> };
+const user = {
+    id: 'u1', aud: 'authenticated', email: 'jane@example.com', user_metadata: { full_name: 'Jane' },
+    app_metadata: { providers: ['twitch'] }, factors: [] as { status: string }[],
+    created_at: '2026-01-01T00:00:00Z', last_sign_in_at: '2026-12-08T10:00:00Z',
+};
+const jwt = (claims: Record<string, unknown>) => `h.${btoa(JSON.stringify(claims))}.s`;
+const makeSession = ({ expiresInSec = 3600, sessionId = 'session-1', aal = 'aal1', factors = [] as { status: string }[] } = {}) => {
+    const expiresAt = Math.floor(Date.now() / 1000) + expiresInSec;
+    return {
+        access_token: jwt({ sub: user.id, exp: expiresAt, aal, session_id: sessionId }),
+        token_type: 'bearer', expires_in: expiresInSec, expires_at: expiresAt, refresh_token: `refresh-${sessionId}`,
+        user: { ...user, factors },
+    };
+};
+const alive: Backend = { refresh: () => json(200, makeSession()), user: () => json(200, user) };
+/** 其他裝置的新登入把這個 session 刪掉之後，伺服器的回應 */
+const kickedBackend: Backend = { refresh: authError(400, 'refresh_token_not_found'), user: authError(403, 'session_not_found') };
+
+let backend: Backend;
+let requests: string[];
+const stubNetwork = () => vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    if (url.endsWith('/api/supabase-config')) return json(200, { url: supabaseUrl, anonKey: 'anon' });
+    if (!url.startsWith('https://project')) return json(200, { ok: true }); // 本站的 /api
+    if (!url.startsWith(supabaseUrl)) throw new TypeError('Failed to fetch');
+    requests.push(`${init?.method ?? 'GET'} ${url.replace(supabaseUrl, '')}`);
+    if (url.includes('/auth/v1/token')) return backend.refresh();
+    if (url.includes('/auth/v1/user')) return backend.user();
+    if (url.includes('/auth/v1/logout')) return new Response(null, { status: 204 });
+    return json(404, {});
+}));
+
+const storeSession = (session = makeSession()) => localStorage.setItem(storedKey, JSON.stringify(session));
+type Tab = typeof import('../../../src/features/auth/authStore');
+/** 測試結束時把開過的分頁關掉：否則上一則測試的分頁還在聽 visibilitychange、還在跟這一則的分頁互通 */
+const closers: (() => Promise<void>)[] = [];
+/** 開一個分頁（重新載入模組）並等登入狀態定下來 */
+const openTab = async (): Promise<Tab> => {
+    vi.resetModules();
+    const listeners: Parameters<Document['addEventListener']>[] = [];
+    const add = document.addEventListener.bind(document);
+    const spy = vi.spyOn(document, 'addEventListener').mockImplementation((...args: Parameters<Document['addEventListener']>) => { listeners.push(args); add(...args); });
+    const tab = await import('../../../src/features/auth/authStore');
+    const { getSupabase } = await import('../../../src/lib/supabase');
+    await tab.initAuth();
+    spy.mockRestore();
+    closers.push(async () => {
+        listeners.forEach(args => document.removeEventListener(...(args as Parameters<Document['removeEventListener']>)));
+        await (await getSupabase())?.auth.dispose();
+    });
+    return tab;
+};
+const state = (tab: Tab) => tab.useAuthStore.getState();
+const settle = (ms = 80) => new Promise(r => setTimeout(r, ms));
+
+/** 時間往後跳（SDK 與網站都用 Date.now 判斷權杖過期） */
+const realNow = Date.now.bind(Date);
+let clockOffset = 0;
+const passTime = (ms: number) => { clockOffset += ms; };
+/** 使用者切回這個瀏覽器視窗：同一個 document 上的每個分頁都會收到 */
+const comeBackToTab = () => document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
+
+beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    sessionStorage.clear();
+    window.history.replaceState(null, '', '/');
+    projectNo += 1;
+    supabaseUrl = `https://project${projectNo}.supabase.co`;
+    storedKey = `sb-project${projectNo}-auth-token`;
+    clockOffset = 0;
+    vi.spyOn(Date, 'now').mockImplementation(() => realNow() + clockOffset);
+    backend = alive;
+    requests = [];
+    stubNetwork();
+});
+afterEach(async () => {
+    await Promise.all(closers.splice(0).map(close => close()));
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    localStorage.clear();
+    sessionStorage.clear();
+});
+
+describe('被其他裝置的新登入踢掉：SDK 自己清掉登入的三種情況', () => {
+    it('重新整理（或隔天再開）時權杖已經過期：顯示被踢提示，送一次 logout {kicked}', async () => {
+        storeSession(makeSession({ expiresInSec: -60 }));
+        backend = kickedBackend;
+
+        const tab = await openTab();
+
+        await vi.waitFor(() => expect(state(tab)).toMatchObject({ status: 'anon', user: null, kicked: true }));
+        await settle();
+        expect(track.logout.mock.calls).toEqual([['kicked']]);
+    });
+
+    it('分頁放到權杖過期才切回來：顯示被踢提示，送一次 logout {kicked}', async () => {
+        storeSession();
+        const tab = await openTab();
+        expect(state(tab).status).toBe('authed');
+
+        backend = kickedBackend;
+        passTime(2 * HOUR_MS);
+        comeBackToTab();
+
+        await vi.waitFor(() => expect(state(tab)).toMatchObject({ status: 'anon', user: null, kicked: true }));
+        await settle();
+        expect(track.logout.mock.calls).toEqual([['kicked']]);
+    });
+
+    it('分頁一直開在前景，等到自動續期被拒：顯示被踢提示，送一次 logout {kicked}', async () => {
+        vi.restoreAllMocks(); // 這一則用假的時鐘推進 SDK 每 30 秒一次的續期檢查
+        vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+        storeSession();
+        const tab = await openTab();
+        expect(state(tab).status).toBe('authed');
+
+        backend = kickedBackend;
+        for (let i = 0; i < 125 && state(tab).status === 'authed'; i++) {
+            await vi.advanceTimersByTimeAsync(30_000);
+            await settle(5);
+        }
+
+        await vi.waitFor(() => expect(state(tab)).toMatchObject({ status: 'anon', user: null, kicked: true }));
+        await settle();
+        expect(track.logout.mock.calls).toEqual([['kicked']]);
+    });
+
+    it('重新整理時權杖還沒過期：一樣查得到被踢，顯示提示，送一次 logout {kicked}', async () => {
+        storeSession();
+        backend = kickedBackend;
+
+        const tab = await openTab();
+
+        await vi.waitFor(() => expect(state(tab)).toMatchObject({ status: 'anon', user: null, kicked: true }));
+        await settle();
+        expect(track.logout.mock.calls).toEqual([['kicked']]);
+    });
+
+    it('分頁沒關、權杖還沒過期、切回分頁（原本就偵測得到的情況）：logout {kicked} 仍然只送一次', async () => {
+        storeSession();
+        const tab = await openTab();
+        await settle();
+
+        backend = kickedBackend;
+        passTime(2 * 60_000);
+        comeBackToTab();
+
+        await vi.waitFor(() => expect(state(tab)).toMatchObject({ status: 'anon', user: null, kicked: true }));
+        await settle();
+        expect(track.logout.mock.calls).toEqual([['kicked']]);
+    });
+});
+
+describe('不是被踢的登出不能誤判', () => {
+    it('同一個瀏覽器的另一個分頁按登出：這個分頁跟著登出，不顯示被踢提示，logout 只有按的那個分頁送的一次', async () => {
+        storeSession();
+        const tabA = await openTab();
+        const tabB = await openTab();
+        expect(state(tabB).status).toBe('authed');
+
+        await tabA.signOut();
+
+        await vi.waitFor(() => expect(state(tabB).status).toBe('anon'));
+        await settle();
+        expect(state(tabB).kicked).toBeFalsy();
+        expect(state(tabA).kicked).toBeFalsy();
+        expect(track.logout.mock.calls).toEqual([['user']]);
+    });
+
+    it('另一個分頁刪除帳號：這個分頁不顯示被踢提示，logout 只有一次 account_deleted', async () => {
+        storeSession();
+        const tabA = await openTab();
+        const tabB = await openTab();
+
+        expect(await tabA.deleteAccount()).toBe(true);
+
+        await vi.waitFor(() => expect(state(tabB).status).toBe('anon'));
+        await settle();
+        expect(state(tabB).kicked).toBeFalsy();
+        expect(track.logout.mock.calls).toEqual([['account_deleted']]);
+    });
+
+    it('自己按登出：不顯示被踢提示，logout 只送一次 user', async () => {
+        storeSession();
+        const tab = await openTab();
+
+        await tab.signOut();
+        await settle();
+
+        expect(state(tab)).toMatchObject({ status: 'anon', user: null });
+        expect(state(tab).kicked).toBeFalsy();
+        expect(track.logout.mock.calls).toEqual([['user']]);
+    });
+
+    it('session 是過期（伺服器回 session_expired）不是被踢：不顯示被踢提示，logout 的 reason 是 expired', async () => {
+        storeSession(makeSession({ expiresInSec: -60 }));
+        backend = { ...kickedBackend, refresh: authError(400, 'session_expired') };
+
+        const tab = await openTab();
+
+        await vi.waitFor(() => expect(state(tab).status).toBe('anon'));
+        await settle();
+        expect(state(tab).kicked).toBeFalsy();
+        expect(track.logout.mock.calls).toEqual([['expired']]);
+    });
+
+    it('連不上伺服器（網路斷線）：不登出、不送 logout', async () => {
+        storeSession();
+        const tab = await openTab();
+        await settle();
+
+        const offline = async (): Promise<Response> => { throw new TypeError('Failed to fetch'); };
+        backend = { refresh: offline, user: offline };
+        passTime(2 * HOUR_MS);
+        comeBackToTab();
+        await settle(300);
+
+        expect(localStorage.getItem(storedKey)).not.toBeNull();
+        expect(state(tab).status).toBe('authed');
+        expect(state(tab).kicked).toBeFalsy();
+        expect(track.logout).not.toHaveBeenCalled();
+    });
+
+    it('續期已經被拒、權杖還有效的那段時間自己按登出：算自己登出，不顯示被踢提示', async () => {
+        vi.restoreAllMocks();
+        vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+        storeSession(makeSession({ expiresInSec: 600 }));
+        const tab = await openTab();
+        await settle();
+
+        backend = kickedBackend;
+        for (let i = 0; i < 18; i++) {
+            await vi.advanceTimersByTimeAsync(30_000);
+            await settle(5);
+        }
+        expect(requests.some(r => r.includes('grant_type=refresh_token'))).toBe(true);
+        expect(state(tab).status).toBe('authed');
+
+        await tab.signOut();
+        await settle();
+
+        expect(state(tab)).toMatchObject({ status: 'anon', user: null });
+        expect(state(tab).kicked).toBeFalsy();
+        expect(track.logout.mock.calls).toEqual([['user']]);
+    });
+
+    it('還在等兩步驟驗證碼的登入被踢掉：顯示被踢提示，但不算登出、不送 logout', async () => {
+        storeSession(makeSession({ expiresInSec: -60, factors: [{ status: 'verified' }] }));
+        backend = kickedBackend;
+
+        const tab = await openTab();
+
+        await vi.waitFor(() => expect(state(tab)).toMatchObject({ status: 'anon', kicked: true }));
+        await settle();
+        expect(track.logout).not.toHaveBeenCalled();
+    });
+});
+
+describe('多個分頁同時被踢', () => {
+    it('兩個分頁同時發現被踢：兩個都顯示提示，logout {kicked} 合起來只送一次', async () => {
+        storeSession();
+        const tabA = await openTab();
+        const tabB = await openTab();
+
+        backend = kickedBackend;
+        passTime(2 * HOUR_MS);
+        comeBackToTab();
+
+        await vi.waitFor(() => {
+            expect(state(tabA)).toMatchObject({ status: 'anon', kicked: true });
+            expect(state(tabB)).toMatchObject({ status: 'anon', kicked: true });
+        });
+        await settle();
+        expect(track.logout.mock.calls).toEqual([['kicked']]);
+    });
+
+    it('兩個分頁都開著等到自動續期被拒：兩個都顯示提示，logout {kicked} 合起來只送一次', async () => {
+        vi.restoreAllMocks();
+        vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+        storeSession();
+        const tabA = await openTab();
+        const tabB = await openTab();
+
+        backend = kickedBackend;
+        for (let i = 0; i < 125 && state(tabA).status === 'authed'; i++) {
+            await vi.advanceTimersByTimeAsync(30_000);
+            await settle(5);
+        }
+
+        await vi.waitFor(() => {
+            expect(state(tabA)).toMatchObject({ status: 'anon', kicked: true });
+            expect(state(tabB)).toMatchObject({ status: 'anon', kicked: true });
+        });
+        await settle();
+        expect(track.logout.mock.calls).toEqual([['kicked']]);
+    });
+});
