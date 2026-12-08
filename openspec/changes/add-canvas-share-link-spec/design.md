@@ -1,0 +1,36 @@
+## Context
+
+分享連結的邏輯在 `src/utils/shareLink.ts`（序列化與解析，純函式，有單元測試）、`src/utils/applyShareLink.ts`（逐一加入）、`src/App.tsx`（啟動時快照 `?streams=`、清畫布、套用、把網址換回乾淨路徑）、`src/hooks/useIslandQuickActions.ts`（分享按鈕：剪貼簿 → `navigator.share` → `window.prompt` 三層退回）。這次只把行為寫成規格並補驗證，不動這些檔案。
+
+verification skill 的 hermetic 層用假的 Twitch 播放器與聊天室，可以觀察「哪些台被放上畫布」。它目前讀不到剪貼簿，也看不到 `window.prompt`。
+
+## Goals / Non-Goals
+
+**Goals:**
+- 規格描述的是現在的行為，每個 Scenario 都用 `.claude/skills/verify` 實際跑過。
+- 之後動畫布、路由或分享按鈕時，有 journey 可以回歸。
+
+**Non-Goals:**
+- 不改產品行為，包括下面「觀察到但不處理」的兩點。
+- 不涵蓋手機版與房間模式的分享入口（共用同一個 handler，但入口不同，之後有需要再補）。
+- 不驗證 YouTube 播放器本身：hermetic 層擋掉 `iframe_api`，只能從聊天室 iframe 觀察到影片被加入。
+
+## Decisions
+
+- **規格只寫看得到的結果**：用「畫布出現某頻道的播放器／聊天室」「網址列的路徑」「剪貼簿內容」描述，不提 store 或函式名稱。
+- **剪貼簿用 CDP 授權後從頁面讀回**：對該分頁的 browser context 呼叫 `Browser.grantPermissions`（`clipboardReadWrite`、`clipboardSanitizedWrite`），再用 `navigator.clipboard.readText()` 讀。替代方案是在頁面裡把 `navigator.clipboard` 換成假的，但那是測試替身，證明不了真的寫進去。
+- **「剪貼簿被拒」用 `Browser.setPermission` 設成 denied 重現**，並監聽 `Page.javascriptDialogOpening` 取得 `window.prompt` 的預填內容，再用 `Page.handleJavaScriptDialog` 關掉。這是瀏覽器真的拒絕，不是改頁面程式。
+- **harness 的新能力加在 `verify.mjs`**，不改 `scripts/capture-tutorial-lib.mjs`（教學截圖腳本共用，改它的風險不值得）。需要 browser context id 時，用開分頁前後 `Target.getBrowserContexts` 的差集取得。
+- **journey 可以指定起始網址帶查詢參數**：`ctx.url()` 已經接受任意路徑字串，直接帶 `?streams=…`。
+- **「原本正在看別台」的前置狀態用使用者路徑做出來**（空畫布搜尋框貼網址），不直接寫 `localStorage`。
+- **單元測試不重寫**：`tests/utils/shareLink.test.ts` 已涵蓋解析細節，journey 只證明這些規則在真的頁面上成立。
+
+## Risks / Trade-offs
+
+- [17 台的 Scenario 一次開 16 個假播放器，比其他 journey 慢] → 可接受；只等 iframe 出現，不等載入完成。
+- [Chromium 版本對剪貼簿權限名稱的支援不同] → 授權失敗時 journey 直接失敗並印出錯誤，不退回假剪貼簿。
+- [規格把現況固定下來，包含可能不理想的行為] → 下面列出，日後要改就開新的 change 修改這份規格。
+
+觀察到但不處理：
+- 分享按鈕產生的連結固定是 `/canvas`，不帶語言前綴；繁中使用者分享出去的是英文路徑的連結。
+- 清單沒有任何合法項目時，網址列的 `?streams=…` 不會被清掉。
