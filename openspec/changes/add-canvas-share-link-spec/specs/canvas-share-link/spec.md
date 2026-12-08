@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: 開啟分享連結會把連結裡的直播放上畫布
-使用者開啟 `/canvas?streams=<清單>` 時，系統 SHALL 把清單裡的每一台直播依序加入畫布。清單以逗號分隔，Twitch 頻道寫成 `tw:<頻道名>`，YouTube 影片寫成 `yt:<影片 ID>`。帶 `chat=1` 時 SHALL 連同各台的聊天室一起加入；沒有帶時 SHALL 只加入直播。
+使用者開啟 `/canvas?streams=<清單>` 時，系統 SHALL 把清單裡的每一台直播依序加入畫布。清單以逗號分隔，Twitch 頻道寫成 `tw:<頻道名>`，YouTube 影片寫成 `yt:<影片 ID>`。沒有帶 `chat=1` 時 SHALL 只加入直播。帶 `chat=1` 且連結裡的直播是 1、2、3、4 或 6 台時，SHALL 連同各台的聊天室一起加入；其他台數沒有含聊天室的版型，SHALL 只顯示直播。
 
 #### Scenario: 一個 Twitch 頻道、不帶聊天室
 - **WHEN** 使用者在空的畫布狀態開啟 `/canvas?streams=tw:demo_channel`
@@ -16,12 +16,17 @@
 - **WHEN** 使用者開啟 `/canvas?streams=tw:demo_channel,tw:night_radio`
 - **THEN** 畫布同時出現 `demo_channel` 與 `night_radio` 兩個播放器
 
+#### Scenario: 五台帶 chat=1 只顯示直播
+- **WHEN** 使用者開啟一條列了 5 個不同 Twitch 頻道、帶 `chat=1` 的分享連結
+- **THEN** 畫布出現這 5 個頻道的播放器
+- **AND** 畫布上沒有任何聊天室
+
 #### Scenario: 連結含 YouTube 影片
 - **WHEN** 使用者開啟 `/canvas?streams=yt:dQw4w9WgXcQ&chat=1`
 - **THEN** 畫布出現影片 `dQw4w9WgXcQ` 的聊天室
 
 ### Requirement: 分享連結處理完後網址換回乾淨的畫布路徑
-系統 SHALL 在連結裡的直播都處理完之後，把網址列換成不帶查詢參數的畫布路徑，並保留語言前綴，讓重新整理不會再加入一次。
+開啟分享連結後，系統 SHALL 把網址列換成不帶查詢參數的畫布路徑，並保留語言前綴，讓重新整理不會再加入一次。
 
 #### Scenario: 繁中網址保留語言前綴
 - **WHEN** 使用者開啟 `/zh-TW/canvas?streams=tw:demo_channel`，且播放器已出現
@@ -41,11 +46,15 @@
 - **AND** 沒有出現「恢復上次的觀看畫面？」對話框
 
 ### Requirement: 分享連結的清單容錯
-系統 SHALL 忽略清單裡不合法的項目（未知的前綴、缺少前綴、ID 含 `A-Z a-z 0-9 _ -` 以外的字元或超過 64 字元），其餘照常加入。Twitch 頻道名 SHALL 不分大小寫視為同一台，重複的項目只加入一次。一條連結最多 SHALL 加入 16 台，超過的忽略。清單裡沒有任何合法項目時，系統 SHALL 當成一般的畫布網址處理。
+系統 SHALL 忽略清單裡不合法的項目（未知的前綴、缺少前綴、ID 不是合法的頻道名或影片 ID），其餘照常加入。ID 前後的空白 SHALL 先去掉再判斷。Twitch 頻道名 SHALL 不分大小寫視為同一台，重複的項目只加入一次。一條連結最多 SHALL 加入 16 台，超過的忽略。清單裡沒有任何合法項目時，系統 SHALL 當成一般的畫布網址處理：不清掉原有的直播，照常詢問是否恢復上次的觀看畫面。
 
 #### Scenario: 不合法的項目被忽略
 - **WHEN** 使用者開啟 `/canvas?streams=bad,xx:foo,tw:demo_channel,tw:has.dot`
 - **THEN** 畫布只出現 `demo_channel` 一個播放器
+
+#### Scenario: ID 前後的空白被去掉
+- **WHEN** 使用者開啟 `/canvas?streams=tw:%20demo_channel`
+- **THEN** 畫布出現 `demo_channel` 的播放器
 
 #### Scenario: 重複與大小寫不同的同一台只出現一次
 - **WHEN** 使用者開啟 `/canvas?streams=tw:demo_channel,tw:DEMO_CHANNEL,tw:demo_channel`
@@ -60,6 +69,10 @@
 - **WHEN** 使用者在空的畫布狀態開啟 `/canvas?streams=bad,xx:foo`
 - **THEN** 畫布維持空白，顯示空畫布的搜尋框
 
+#### Scenario: 沒有任何合法項目時不影響原本的畫布
+- **WHEN** 使用者的畫布上剛加入 `night_radio`，接著開啟 `/canvas?streams=bad,xx:foo`
+- **THEN** 出現「恢復上次的觀看畫面？」對話框
+
 ### Requirement: 分享按鈕把目前畫布組成連結並複製
 畫布上有直播時，使用者按動態島的「分享畫布」按鈕，系統 SHALL 把目前的直播組成 `<網站來源>/canvas?streams=<清單>`，畫布上有聊天室時加上 `&chat=1`，寫入剪貼簿，並顯示已複製的提示。Twitch 頻道名在連結裡 SHALL 是小寫。
 
@@ -67,6 +80,10 @@
 - **WHEN** 畫布上有 `demo_channel` 的直播與聊天室，使用者按「分享畫布」
 - **THEN** 剪貼簿的內容是 `<網站來源>/canvas?streams=tw:demo_channel&chat=1`
 - **AND** 畫面顯示已複製的提示
+
+#### Scenario: 頻道名有大寫時連結裡是小寫
+- **WHEN** 使用者用 `https://www.twitch.tv/DEMO_CHANNEL` 把直播加入畫布，再按「分享畫布」
+- **THEN** 剪貼簿的內容是 `<網站來源>/canvas?streams=tw:demo_channel&chat=1`
 
 #### Scenario: 複製出來的連結可以還原同一個畫布
 - **WHEN** 使用者在全新的瀏覽器狀態開啟上一個 Scenario 複製到的連結

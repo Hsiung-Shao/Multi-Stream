@@ -25,7 +25,7 @@ verification skill 的 hermetic 層用假的 Twitch 播放器與聊天室，可�
 - **「原本正在看別台」的前置狀態用使用者路徑做出來**（空畫布搜尋框貼網址），不直接寫 `localStorage`。
 - **單元測試不重寫**：`tests/utils/shareLink.test.ts` 已涵蓋解析細節，journey 只證明這些規則在真的頁面上成立。
 
-- **串流 ID 撞號在這個 change 修掉，不另開**：`addStream` 用 `Date.now()` 當 ID，Twitch 的加入路徑沒有任何等待，`applyShareLink` 連續加入時同一毫秒會拿到相同 ID；`StreamIframe` 用 ID 當播放器掛載點（`player-target-<id>`），所以後一台顯示成前一台。「超過 16 台」與「多個頻道」兩個 Scenario 都靠這個行為，不修就沒辦法歸檔一份成立的規格。
+- **串流 ID 撞號在這個 change 修掉，不另開**：`addStream` 用 `Date.now()` 當 ID，Twitch 的加入路徑沒有任何等待，`applyShareLink` 連續加入時同一毫秒會拿到相同 ID；`StreamIframe` 用 ID 當播放器掛載點（`player-target-<id>`），所以後一台顯示成前一台。「超過 16 台」這個 Scenario 幾乎每次都會撞到（「多個頻道」只有兩台，撞到的機率低，但同樣不保證），不修就沒辦法歸檔一份成立的規格。
 - **修法是「取 `Date.now()` 與目前最大 ID 加一的較大者」**：ID 仍是遞增的數字，型別、持久化格式與既有資料都不變。替代方案是計數器或 UUID，但會改 `StreamData.id` 的型別與所有用到它的地方，超出這次需要。`addStream` 開頭就讀目前的串流清單，`applyShareLink` 又是逐一 await，所以這樣就不會重複；同時並行呼叫 `addStream` 的情況不在這次範圍。
 
 ## Risks / Trade-offs
@@ -37,3 +37,4 @@ verification skill 的 hermetic 層用假的 Twitch 播放器與聊天室，可�
 觀察到但不處理：
 - 分享按鈕產生的連結固定是 `/canvas`，不帶語言前綴；繁中使用者分享出去的是英文路徑的連結。
 - 清單沒有任何合法項目時，網址列的 `?streams=…` 不會被清掉。
+- 帶 `chat=1` 的連結只有 1、2、3、4、6 台時會有聊天室（`src/utils/layoutPresets.ts` 只有這幾種含聊天室的版型）；5 台或 7 台以上時一個聊天室都沒有，連前幾台的也沒有。分享者畫布上有聊天室、對方打開卻沒有，看起來像缺陷，但要怎麼排版是產品決定，這次只照實寫進規格。
