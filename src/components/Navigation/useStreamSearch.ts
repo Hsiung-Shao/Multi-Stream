@@ -42,8 +42,8 @@ export interface StreamSearchResult {
 
 export const SEARCH_DEBOUNCE_MS = 500;
 
-/** 長得像 Email 的查詢字不送進 GA4（@handle 這種開頭是 @ 的 YouTube 代稱不符合） */
-const EMAIL_LIKE = /\S+@\S+\.\S+/;
+/** 長得像 Email 的查詢字不送進 GA4：@ 前面有字就算（打到一半、全形 ＠ 都算；開頭是 @ 的 YouTube 代稱不算） */
+const EMAIL_LIKE = /\S[@＠]/;
 
 export const isStreamUrl = (text: string): boolean => {
     const trimmed = text.trim();
@@ -129,6 +129,7 @@ export function useStreamSearch({ targetWindowId, onSearch, onAdded, onError, re
         setIsSearching(true);
         try {
             let mapped: StreamSearchResult[];
+            let failed = false;
             if (p === 'twitch') {
                 const found = await (await loadTwitch()).searchChannels(q, 5);
                 mapped = (found || []).map((r: any) => ({
@@ -143,7 +144,8 @@ export function useStreamSearch({ targetWindowId, onSearch, onAdded, onError, re
                 }));
             } else {
                 const found = await (await loadYoutubeSearch())(q, 8);
-                mapped = found.map(r => ({
+                failed = found === null;
+                mapped = (found ?? []).map(r => ({
                     id: r.channelId,
                     platform: 'youtube' as const,
                     displayName: r.title,
@@ -156,7 +158,7 @@ export function useStreamSearch({ targetWindowId, onSearch, onAdded, onError, re
             }
             if (myId !== reqIdRef.current) return;
             const reportKey = `${p}\n${q}`;
-            if (!EMAIL_LIKE.test(q) && reportedSearchRef.current !== reportKey) {
+            if (!failed && !EMAIL_LIKE.test(q) && reportedSearchRef.current !== reportKey) {
                 reportedSearchRef.current = reportKey;
                 track.viewSearchResults(q, mapped.length, p);
             }

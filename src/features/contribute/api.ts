@@ -82,7 +82,7 @@ export interface ContributionInput {
 
 export async function submitContribution(input: ContributionInput): Promise<{ ok: true; id: string | null }> {
     const result = await requestJson<{ ok: true; id: string | null }>('/api/vtuber/contribute', { method: 'POST', body: JSON.stringify(input) });
-    track.contributeSubmit('vtuber');
+    if (result?.ok) track.contributeSubmit('vtuber');
     return result;
 }
 
@@ -109,7 +109,7 @@ export interface ScheduleEntriesInput {
 /** 投稿某位 VTuber 的本週週表（/api/schedule/entries；後台核准後才出現在週表） */
 export async function submitScheduleEntries(input: ScheduleEntriesInput): Promise<{ ok: true; id: string | null }> {
     const result = await requestJson<{ ok: true; id: string | null }>('/api/schedule/entries', { method: 'POST', body: JSON.stringify(input) });
-    track.contributeSubmit('schedule');
+    if (result?.ok) track.contributeSubmit('schedule');
     return result;
 }
 
@@ -137,7 +137,7 @@ export interface ReportInput {
 
 export async function submitReport(input: ReportInput): Promise<{ ok: true }> {
     const result = await requestJson<{ ok: true }>('/api/report', { method: 'POST', body: JSON.stringify(input) });
-    track.reportSubmit(input.kind);
+    if (result?.ok) track.reportSubmit(input.kind);
     return result;
 }
 

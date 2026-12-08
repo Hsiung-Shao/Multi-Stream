@@ -74,7 +74,7 @@ export async function submitSongTimeline(
         throw new SongSubmitError(typeof data?.error === 'string' ? data.error : `http_${res.status}`, res.status);
     }
     const kind = data?.kind === 'revision' ? 'revision' : 'new';
-    track.songSubmit(kind, input.segments.length);
+    if (data?.ok) track.songSubmit(kind, input.segments.length);
     return {
         id: typeof data?.id === 'string' ? data.id : null,
         kind,
