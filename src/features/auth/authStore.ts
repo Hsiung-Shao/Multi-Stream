@@ -6,6 +6,7 @@ import { create } from 'zustand';
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import { getSupabase } from '../../lib/supabase';
 import { hasStoredSession } from '../../lib/hasStoredSession';
+import { claimSessionEnd, jwtClaims, readStoredSession, sessionIdOf, type SessionEndReason } from '../../lib/sessionEnd';
 import { track, setUserProperties } from '../../utils/analytics';
 
 export interface AuthUser { id: string; email?: string; displayName: string; avatarUrl?: string; providers: string[] }
@@ -63,16 +64,35 @@ function toAuthUser(session: Session | null): AuthUser | null {
 
 /** 帳號有驗證器、這個 session 還沒到 aal2。只讀 session 內容：onAuthStateChange 裡不能呼叫 auth 方法；真正的把關在伺服器 */
 function pendingMfa(session: Session | null): boolean {
-    if (!session?.user.factors?.some(f => f.status === 'verified')) return false;
-    try {
-        const payload = session.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
-        return (JSON.parse(atob(payload)) as { aal?: string }).aal !== 'aal2';
-    } catch {
-        return true;
-    }
+    if (!session?.user?.factors?.some(f => f.status === 'verified')) return false;
+    const claims = typeof session.access_token === 'string' ? jwtClaims(session.access_token) : null;
+    return !claims || claims.aal !== 'aal2';
+}
+
+// 這個分頁目前的登入（sid：session 識別碼；signedIn：不是在等驗證碼）。登入結束時誰先取走誰回報，另一條路就不做事
+let current: { sid: string; signedIn: boolean } | null = null;
+const tabSessionOf = (session: Session | null) => {
+    const sid = sessionIdOf(session);
+    return sid && session ? { sid, signedIn: !pendingMfa(session) } : null;
+};
+
+/**
+ * 這個分頁發現自己沒有 session 了（SDK 清掉、或開頁時就沒了）。原因讀跨分頁的紀錄：
+ * 伺服器說被踢的在 fetch 邊界記好、自己按登出的在呼叫 SDK 前記好，都早於 SIGNED_OUT
+ */
+async function sessionGone(): Promise<void> {
+    const ended = current;
+    current = null;
+    if (!ended) return;
+    const { reason, first } = await claimSessionEnd(ended.sid);
+    // 同一次登出所有分頁合起來只送一次；等驗證碼的登入還不算登入，不算登出
+    if (first && ended.signedIn) track.logout(reason);
+    // 每個分頁都要顯示被踢提示，不只回報的那個
+    if (reason === 'kicked') useAuthStore.setState({ kicked: true });
 }
 
 function apply(session: Session | null) {
+    if (session) current = tabSessionOf(session);
     const user = toAuthUser(session);
     if (user && pendingMfa(session)) useAuthStore.setState({ status: 'mfa', user: null });
     else useAuthStore.setState({ status: user ? 'authed' : 'anon', user });
@@ -151,18 +171,28 @@ const withTimeout = <T,>(p: Promise<T>, ms: number): Promise<T | null> =>
 
 let initPromise: Promise<SupabaseClient | null> | null = null;
 
+async function onAuthEvent(sb: SupabaseClient, event: string, session: Session | null) {
+    // 先回報登入結束再改成未登入：logout 要算在還登入著的使用者身上，排在 login_state 變 anon 之前
+    if (!session) await sessionGone();
+    apply(session);
+    // 用 Twitch 登入或綁定回來：續期權杖只出現在這次 session，交給伺服器保管（合併聊天室發言用；同一個只交一次）
+    if (event === 'SIGNED_IN') captureChatToken(session);
+    if (event === 'SIGNED_IN') finishSignIn(sb, session, returnedWithCode);
+    if (event === 'MFA_CHALLENGE_VERIFIED') finishSignIn(sb, session, true);
+}
+
+// SDK 事件依序處理：sessionGone 要等跨分頁的鎖，不排隊的話 SIGNED_OUT 之後緊接的 SIGNED_IN 可能先套用
+let authEvents: Promise<void> = Promise.resolve();
+
 function loadClient(): Promise<SupabaseClient | null> {
     initPromise ??= getSupabase().then(sb => {
         if (!sb) { initPromise = null; return null; } // 離線時拿不到：下次再試
-        // 回呼內不能同步呼叫任何 auth 方法（會與 Supabase 內部的鎖互等而卡死），推遲到下一輪
+        // 回呼內不能同步呼叫任何 auth 方法（會與 Supabase 內部的鎖互等而卡死），每個事件都推遲到下一輪
         sb.auth.onAuthStateChange((event, session) => {
-            setTimeout(() => {
-                apply(session);
-                // 用 Twitch 登入或綁定回來：續期權杖只出現在這次 session，交給伺服器保管（合併聊天室發言用；同一個只交一次）
-                if (event === 'SIGNED_IN') captureChatToken(session);
-                if (event === 'SIGNED_IN') finishSignIn(sb, session, returnedWithCode);
-                if (event === 'MFA_CHALLENGE_VERIFIED') finishSignIn(sb, session, true);
-            }, 0);
+            authEvents = authEvents
+                .then(() => new Promise<void>(r => setTimeout(r, 0)))
+                .then(() => onAuthEvent(sb, event, session))
+                .catch(() => {});
         });
         return sb;
     });
@@ -189,10 +219,22 @@ export async function initAuth(): Promise<void> {
         useAuthStore.setState({ status: 'anon', user: null });
         return;
     }
+    // 載入 SDK 之前先記住存著的登入：權杖已過期時 SDK 初始化就會續期失敗、在第一個事件之前清掉它
+    current = tabSessionOf(readStoredSession() as Session | null);
     const sb = await loadClient();
     if (!sb) { useAuthStore.setState({ status: 'anon', user: null }); return; }
     const res = await withTimeout(sb.auth.getSession(), SESSION_TIMEOUT_MS);
-    if (res) { apply(res.data.session); captureChatToken(res.data.session); }
+    if (res) {
+        const session = res.data.session;
+        if (!session) await sessionGone();
+        apply(session);
+        captureChatToken(session);
+        // 被踢之後權杖還沒過期時 SDK 不連伺服器就還原登入：問一次才知道。從平台剛登入回來的這次不用問
+        if (session && !returnedWithCode) {
+            lastAliveCheck = Date.now();
+            void checkSessionAlive().catch(() => {});
+        }
+    }
     // 逾時：回呼可能已經設好狀態，只有還沒定的才當未登入（之後 onAuthStateChange 會再更新）
     else if (useAuthStore.getState().status === 'unknown') useAuthStore.setState({ status: 'anon', user: null });
     // 登入回呼的 ?code=（與失敗時的 error 參數）用過就從網址拿掉（reload 不會重送、分享出去也不帶）
@@ -338,6 +380,8 @@ export async function refreshAuth(): Promise<void> {
 /** 伺服器說要先輸入驗證碼（別台剛啟用，本機 session 還不知道）：改成登入未完成 */
 export async function requireMfa(): Promise<void> {
     if (useAuthStore.getState().status !== 'authed') return;
+    // 本機 session 的內容還看不出要驗證碼：這時結束登入也算還沒登入完成，不送 logout
+    if (current) current = { ...current, signedIn: false };
     useAuthStore.setState({ status: 'mfa', user: null });
     await refreshAuth().catch(() => {});
 }
@@ -364,7 +408,7 @@ export async function checkSessionAlive(): Promise<void> {
     }
 }
 
-type SignOutReason = 'user' | 'kicked' | 'account_deleted';
+type SignOutReason = Exclude<SessionEndReason, 'expired'>;
 let signingOut: Promise<void> | null = null;
 /** reason 只給 GA4 的 logout 事件用。連點登出時第二次併進第一次，事件才不會送兩次 */
 export function signOut(reason: SignOutReason = 'user'): Promise<void> {
@@ -373,8 +417,13 @@ export function signOut(reason: SignOutReason = 'user'): Promise<void> {
 }
 
 async function signOutOnce(reason: SignOutReason): Promise<void> {
-    // 登入還沒完成（等驗證碼）就取消不算登出
-    const wasSignedIn = useAuthStore.getState().status === 'authed';
+    // 在呼叫 SDK 之前記下原因：SDK 的 SIGNED_OUT 會轉播到其他分頁，它們讀紀錄才知道不是被踢、也不再送 logout。
+    // 自己按的原因蓋過紀錄上的 kicked（續期被拒後權杖還有效的那段時間按登出，算自己登出）
+    const ended = current;
+    current = null;
+    const claim = ended ? await claimSessionEnd(ended.sid, reason) : null;
+    // 先送再改狀態：這個事件還算在已登入的使用者身上。登入還沒完成（等驗證碼）就取消不算登出
+    if (claim?.first && ended?.signedIn) track.logout(claim.reason);
     const sb = await loadClient();
     // 伺服器保管的發言權杖不刪：登出只登出這台，其他裝置照樣能發言（刪帳號時資料庫連帶刪除）
     void import('../chat/chatToken').then(m => m.resetChatCredentials()).catch(() => {});
@@ -382,8 +431,6 @@ async function signOutOnce(reason: SignOutReason): Promise<void> {
     await sb?.auth.signOut({ scope: 'local' });
     takeFlag(FRESH_KEY);
     takeFlag(LINK_KEY);
-    // 先送再改狀態：這個事件還算在已登入的使用者身上
-    if (wasSignedIn) track.logout(reason);
     useAuthStore.setState({ status: 'anon', user: null });
 }
 

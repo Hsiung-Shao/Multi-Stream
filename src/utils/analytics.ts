@@ -414,7 +414,7 @@ export const track = {
     loginError: (reason: string) => sendEvent('login_error', { reason }),
 
     /** 已登入的人登出 */
-    logout: (reason: 'user' | 'kicked' | 'account_deleted') => sendEvent('logout', { reason }),
+    logout: (reason: 'user' | 'kicked' | 'expired' | 'account_deleted') => sendEvent('logout', { reason }),
 
     /** 綁定另一種登入方式成功 */
     accountLink: (method: string) => sendEvent('account_link', { method }),

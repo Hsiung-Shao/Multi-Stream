@@ -1,6 +1,7 @@
 // 只 import 型別：SDK 本體（未壓縮約 215 KB）在第一次 getSupabase() 時才動態載入，
 // 不進首屏 entry（首頁、SEO 頁面都用不到 Supabase）
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { sessionEndFetch } from './sessionEnd';
 
 let supabaseInstance: SupabaseClient | null = null;
 let initPromise: Promise<SupabaseClient | null> | null = null;
@@ -28,7 +29,12 @@ export const getSupabase = (): Promise<SupabaseClient | null> => {
 
                 const { createClient } = await import('@supabase/supabase-js');
                 // PKCE：OAuth 回呼帶 ?code=，不佔用網址 hash（hash 的 access_token 已被 Twitch 追隨匯入使用）
-                supabaseInstance = createClient(config.url, config.anonKey, { auth: { flowType: 'pkce' } });
+                // fetch 包一層：SDK 清掉登入時不給原因，只有在這裡讀得到伺服器說「這個 session 被踢了」（見 sessionEnd.ts）。
+                // 包在這裡而不是 authStore：其他呼叫者可能比 initAuth 早建立用戶端，SDK 初始化時的續期也要接到
+                supabaseInstance = createClient(config.url, config.anonKey, {
+                    auth: { flowType: 'pkce' },
+                    global: { fetch: sessionEndFetch },
+                });
                 return supabaseInstance;
             })
             .catch(err => {

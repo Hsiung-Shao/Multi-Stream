@@ -153,6 +153,18 @@ describe('被其他裝置的新登入踢掉：SDK 自己清掉登入的三種情
         expect(track.logout.mock.calls).toEqual([['kicked']]);
     });
 
+    it('伺服器用舊格式回錯誤（code 是數字、錯誤碼在 error_code）：一樣認得出被踢', async () => {
+        storeSession(makeSession({ expiresInSec: -60 }));
+        const legacy = () => new Response(JSON.stringify({ code: 400, error_code: 'refresh_token_not_found', msg: 'Invalid Refresh Token: Refresh Token Not Found' }), { status: 400, headers: { 'Content-Type': 'application/json' } });
+        backend = { ...kickedBackend, refresh: legacy };
+
+        const tab = await openTab();
+
+        await vi.waitFor(() => expect(state(tab)).toMatchObject({ status: 'anon', user: null, kicked: true }));
+        await settle();
+        expect(track.logout.mock.calls).toEqual([['kicked']]);
+    });
+
     it('重新整理時權杖還沒過期：一樣查得到被踢，顯示提示，送一次 logout {kicked}', async () => {
         storeSession();
         backend = kickedBackend;

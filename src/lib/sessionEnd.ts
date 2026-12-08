@@ -1,0 +1,123 @@
+/**
+ * 這個瀏覽器裡「某個登入是怎麼結束的」：所有分頁共用一筆紀錄（localStorage['ms_session_end']），
+ * 讓每個分頁都顯示對的提示（被踢才提示）、同一次登出的 logout 只送一次。
+ *
+ * SDK 清掉登入時只發不帶原因的 SIGNED_OUT，而且會轉播到同瀏覽器的每個分頁；
+ * 原因只能在 fetch 邊界從伺服器的錯誤碼讀到（見 sessionEndFetch），或由自己按登出的分頁在呼叫 SDK 之前寫下。
+ * 不 import Supabase SDK：SDK 只能經 getSupabase 動態載入。
+ */
+export type SessionEndReason = 'user' | 'kicked' | 'expired' | 'account_deleted';
+type SessionEndRecord = { sid: string; reason: SessionEndReason; reported: boolean };
+
+const RECORD_KEY = 'ms_session_end';
+// 伺服器說「這個登入已不存在」：被其他裝置的新登入踢掉（帳號被刪、管理者刪 session 也是同樣回應，分不出來）
+const KICKED_CODES = new Set(['refresh_token_not_found', 'session_not_found']);
+const REASONS: readonly SessionEndReason[] = ['user', 'kicked', 'expired', 'account_deleted'];
+
+/** 存取權杖 JWT 的內容；讀不懂回 null */
+export function jwtClaims(token: string): Record<string, unknown> | null {
+    try {
+        const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+        const claims: unknown = JSON.parse(atob(payload));
+        return claims && typeof claims === 'object' ? (claims as Record<string, unknown>) : null;
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * session 的識別碼：JWT 的 session_id（同一個登入在所有分頁都一樣，續期、輸入驗證碼後不變，重新登入才換）；
+ * 沒有時用 user.id@last_sign_in_at（同一個人重新登入也會換）。SDK 的 Session 物件與 localStorage 裡 sb-*-auth-token 的 JSON 形狀相同，兩者都能用
+ */
+export function sessionIdOf(session: unknown): string | null {
+    if (!session || typeof session !== 'object') return null;
+    const s = session as { access_token?: unknown; user?: { id?: unknown; last_sign_in_at?: unknown } | null };
+    const sid = typeof s.access_token === 'string' ? jwtClaims(s.access_token)?.session_id : undefined;
+    if (typeof sid === 'string' && sid) return sid;
+    const u = s.user;
+    return u && typeof u.id === 'string' && u.id ? `${u.id}@${typeof u.last_sign_in_at === 'string' ? u.last_sign_in_at : ''}` : null;
+}
+
+/** localStorage 裡 SDK 存的 session（預設鍵 sb-<ref>-auth-token，與 hasStoredSession 同一個依賴）；沒有或讀不懂回 null */
+export function readStoredSession(): unknown {
+    try {
+        for (let i = 0; i < window.localStorage.length; i++) {
+            const key = window.localStorage.key(i);
+            if (!key || !key.startsWith('sb-') || !key.endsWith('-auth-token')) continue;
+            const raw = window.localStorage.getItem(key);
+            return raw ? (JSON.parse(raw) as unknown) : null;
+        }
+    } catch { /* localStorage 不可用或內容壞掉：當成沒有 */ }
+    return null;
+}
+
+function readRecord(): SessionEndRecord | null {
+    try {
+        const raw = localStorage.getItem(RECORD_KEY);
+        if (!raw) return null;
+        const r = JSON.parse(raw) as Partial<SessionEndRecord> | null;
+        if (!r || typeof r.sid !== 'string' || !REASONS.includes(r.reason as SessionEndReason)) return null;
+        return { sid: r.sid, reason: r.reason as SessionEndReason, reported: r.reported === true };
+    } catch {
+        return null;
+    }
+}
+
+function writeRecord(r: SessionEndRecord) {
+    try { localStorage.setItem(RECORD_KEY, JSON.stringify(r)); } catch { /* 無痕模式：只是失去跨分頁去重 */ }
+}
+
+/** 伺服器說這個 session 不存在。這個 sid 還沒有紀錄才寫：自己按登出時先寫的 user 不能被之後登出請求的回應蓋掉 */
+export function noteKicked(sid: string): void {
+    if (readRecord()?.sid === sid) return;
+    writeRecord({ sid, reason: 'kicked', reported: false });
+}
+
+/**
+ * 有人要回報這個 session 結束了。已經回報過就回傳紀錄上的原因與 first: false；
+ * 否則原因取「明確給的」→「紀錄上的」→ expired，標成已回報、回傳 first: true。
+ * 讀寫包在 navigator.locks 裡，同時發現的多個分頁只有一個拿到 first
+ */
+export async function claimSessionEnd(sid: string, reason?: SessionEndReason): Promise<{ reason: SessionEndReason; first: boolean }> {
+    const claim = () => {
+        const rec = readRecord();
+        const same = rec?.sid === sid ? rec : null;
+        if (same?.reported) return { reason: same.reason, first: false };
+        const final = reason ?? same?.reason ?? 'expired';
+        writeRecord({ sid, reason: final, reported: true });
+        return { reason: final, first: true };
+    };
+    const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
+    // 沒有 Web Locks（jsdom、舊瀏覽器）就直接做：只是失去跨分頁互斥
+    if (!locks?.request) return claim();
+    try {
+        return await locks.request(RECORD_KEY, claim);
+    } catch {
+        return claim();
+    }
+}
+
+const requestUrl = (input: RequestInfo | URL): string =>
+    typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+
+/**
+ * 給 Supabase 用戶端的 fetch：/auth/v1/ 回應失敗、錯誤碼表示這個 session 不存在時，記下「目前存的那個 session 被踢了」。
+ * 要在把回應交還 SDK 之前記好：SDK 處理錯誤時就會清掉登入、發 SIGNED_OUT，到那時 localStorage 已經沒有 session 可以對。
+ * 全域 fetch 每次呼叫才取（測試與 polyfill 會換掉它）；任何例外都不影響原本的回應
+ */
+export const sessionEndFetch: typeof fetch = async (input, init) => {
+    const res = await fetch(input, init);
+    if (res.ok) return res;
+    try {
+        if (requestUrl(input).includes('/auth/v1/')) {
+            const body = (await res.clone().json()) as { code?: unknown; error_code?: unknown } | null;
+            // 新版 API 的錯誤碼在 code；舊版 code 是 HTTP 狀態（數字），錯誤碼在 error_code
+            const code = [body?.code, body?.error_code].find(c => typeof c === 'string');
+            if (code && KICKED_CODES.has(code)) {
+                const sid = sessionIdOf(readStoredSession());
+                if (sid) noteKicked(sid);
+            }
+        }
+    } catch { /* 回應不是 JSON 等：不記，原樣交給 SDK */ }
+    return res;
+};
