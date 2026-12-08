@@ -91,6 +91,11 @@ const takeFlag = (key: string): string | null => {
         return null;
     }
 };
+// 已登入的人再走一次平台授權（匯入追蹤清單要多一個權限）：一樣是新的 session，但不是登入
+const REAUTH = 'reauth';
+// 這次載入是不是從平台帶著 ?code= 回來。旗標可能是之前按了登入又在平台按上一頁留下的，
+// 而 SDK 還原登入時也會發 SIGNED_IN，所以 GA4 的登入事件只認回呼的這次載入
+let returnedWithCode = false;
 // 舊版把旗標寫成 '1'：部署當下正在平台那邊登入的人，回來時不知道是哪個平台
 const flagProvider = (flag: string) => PROVIDERS.find(p => p.id === flag)?.id ?? 'unknown';
 // 帳號是這次登入才建立的：建立與這次登入的時間（都是伺服器的時鐘）差不到一分鐘
@@ -118,19 +123,20 @@ function afterFreshSignIn(sb: SupabaseClient, session: Session | null) {
     }).catch(() => {}).finally(() => clearTimeout(timer));
 }
 
-/** 登入完成（含驗證碼）後用掉旗標；還沒輸入驗證碼就留著 */
-function finishSignIn(sb: SupabaseClient, session: Session | null) {
+/** 登入完成（含驗證碼）後用掉旗標；還沒輸入驗證碼就留著。completedHere：這次登入是在這個頁面完成的（GA4 事件用） */
+function finishSignIn(sb: SupabaseClient, session: Session | null, completedHere: boolean) {
     if (useAuthStore.getState().status !== 'authed') return;
     // 綁定登入方式回來也是 SIGNED_IN，但不是新登入，不能踢其他裝置
     const linked = takeFlag(LINK_KEY);
     const fresh = takeFlag(FRESH_KEY);
     if (linked) {
-        // 綁定失敗時 SDK 保留原 session、照樣發 SIGNED_IN：帳號上真的多了這個平台才算成功
+        // 沒綁成（例如在平台按上一頁回來）也會因為還原登入收到 SIGNED_IN：帳號上真的多了這個平台才算成功
         if (useAuthStore.getState().user?.providers.includes(linked)) track.accountLink(linked);
         return;
     }
     if (!fresh) return;
     afterFreshSignIn(sb, session);
+    if (!completedHere || fresh === REAUTH) return;
     const method = flagProvider(fresh);
     if (isNewAccount(session)) track.signUp(method);
     track.login(method);
@@ -154,7 +160,8 @@ function loadClient(): Promise<SupabaseClient | null> {
                 apply(session);
                 // 用 Twitch 登入或綁定回來：續期權杖只出現在這次 session，交給伺服器保管（合併聊天室發言用；同一個只交一次）
                 if (event === 'SIGNED_IN') captureChatToken(session);
-                if (event === 'SIGNED_IN' || event === 'MFA_CHALLENGE_VERIFIED') finishSignIn(sb, session);
+                if (event === 'SIGNED_IN') finishSignIn(sb, session, returnedWithCode);
+                if (event === 'MFA_CHALLENGE_VERIFIED') finishSignIn(sb, session, true);
             }, 0);
         });
         return sb;
@@ -176,6 +183,7 @@ function watchSessionAlive() {
 
 export async function initAuth(): Promise<void> {
     if (useAuthStore.getState().status !== 'unknown' && initPromise) return;
+    try { returnedWithCode = new URLSearchParams(window.location.search).has('code'); } catch { /* 當成不是回呼 */ }
     watchSessionAlive();
     if (!hasStoredSession() && !isOAuthCallback()) {
         useAuthStore.setState({ status: 'anon', user: null });
@@ -191,13 +199,15 @@ export async function initAuth(): Promise<void> {
     try {
         const url = new URL(window.location.href);
         const errorCode = url.searchParams.get('error_code') ?? url.searchParams.get('error');
+        // 在平台按取消是使用者自己的選擇，不算失敗
+        const cancelled = url.searchParams.get('error') === 'access_denied' || errorCode === 'access_denied';
         // 綁定失敗（最常見：這個登入方式已屬於另一個帳號）SDK 只會保留原 session、不回報，從網址讀出來給帳號區顯示
         if (errorCode && takeFlag(LINK_KEY)) {
             useAuthStore.setState({ linkError: errorCode });
-            track.accountLinkError(errorCode);
+            if (!cancelled) track.accountLinkError(errorCode);
         }
-        // 在平台按取消（access_denied）是使用者自己的選擇，不當成錯誤；旗標照樣用掉
-        else if (errorCode && takeFlag(FRESH_KEY) && url.searchParams.get('error') !== 'access_denied' && errorCode !== 'access_denied') {
+        // 取消登入不顯示錯誤；旗標照樣用掉
+        else if (errorCode && takeFlag(FRESH_KEY) && !cancelled) {
             // 平台那端換權杖／讀資料失敗（例如密鑰失效）和帳號被擋共用 unexpected_failure，只能看說明文字分辨
             const external = /external (code|provider)/i.test(url.searchParams.get('error_description') ?? '');
             const signInError = external ? 'external_failure' : errorCode;
@@ -220,7 +230,7 @@ export async function signIn(provider: AuthProvider): Promise<void> {
     // 回來時要知道這次用哪個平台登入，才決定要不要把續期權杖交給聊天發言（見 chat/chatToken.ts）
     try {
         sessionStorage.setItem('ms_oauth_provider', provider);
-        sessionStorage.setItem(FRESH_KEY, provider);
+        sessionStorage.setItem(FRESH_KEY, useAuthStore.getState().status === 'authed' ? REAUTH : provider);
         sessionStorage.removeItem(LINK_KEY);
     } catch { /* 無痕模式：只是不能發言、不會踢其他裝置 */ }
     useAuthStore.setState({ kicked: false, signInError: null });
@@ -322,7 +332,7 @@ export async function refreshAuth(): Promise<void> {
     if (s.error || !s.data.session) return;
     apply(s.data.session);
     // 備援碼解除、別台停用：不經驗證碼就完成登入
-    if (pending) finishSignIn(sb, s.data.session);
+    if (pending) finishSignIn(sb, s.data.session, true);
 }
 
 /** 伺服器說要先輸入驗證碼（別台剛啟用，本機 session 還不知道）：改成登入未完成 */
@@ -354,8 +364,16 @@ export async function checkSessionAlive(): Promise<void> {
     }
 }
 
-/** reason 只給 GA4 的 logout 事件用；登入還沒完成（等驗證碼）就取消不算登出 */
-export async function signOut(reason: 'user' | 'kicked' | 'account_deleted' = 'user'): Promise<void> {
+type SignOutReason = 'user' | 'kicked' | 'account_deleted';
+let signingOut: Promise<void> | null = null;
+/** reason 只給 GA4 的 logout 事件用。連點登出時第二次併進第一次，事件才不會送兩次 */
+export function signOut(reason: SignOutReason = 'user'): Promise<void> {
+    signingOut ??= signOutOnce(reason).finally(() => { signingOut = null; });
+    return signingOut;
+}
+
+async function signOutOnce(reason: SignOutReason): Promise<void> {
+    // 登入還沒完成（等驗證碼）就取消不算登出
     const wasSignedIn = useAuthStore.getState().status === 'authed';
     const sb = await loadClient();
     // 伺服器保管的發言權杖不刪：登出只登出這台，其他裝置照樣能發言（刪帳號時資料庫連帶刪除）
