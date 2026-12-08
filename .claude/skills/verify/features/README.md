@@ -1,0 +1,42 @@
+# MultiStream Hub 驗證地圖
+
+這個資料夾是驗證使用者看得到的行為時的依據。驅動之前先讀這份索引，再照對應的功能檔做。
+
+## 基準狀態
+
+- 先跑 `node .claude/skills/verify/verify.mjs doctor`，要看到 `DOCTOR OK`。
+- 每條 journey 開一個全新的瀏覽器 context：`localStorage` 清空後只放 `app_version`、`cookie_consent=rejected`、`canvas_tour_done`、`canvas_tour_intro_done`（沒有收藏、沒有登入）。
+- 後端是假資料：虛構實況主 `mira-demo`（Mira Demo）、Twitch 頻道 `demo_channel`。其他第三方請求全部被擋。
+- 視窗 1440×900、深色主題、`prefers-reduced-motion`。
+- 預設語言繁中（網址帶 `/zh-TW`）；`--lang=en` 走無前綴網址。
+
+## 驅動慣例
+
+- 指令照抄，不要改引號與旗標。
+- 選擇器優先用 `data-*`、ARIA role、路由路徑；畫面文字隨語言變，只拿來當觀察結果。
+- 一條 journey 從基準狀態開始，不依賴別條留下的狀態。
+- 第 1 層寫不進資料庫；需要驗證寫入的 Scenario 改用第 2 層（見 `../SKILL.md`）。
+
+## 證據與略過的回報方式
+
+- 每一步都有截圖，`report.json` 記下觀察到的值、commit 與語言。
+- 回報時寫出功能代號、走的入口、證據資料夾。
+- 走不到的入口要寫出試過的指令與缺的前提；不能拿另一個入口的結果當作它通過。
+
+## 功能檔的格式
+
+每個檔案以 H1 標題與一段使用者看得到的行為描述開頭，接著固定四個 H2：
+
+1. `Sub-features`：短代號與一行說明。
+2. `How to get to it (user POV)`：所有使用者入口。
+3. `Driving it with verify.mjs`：以 `Preconditions:` 開頭，每個項目寫出使用者動作、確切指令或 journey 步驟、可觀察結果。
+4. `Gotchas`：會浪費時間或讓結果失效的陷阱。
+
+## 功能
+
+- [首頁與導覽](./landing.md)：首頁載入、語言、進入畫布。journey `landing-to-canvas`。
+- [畫布](./canvas.md)：貼網址加入直播與聊天室、重新整理後恢復。journey `canvas-add-stream`。
+- [開台週表（個人頁）](./schedule.md)：實況主名稱、場次、嵌入對話框。journey `schedule-person`。
+- [帳號與設定](./account.md)：未登入的登入入口、登入頁。journey `settings-login-entry`。
+
+還沒有功能檔、也沒有 journey 的主要功能：收藏管理、布局與自訂布局、媒體控制（音量）、合併聊天室、歌回播放清單（`/songs`）、資料報告（`/reports`）、投稿與回報、後台（`/admin`）、手機版版面。碰到這些功能的 change 要先補功能檔與 journey。
