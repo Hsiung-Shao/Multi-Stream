@@ -364,7 +364,8 @@ export const useStreamStore = create<StreamStoreState>()(
                     }
 
                     // Create new Stream Object
-                    const newId = Date.now();
+                    // 同一毫秒連續加入（分享連結逐一加入 Twitch）時 Date.now() 會撞號，取目前最大 ID 加一保底
+                    const newId = Math.max(Date.now(), ...state.streams.map(s => s.id + 1));
                     // Use provided displayName if available, otherwise fallback to channelId
                     const customDisplayName = (options as any).displayName;
                     let displayName = customDisplayName || streamData.channelId;
