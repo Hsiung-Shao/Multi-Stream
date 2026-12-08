@@ -1,5 +1,19 @@
 User-agent: *
 Allow: /
 
+# 個人週表頁（/schedule/<slug>）全數 noindex，爬了也不會收錄，卻每頁都要查 Supabase。
+# Meta 的 AI 爬蟲會執行 JS：每頁 6 次 Supabase 請求，一輪掃約 1,700 頁（2026-12 量測，約兩三天一輪）；
+# SEO 工具爬蟲一天也各掃上千頁。只擋個人頁與嵌入頁，其他頁照常開放。
+# Googlebot、Bingbot 不在這組：要讓它們讀到 noindex；連結預覽用的 facebookexternalhit 也不受影響。
+# 這一組會取代上面 * 的規則，要開放給它們的路徑請一併寫在這裡。
+User-agent: meta-webindexer
+User-agent: meta-externalagent
+User-agent: AhrefsBot
+User-agent: SemrushBot
+Allow: /
+Disallow: /schedule/
+Disallow: /zh-TW/schedule/
+Disallow: /embed/
+
 # Sitemap
 Sitemap: https://multistreaming.org/sitemap.xml
