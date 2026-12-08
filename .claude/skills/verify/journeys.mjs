@@ -105,6 +105,27 @@ const googleLinkButton = () => [...document.querySelectorAll('#account li')].fin
 /** 登入頁的「用 Twitch 登入」 */
 const twitchLoginButton = () => [...document.querySelectorAll('main button')].find((b) => b.innerText.includes('Twitch'));
 
+// ---------------------------------------------------------------------------
+// 第二批功能事件（add-feature-analytics-events）journey 共用的小工具
+// ---------------------------------------------------------------------------
+
+/** 空畫布中央搜尋框的平台切換鈕（動態島那個小的不用） */
+const centerPlatformToggle = () => [...document.querySelectorAll('form')].find((f) => !f.closest('[data-tour="island-search"]') && f.querySelector('button[type=submit]') && f.querySelector('input[type=text]'))?.querySelector('[data-search-platform]');
+/** 空畫布搜尋框目前選的平台（圖示是 lucide 的 youtube／twitch，不分語言） */
+const centerPlatformIcon = () => {
+    const b = [...document.querySelectorAll('form')].find((f) => !f.closest('[data-tour="island-search"]') && f.querySelector('button[type=submit]') && f.querySelector('input[type=text]'))?.querySelector('[data-search-platform]');
+    return b?.querySelector('.lucide-youtube') ? 'youtube' : b?.querySelector('.lucide-twitch') ? 'twitch' : null;
+};
+/** 搜尋結果清單的每一列（清單在 Radix ScrollArea 的 viewport 底下） */
+const searchResultRows = () => [...document.querySelectorAll('[data-search-results] [data-radix-scroll-area-viewport] > div > div')];
+/** 頁面到目前為止打過幾次 YouTube 頻道搜尋（resource timing；用來證明「真的有搜尋、只是沒送事件」） */
+const countChannelSearches = (page) => page.eval(() => performance.getEntriesByType('resource').filter((r) => r.name.includes('/api/youtube/search-channels')).length);
+/** 一行 GA 事件的參數（JSON）；沒有參數物件時回 {} */
+const gaParams = (line) => {
+    const i = line.indexOf('{');
+    return i < 0 ? {} : JSON.parse(line.slice(i));
+};
+
 /** 假 Supabase 的網域：按登入後瀏覽器會被帶去這裡的 /auth/v1/authorize（真的站台是再轉到 Twitch） */
 const leftForProvider = (page) => async () => {
     const href = await page.eval(() => location.href).catch(() => '');
@@ -732,6 +753,250 @@ export const JOURNEYS = [
                 const lines = gaLines(page, 'account_unlink');
                 if (lines.length) throw new Error(lines.join('\n'));
                 return '沒有 account_unlink';
+            });
+        },
+    },
+    // ---------------------------------------------------------------------------
+    // 第二批功能事件（openspec/changes/add-feature-analytics-events）
+    // ---------------------------------------------------------------------------
+    {
+        id: 'feature-analytics-search',
+        feature: 'analytics',
+        desc: '空畫布搜尋框（YouTube）：查到結果與查不到都送 view_search_results；重搜、貼網址、Email 不送',
+        async run(ctx) {
+            const { page, url, act, expect, check, sleep } = ctx;
+            const events = () => gaLines(page, 'view_search_results');
+            /** 取代搜尋框裡的字（先選取全部，輸入就整段取代；等於 Ctrl+A 再打字） */
+            const retype = async (text) => {
+                await page.clickEl(centerSearchInput);
+                await page.eval(() => {
+                    const i = [...document.querySelectorAll('form')].find((f) => !f.closest('[data-tour="island-search"]') && f.querySelector('button[type=submit]'))?.querySelector('input[type=text]');
+                    i?.select();
+                });
+                await page.type(text);
+            };
+
+            await act('[Scenario: 搜尋有結果] 開啟空畫布', () => page.goto(url('/canvas')));
+            await expect('[Scenario: 搜尋有結果] 空畫布中央有搜尋框', centerSearchForm);
+            await act('[Scenario: 搜尋有結果] 按平台切換鈕，換成 YouTube', () => page.clickEl(centerPlatformToggle));
+            await expect('[Scenario: 搜尋有結果] 搜尋框的平台是 YouTube', centerPlatformIcon);
+            await act('[Scenario: 搜尋有結果] 輸入 Mira，停下來等防抖（0.5 秒）', async () => {
+                await page.clickEl(centerSearchInput);
+                await page.type('Mira');
+            });
+            await expect('[Scenario: 搜尋有結果] 結果清單出現，至少一列', () => {
+                const rows = [...document.querySelectorAll('[data-search-results] [data-radix-scroll-area-viewport] > div > div')];
+                return rows.length ? { rows: rows.length, first: rows[0].innerText.split('\n')[0] } : null;
+            });
+            await check('[Scenario: 搜尋有結果] 送出一次 view_search_results：search_term 是 Mira、platform 是 youtube、result_count 等於清單筆數', async () => {
+                const lines = events();
+                if (!lines.length) return null;
+                const rows = await page.eval(() => [...document.querySelectorAll('[data-search-results] [data-radix-scroll-area-viewport] > div > div')].length);
+                const p = gaParams(lines[0]);
+                if (lines.length !== 1 || p.search_term !== 'Mira' || p.platform !== 'youtube' || p.result_count !== rows) {
+                    throw new Error(`清單 ${rows} 筆；事件：${lines.join(' | ')}`);
+                }
+                return lines[0];
+            });
+
+            await act('[Scenario: 搜尋沒有結果] 把搜尋字換成查不到的名字', () => retype('NoSuchVtuber'));
+            await check('[Scenario: 搜尋沒有結果] 送出 view_search_results：search_term 是 NoSuchVtuber、result_count 是 0、platform 是 youtube', () => {
+                const line = events().find((l) => l.includes('NoSuchVtuber'));
+                if (!line) return null;
+                const p = gaParams(line);
+                if (p.result_count !== 0 || p.platform !== 'youtube') throw new Error(line);
+                return line;
+            });
+            await expect('[Scenario: 搜尋沒有結果] 結果清單沒有出現', () => (document.querySelector('[data-search-results]') ? null : true));
+
+            // 同一個查詢字再按 Enter：沒有結果時，YouTube 平台按 Enter 會立刻重搜（不等防抖）
+            const eventsBefore = events().length;
+            const searchesBefore = await countChannelSearches(page);
+            await act('[Scenario: 同一個查詢字再按 Enter] 對同一個查詢字按 Enter', () => page.key('Enter', { code: 'Enter', keyCode: 13, text: '\r' }));
+            await check('[Scenario: 同一個查詢字再按 Enter] 真的又打了一次 YouTube 搜尋（Enter 立刻重搜）', async () => ((await countChannelSearches(page)) > searchesBefore ? { before: searchesBefore, after: await countChannelSearches(page) } : null));
+            await sleep(1500);
+            await check('[Scenario: 同一個查詢字再按 Enter] view_search_results 沒有多送', () => {
+                if (events().length !== eventsBefore) throw new Error(events().join('\n'));
+                return `共 ${eventsBefore} 次`;
+            });
+
+            const eventsBeforeUrl = events().length;
+            const searchesBeforeUrl = await countChannelSearches(page);
+            await act('[Scenario: 貼網址] 貼上 Twitch 網址（不送出），等超過防抖時間', async () => {
+                await retype(`https://www.twitch.tv/${DEMO_CHANNEL}`);
+                await sleep(1500);
+            });
+            await expect('[Scenario: 貼網址] 搜尋框裡是那條網址', (ch) => ([...document.querySelectorAll('form')].find((f) => !f.closest('[data-tour="island-search"]') && f.querySelector('button[type=submit]'))?.querySelector('input[type=text]')?.value.includes(ch) ? true : null), { args: [DEMO_CHANNEL] });
+            await check('[Scenario: 貼網址] 沒有打搜尋、也沒有新的 view_search_results', async () => {
+                if (events().length !== eventsBeforeUrl) throw new Error(events().join('\n'));
+                if ((await countChannelSearches(page)) !== searchesBeforeUrl) throw new Error('貼網址卻打了搜尋');
+                return '沒有新事件';
+            });
+
+            const eventsBeforeMail = events().length;
+            const searchesBeforeMail = await countChannelSearches(page);
+            await act('[Scenario: 查詢字像 Email] 輸入 someone@example.com，等超過防抖時間', async () => {
+                await retype('someone@example.com');
+                await sleep(1500);
+            });
+            await check('[Scenario: 查詢字像 Email] 搜尋有打出去（結果是空的），但沒有新的 view_search_results', async () => {
+                if ((await countChannelSearches(page)) <= searchesBeforeMail) return null;
+                if (events().length !== eventsBeforeMail) throw new Error(events().join('\n'));
+                return '搜尋有打、沒有事件';
+            });
+        },
+    },
+    {
+        id: 'feature-analytics-report',
+        feature: 'analytics',
+        desc: '個人頁回報：伺服器拒絕時不送 report_submit；送出成功送一次，不帶使用者填的說明與聯絡方式',
+        // 第一次送出回 403，之後回 { ok: true }
+        routeState: () => {
+            let posts = 0;
+            return { apiResponses: { 'POST /api/report': () => (++posts === 1 ? { status: 403, body: { error: 'forbidden' } } : { body: { ok: true } }) } };
+        },
+        async run(ctx) {
+            const { page, url, act, expect, check, sleep, DEMO_SLUG } = ctx;
+            const NOTE = 'verify-secret-note';
+            const CONTACT = 'verify-secret-contact';
+            const reportButton = () => [...document.querySelectorAll('main button')].find((b) => b.querySelector('.lucide-flag'));
+            const firstReason = () => document.querySelector('#report-form fieldset label');
+            const submitButton = () => document.querySelector('button[type=submit][form=report-form]');
+
+            await act('[Scenario: 回報被伺服器拒絕] 開啟個人頁', () => page.goto(url(`/schedule/${DEMO_SLUG}`)));
+            await expect('[Scenario: 回報被伺服器拒絕] 個人頁有回報按鈕（旗子圖示）', () => !!document.querySelector('main button .lucide-flag'));
+            await act('[Scenario: 回報被伺服器拒絕] 按回報按鈕', () => page.clickEl(reportButton));
+            await expect('[Scenario: 回報被伺服器拒絕] 回報對話框開啟，有原因可勾', () => (document.querySelectorAll('#report-form fieldset label').length > 1 ? document.querySelectorAll('#report-form fieldset label').length : null));
+            await act('[Scenario: 回報被伺服器拒絕] 勾第一個原因（不需要補說明的那種）', () => page.clickEl(firstReason));
+            await expect('[Scenario: 回報被伺服器拒絕] 該原因已勾選', () => document.querySelector('#report-form fieldset label [role=checkbox]')?.getAttribute('aria-checked') === 'true');
+            await act('[Scenario: 回報被伺服器拒絕] 在說明欄填一段字', async () => {
+                await page.clickEl('#report-desc');
+                await page.type(NOTE);
+            });
+            await act('[Scenario: 回報被伺服器拒絕] 在聯絡方式欄填一段字', async () => {
+                await page.clickEl('#report-contact');
+                await page.type(CONTACT);
+            });
+            await expect('[Scenario: 回報被伺服器拒絕] 送出鈕可按', () => { const b = document.querySelector('button[type=submit][form=report-form]'); return b && !b.disabled ? true : null; });
+            await act('[Scenario: 回報被伺服器拒絕] 按送出（假後端第一次回 403）', () => page.clickEl(submitButton));
+            await expect('[Scenario: 回報被伺服器拒絕] 表單顯示錯誤，對話框仍開著', () => document.querySelector('#report-form [role=alert]')?.innerText.trim() || null);
+            await sleep(1000);
+            await check('[Scenario: 回報被伺服器拒絕] 沒有送 report_submit', () => {
+                const lines = gaLines(page, 'report_submit');
+                if (lines.length) throw new Error(lines.join('\n'));
+                return '沒有 report_submit';
+            });
+
+            await act('[Scenario: 回報送出成功] 同一份表單再按送出（假後端這次回 ok）', () => page.clickEl(submitButton));
+            await expect('[Scenario: 回報送出成功] 出現成功提示', toastObserved, { args: ['success'] });
+            await expect('[Scenario: 回報送出成功] 對話框關閉', () => (document.querySelector('[role=dialog]') ? null : true));
+            await check('[Scenario: 回報送出成功] report_submit 剛好一行，kind 是 vtuber_info', () => {
+                const lines = gaLines(page, 'report_submit');
+                if (!lines.length) return null;
+                if (lines.length > 1 || gaParams(lines[0]).kind !== 'vtuber_info') throw new Error(lines.join('\n'));
+                return lines[0];
+            });
+            await sleep(1000);
+            await check('[Scenario: 回報送出成功] 事件那一行沒有使用者填的說明與聯絡方式；之後也沒有多送', () => {
+                const lines = gaLines(page, 'report_submit');
+                if (lines.length !== 1) throw new Error(`共 ${lines.length} 行`);
+                const leaked = [NOTE, CONTACT].filter((s) => lines[0].includes(s));
+                if (leaked.length) throw new Error(`事件帶了使用者填的內容：${leaked.join(', ')}`);
+                return lines[0];
+            });
+        },
+    },
+    {
+        id: 'feature-analytics-contribute',
+        feature: 'analytics',
+        desc: '投稿：提供週表成功送 contribute_submit（schedule），推薦 VTuber 成功送 contribute_submit（vtuber）；事件不帶填的內容',
+        routeState: () => ({
+            apiResponses: {
+                'POST /api/schedule/entries': { body: { ok: true, id: 'demo' } },
+                'POST /api/vtuber/contribute': { body: { ok: true, id: 'demo' } },
+                // 查得到、不在週表、沒有人在審的頻道
+                'GET /api/vtuber/channel-lookup': { body: { channel: { channelId: 'UCverifyDemoChannel0000000', title: 'Verify Demo', avatarUrl: null, handle: '@verifydemo' }, exists: null, pending: false } },
+            },
+        }),
+        async run(ctx) {
+            const { page, url, act, expect, check, sleep, DEMO_SLUG } = ctx;
+            const TITLE = 'verify-secret-title';
+            const NOTE = 'verify-secret-note';
+            const scheduleButton = () => [...document.querySelectorAll('main button')].find((b) => b.querySelector('.lucide-calendar-plus'));
+            const submitSchedule = () => document.querySelector('button[type=submit][form=schedule-entries-form]');
+            const digit = (d) => page.key(d, { code: `Digit${d}`, keyCode: 48 + Number(d), text: d });
+
+            await act('[Scenario: 投稿週表成功] 開啟個人頁', () => page.goto(url(`/schedule/${DEMO_SLUG}`)));
+            await expect('[Scenario: 投稿週表成功] 個人頁有「提供週表」按鈕（日曆加號圖示）', () => !![...document.querySelectorAll('main button')].find((b) => b.querySelector('.lucide-calendar-plus')));
+            await act('[Scenario: 投稿週表成功] 按「提供週表」', () => page.clickEl(scheduleButton));
+            await expect('[Scenario: 投稿週表成功] 週表對話框開啟，第一列有時間欄', () => !!document.querySelector('#schedule-entries-form #sched-time-0'));
+            await act('[Scenario: 投稿週表成功] 在時間欄用鍵盤輸入 10:30', async () => {
+                // 時間欄的欄位順序與有沒有上午／下午跟瀏覽器語言（作業系統），不跟網站語言：照瀏覽器語言的格式依序輸入（時 10、分 30、上午／下午用上鍵選）
+                const parts = await page.eval(() => new Intl.DateTimeFormat(navigator.language, { hour: 'numeric', minute: '2-digit' }).formatToParts(new Date(2000, 0, 1, 10, 30)).filter((p) => ['hour', 'minute', 'dayPeriod'].includes(p.type)).map((p) => p.type));
+                await page.eval(() => document.getElementById('sched-time-0').focus());
+                for (const [i, part] of parts.entries()) {
+                    if (part === 'dayPeriod') {
+                        // 分鐘輸入完是否自動跳到下一格不確定：先按右鍵（已在最後一格時不動）
+                        if (i > 0) await page.key('ArrowRight', { code: 'ArrowRight', keyCode: 39 });
+                        await page.key('ArrowUp', { code: 'ArrowUp', keyCode: 38 });
+                        if (i < parts.length - 1) await page.key('ArrowRight', { code: 'ArrowRight', keyCode: 39 });
+                    } else {
+                        for (const d of part === 'hour' ? ['1', '0'] : ['3', '0']) await digit(d);
+                    }
+                }
+            });
+            await expect('[Scenario: 投稿週表成功] 時間欄有值，分鐘是 30', () => {
+                const i = document.getElementById('sched-time-0');
+                if (/^\d\d:30$/.test(i.value)) return i.value;
+                throw new Error('value=' + JSON.stringify(i.value) + ' lang=' + document.documentElement.lang);
+            });
+            await act('[Scenario: 投稿週表成功] 在標題欄填一段字', async () => {
+                await page.clickEl('#sched-title-0');
+                await page.type(TITLE);
+            });
+            await act('[Scenario: 投稿週表成功] 在備註欄填一段字', async () => {
+                await page.clickEl('#sched-note');
+                await page.type(NOTE);
+            });
+            await expect('[Scenario: 投稿週表成功] 送出鈕可按', () => { const b = document.querySelector('button[type=submit][form=schedule-entries-form]'); return b && !b.disabled ? true : null; });
+            await act('[Scenario: 投稿週表成功] 按送出（假後端回 ok）', () => page.clickEl(submitSchedule));
+            await expect('[Scenario: 投稿週表成功] 出現成功提示', toastObserved, { args: ['success'] });
+            await expect('[Scenario: 投稿週表成功] 對話框關閉', () => (document.querySelector('[role=dialog]') ? null : true));
+            await check('[Scenario: 投稿週表成功] contribute_submit 剛好一行，kind 是 schedule，沒有使用者填的內容', () => {
+                const lines = gaLines(page, 'contribute_submit');
+                if (!lines.length) return null;
+                if (lines.length > 1 || gaParams(lines[0]).kind !== 'schedule') throw new Error(lines.join('\n'));
+                const leaked = [TITLE, NOTE, 'demo'].filter((x) => lines[0].includes(x));
+                if (leaked.length) throw new Error(`事件帶了：${leaked.join(', ')}`);
+                return lines[0];
+            });
+
+            // 推薦 VTuber：/schedule/submit
+            const before = gaLines(page, 'contribute_submit').length;
+            await act('[Scenario: 推薦 VTuber 成功] 開啟推薦 VTuber 表單（/schedule/submit）', () => page.goto(url('/schedule/submit')));
+            await expect('[Scenario: 推薦 VTuber 成功] 表單有 YouTube 網址欄', () => !!document.getElementById('cf-youtube'));
+            await act('[Scenario: 推薦 VTuber 成功] 貼上頻道網址', async () => {
+                await page.clickEl('#cf-youtube');
+                await page.type('https://www.youtube.com/@verifydemo');
+            });
+            await expect('[Scenario: 推薦 VTuber 成功] 查到頻道，名稱自動帶入', () => (document.getElementById('cf-name')?.value ? document.getElementById('cf-name').value : null));
+            await expect('[Scenario: 推薦 VTuber 成功] 送出鈕可按', () => { const b = document.querySelector('form button[type=submit]'); return b && !b.disabled ? true : null; });
+            await act('[Scenario: 推薦 VTuber 成功] 按送出（假後端回 ok）', () => page.clickEl('form button[type=submit]'));
+            await expect('[Scenario: 推薦 VTuber 成功] 畫面變成「已收到」', () => (document.querySelector('[role=status] h2') ? document.querySelector('[role=status] h2').innerText.trim() : null));
+            await check('[Scenario: 推薦 VTuber 成功] 多一行 contribute_submit，kind 是 vtuber，沒有頻道名稱或網址', () => {
+                const lines = gaLines(page, 'contribute_submit');
+                if (lines.length <= before) return null;
+                if (lines.length !== before + 1) throw new Error(lines.join('\n'));
+                const last = lines.at(-1);
+                if (gaParams(last).kind !== 'vtuber') throw new Error(last);
+                const leaked = ['Verify Demo', 'verifydemo', 'youtube'].filter((x) => last.includes(x));
+                if (leaked.length) throw new Error(`事件帶了：${leaked.join(', ')}`);
+                return last;
+            });
+            await sleep(1000);
+            await check('[Scenario: 推薦 VTuber 成功] 之後也沒有多送', () => {
+                if (gaLines(page, 'contribute_submit').length !== before + 1) throw new Error(gaLines(page, 'contribute_submit').join('\n'));
+                return `共 ${before + 1} 次`;
             });
         },
     },
