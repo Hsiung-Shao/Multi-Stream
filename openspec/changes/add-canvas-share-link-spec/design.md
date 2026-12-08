@@ -11,7 +11,7 @@ verification skill 的 hermetic 層用假的 Twitch 播放器與聊天室，可�
 - 之後動畫布、路由或分享按鈕時，有 journey 可以回歸。
 
 **Non-Goals:**
-- 不改產品行為，包括下面「觀察到但不處理」的兩點。
+- 除了串流 ID 撞號的修正，不改產品行為，包括下面「觀察到但不處理」的兩點。
 - 不涵蓋手機版與房間模式的分享入口（共用同一個 handler，但入口不同，之後有需要再補）。
 - 不驗證 YouTube 播放器本身：hermetic 層擋掉 `iframe_api`，只能從聊天室 iframe 觀察到影片被加入。
 
@@ -24,6 +24,9 @@ verification skill 的 hermetic 層用假的 Twitch 播放器與聊天室，可�
 - **journey 可以指定起始網址帶查詢參數**：`ctx.url()` 已經接受任意路徑字串，直接帶 `?streams=…`。
 - **「原本正在看別台」的前置狀態用使用者路徑做出來**（空畫布搜尋框貼網址），不直接寫 `localStorage`。
 - **單元測試不重寫**：`tests/utils/shareLink.test.ts` 已涵蓋解析細節，journey 只證明這些規則在真的頁面上成立。
+
+- **串流 ID 撞號在這個 change 修掉，不另開**：`addStream` 用 `Date.now()` 當 ID，Twitch 的加入路徑沒有任何等待，`applyShareLink` 連續加入時同一毫秒會拿到相同 ID；`StreamIframe` 用 ID 當播放器掛載點（`player-target-<id>`），所以後一台顯示成前一台。「超過 16 台」與「多個頻道」兩個 Scenario 都靠這個行為，不修就沒辦法歸檔一份成立的規格。
+- **修法是「取 `Date.now()` 與目前最大 ID 加一的較大者」**：ID 仍是遞增的數字，型別、持久化格式與既有資料都不變。替代方案是計數器或 UUID，但會改 `StreamData.id` 的型別與所有用到它的地方，超出這次需要。`addStream` 開頭就讀目前的串流清單，`applyShareLink` 又是逐一 await，所以這樣就不會重複；同時並行呼叫 `addStream` 的情況不在這次範圍。
 
 ## Risks / Trade-offs
 
