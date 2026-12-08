@@ -57,7 +57,7 @@ Supabase 用戶端改用包一層的 `fetch`。`/auth/v1/` 的回應失敗、錯
 兩個動作（`src/lib/sessionEnd.ts`）：
 
 - `noteKicked(sid)`：伺服器說這個 session 不存在。這個 `sid` 還沒有紀錄才寫。
-- `claimSessionEnd(sid, reason?)`：有人要回報這個 session 結束了。已經 `reported` 就回傳紀錄上的原因與 `first: false`。否則原因取「明確給的」→「紀錄上的」→ `expired`，寫回 `reported: true`，回傳 `first: true`。讀與寫包在 `navigator.locks` 裡（沒有這個 API 的瀏覽器直接做）。
+- `claimSessionEnd(sid, reason?)`：有人要回報這個 session 結束了。已經 `reported` 就回傳紀錄上的原因與 `first: false`。否則原因取「明確給的」→「紀錄上的」→ `expired`，寫回 `reported: true`，回傳 `first: true`。讀與寫包在 `navigator.locks` 裡（沒有這個 API 的瀏覽器直接做）。第一個回報的分頁馬上拿到結果，但寫完後多握住鎖 200 毫秒才放：localStorage 的寫入傳到別的分頁行程要時間，剛寫完就放鎖，下一個拿到鎖的分頁有時還讀不到。
 
 用 `sid` 當鍵而不是時間窗（「最近 N 秒內有人按過登出」）：背景分頁的計時器會被瀏覽器延後到一秒甚至一分鐘，時間窗會漏。
 
@@ -85,7 +85,8 @@ SDK 事件的處理改成一條依序執行的佇列：`sessionGone()` 要等鎖
 ## Risks / Trade-offs
 
 - 帳號在別的瀏覽器被刪除、或管理者刪掉 session，伺服器的回應和被踢一樣 → 會顯示被踢提示、`reason` 是 `kicked`。文件寫明。
-- `reported` 的搶先靠 `navigator.locks` 互斥，但 localStorage 在不同分頁行程之間的同步不是瞬間的；兩個分頁在同一毫秒內各自搶到鎖、又還沒看到對方寫入時，理論上會各送一次。鎖把它壓到幾乎不會發生，沒有完全消除。
+- `reported` 的搶先靠 `navigator.locks` 互斥，但 localStorage 在不同分頁行程之間不是立刻同步的。在 verify 的無頭 Chromium 裡量過：兩個分頁同時搶 300 次，寫完就放鎖時有 36 次兩邊都以為自己是第一個；寫完多握 100 毫秒是 0 次。實作握 200 毫秒。代價是同一個瀏覽器的第二個分頁晚 200 毫秒才知道「已經有人回報」，這段時間它的畫面還停在已登入；回報的那個分頁不受影響。握的時間是量出來的經驗值，不是瀏覽器保證的上限，極慢的機器上仍可能各送一次。
+- 被踢的證據（`noteKicked`）是在收到伺服器回應時寫的，沒有包在鎖裡。另一個分頁如果在這筆寫入傳到之前就處理 `SIGNED_OUT`，會把原因記成 `expired`、不顯示提示。量測時沒有重現（讀到舊資料 0 次，但背景分頁的計時器被延後，有不少次沒量到），沒有為它加修正。
 - 包 `fetch` 讓每個 Supabase 請求多一次字串比對；失敗的 auth 回應多一次 `clone().json()`。量很小。
 - 每次整頁載入多一個 auth 請求 → 回應約 1–2 KB，只有已登入的人。
 - 讀 SDK 存在 localStorage 的 session 格式（`sb-*-auth-token` 的 JSON）。`hasStoredSession()` 已經依賴這個鍵名；格式變了只會讓開頁過期那條路退回「不提示」，不會壞。

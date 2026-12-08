@@ -47,6 +47,6 @@ Preconditions:
 - 兩個分頁時，最後開的分頁是前景（`visible`），另一個是 `hidden`（計時器被節流、截圖會卡住）。harness 在 `sibling()` 之後替兩個分頁拍截圖前先 `Page.bringToFront`；要讓某個分頁當前景用 journey 的 `switchToTab`（真的切分頁）。站上的處理函式會略過 `visibilityState` 不是 `visible` 的事件，所以送合成事件前要先切到那個分頁。
 - 「時鐘撥過期」是改頁面的 `Date.now`（`advanceClock`），不是真的等；換頁後失效。假 session 效期 30 天，撥 31 天。SDK 與站上的過期判斷都讀 `Date.now`。
 - 「一直開著等續期被拒」要先等頁面啟動的請求跑完再撥時鐘（journey 先 `sleep(4000)`）：公告在載入後 1.5 秒抓，它經 `getSession` 也會觸發續期，那就不是 SDK 的計時器了。
-- 「兩個分頁在同一瞬間同時發現被踢」只有單元測試（`tests/features/auth/sessionEndedByServer.test.ts`）：瀏覽器裡做不出同一毫秒。`account-kicked-two-tabs` 是只在 A 觸發、B 靠 SDK 的跨分頁廣播得知，驗的是「兩個分頁都有提示、`logout` 合計一次」。
+- 「兩個分頁在同一瞬間同時發現被踢」只有單元測試（`tests/features/auth/sessionEndedByServer.test.ts`）：瀏覽器裡做不出同一毫秒。`account-kicked-two-tabs` 是只在 A 觸發、B 靠 SDK 的跨分頁廣播得知，驗的是「兩個分頁都有提示、`logout` 合計一次」。這條曾經約二十次失敗一次（兩個分頁各送一次）：localStorage 的寫入傳到另一個分頁要時間，光靠 Web Locks 擋不住，所以第一個回報的分頁寫完後多握住鎖 200 毫秒（`src/lib/sessionEnd.ts` 的 `CLAIM_HOLD_MS`，單元測試 `tests/lib/sessionEnd.test.ts`）。動到這段要連跑幾十次才看得出來。
 - 假後端對所有寫入回 403 或空陣列：同步收藏、改名、綁定、兩步驟驗證在第 1 層都不會真的生效，看到的只是畫面。要驗結果用第 2 層加本機測試帳號。
 - 點登入頁的按鈕會把瀏覽器帶到假 Supabase 的 `/auth/v1/authorize`（空白頁），不會到真的平台。要模擬平台把人送回來，自己再開 `/login?code=…`（成功）或 `/login?error=…&error_code=…`（失敗），做法見 `account-analytics-login`。
