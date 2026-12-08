@@ -9,6 +9,7 @@
  *   403 video_locked（已鎖定）；429 rate_limited。
  */
 import { authHeaders } from '../auth/authStore';
+import { track } from '../../utils/analytics';
 export const SONG_SUBMIT_URL = '/api/songs/submissions';
 export const SONG_SUBMIT_TIMEOUT_MS = 15_000;
 
@@ -72,8 +73,10 @@ export async function submitSongTimeline(
     if (!res.ok || data?.ok === false) {
         throw new SongSubmitError(typeof data?.error === 'string' ? data.error : `http_${res.status}`, res.status);
     }
+    const kind = data?.kind === 'revision' ? 'revision' : 'new';
+    track.songSubmit(kind, input.segments.length);
     return {
         id: typeof data?.id === 'string' ? data.id : null,
-        kind: data?.kind === 'revision' ? 'revision' : 'new',
+        kind,
     };
 }
