@@ -61,4 +61,23 @@ describe('createPlayReporter', () => {
         expect(send.mock.calls[0][0][0]).toBe(code(0));
         expect(send.mock.calls[1][0][0]).toBe(code(20));
     });
+
+    it('record 回傳這次有沒有記進待送清單：第一次 true、同 code 再記 false、滿 30 分鐘後 true', () => {
+        let t = 1_000_000;
+        const r = createPlayReporter({ send: vi.fn(), now: () => t, storage: memoryStorage() });
+        expect(r.record('abcd1234')).toBe(true);
+        expect(r.record('abcd1234')).toBe(false);
+        t += 10 * MIN;
+        expect(r.record('abcd1234')).toBe(false);
+        r.flush();
+        t += 31 * MIN;
+        expect(r.record('abcd1234')).toBe(true);
+    });
+
+    it('重新整理後（新 reporter）30 分鐘內記過的 code：record 回 false', () => {
+        const storage = memoryStorage();
+        const t = 1_000_000;
+        expect(createPlayReporter({ send: vi.fn(), now: () => t, storage }).record('abcd1234')).toBe(true);
+        expect(createPlayReporter({ send: vi.fn(), now: () => t + MIN, storage }).record('abcd1234')).toBe(false);
+    });
 });
