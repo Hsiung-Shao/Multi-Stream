@@ -52,7 +52,7 @@ describe('首頁導覽列', () => {
         const list = hrefs(nav);
         for (const href of [
             '/zh-TW/schedule', '/zh-TW/songs', '/zh-TW/instructions', '/zh-TW/faq',
-            '/zh-TW/vtubers', '/zh-TW/reports/taiwan-vtuber-streaming-hours', '/zh-TW/compare', '/zh-TW/instructions/embed-schedule',
+            '/zh-TW/vtubers', '/zh-TW/reports', '/zh-TW/compare', '/zh-TW/instructions/embed-schedule',
             '/zh-TW/about', '/zh-TW/about/creator', '/zh-TW/support', '/zh-TW/status', DISCORD_URL,
         ]) {
             expect(list, href).toContain(href);

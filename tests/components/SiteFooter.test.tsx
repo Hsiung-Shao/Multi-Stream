@@ -42,7 +42,7 @@ describe('SiteFooter', () => {
         }
         // 文案來自其他 namespace 的項目用 href 反查
         const hrefs = screen.getAllByRole('link').map((a) => a.getAttribute('href'));
-        for (const page of ['canvas', 'schedule', 'scheduleSubmit', 'vtubers', 'songs', 'songsSubmit', 'compare', 'reportStreamHours', 'status', 'creator',
+        for (const page of ['canvas', 'schedule', 'scheduleSubmit', 'vtubers', 'songs', 'songsSubmit', 'compare', 'reports', 'status', 'creator',
             'instructions:quick-start', 'instructions:watch-multiple-twitch-streams', 'instructions:watch-multiple-youtube-streams',
             'instructions:embed-schedule', 'instructions:account'] as Array<keyof typeof PAGE_PATHS>) {
             expect(hrefs, page).toContain(withLang('zh-TW', PAGE_PATHS[page]));
