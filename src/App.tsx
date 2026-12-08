@@ -20,7 +20,7 @@ import { useRouter } from './hooks/useRouter';
 import { RETURN_PAGE_KEY } from './hooks/useTwitchAuth';
 import { takeTwitchImportResume } from './features/favorites/twitchImportResume';
 import { initGA, logPageView, logEvent } from './utils/analytics';
-import { parseShare } from './utils/shareLink';
+import { parseShare, SHARE_PARAM } from './utils/shareLink';
 import { applyShareLink } from './utils/applyShareLink';
 import { parseSongShare, SONG_SHARE_PARAM } from './features/songs/lib/songShareLink';
 import { userSegmentationManager } from './utils/userSegmentation';
@@ -153,6 +153,12 @@ const INITIAL_SHARE = (() => {
   const path = splitLangPath(window.location.pathname.replace(/\/+$/, '') || '/').path;
   return path === PAGE_PATHS.canvas ? parseShare(window.location.search) : null;
 })();
+// 帶了 ?streams= 卻沒有任何合法項目：當成一般的畫布網址，只把壞掉的 query 從網址列拿掉
+const INITIAL_SHARE_UNUSABLE = (() => {
+  if (typeof window === 'undefined' || INITIAL_SHARE) return false;
+  const path = splitLangPath(window.location.pathname.replace(/\/+$/, '') || '/').path;
+  return path === PAGE_PATHS.canvas && new URLSearchParams(window.location.search).has(SHARE_PARAM);
+})();
 
 // 歌單分享連結：同樣在模組載入時快照 ?list=（只在 /songs 生效），App mount 後立刻換回乾淨的 /songs
 const INITIAL_SONG_SHARE = (() => {
@@ -215,6 +221,7 @@ export default function App() {
         window.history.replaceState(null, '', cleanPath('canvas'));
       });
     } else {
+      if (INITIAL_SHARE_UNUSABLE) window.history.replaceState(null, '', cleanPath('canvas'));
       // 短暫播放回復:啟動時若「10 分鐘內」上次有未關閉的串流,暫存並彈提示詢問是否恢復;
       // 過期(或無串流)則維持「清空畫布」的既有行為。
       const { streams, canvasItems, layoutMode, lastActiveAt } = useStreamStore.getState();
