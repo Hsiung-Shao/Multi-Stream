@@ -358,9 +358,9 @@ export const track = {
     clickDonationCta: (location: string, paymentMethod: string) =>
         sendEvent('click_donation_cta', { location, payment_method: paymentMethod }),
 
-    /** 搜尋結果出現 */
-    viewSearchResults: (searchTerm: string, resultCount: number) =>
-        sendEvent('view_search_results', { search_term: searchTerm, result_count: resultCount }),
+    /** 搜尋結果出現（platform：twitch／youtube） */
+    viewSearchResults: (searchTerm: string, resultCount: number, platform: string) =>
+        sendEvent('view_search_results', { search_term: searchTerm, result_count: resultCount, platform }),
 
     /** 直播視窗開啟 */
     streamStart: (platform: string, isFirstStream: boolean) =>
@@ -434,6 +434,24 @@ export const track = {
 
     /** 刪除帳號成功 */
     accountDelete: () => sendEvent('account_delete'),
+
+    // 投稿、回報、歌回、公告事件只送種類與數量，不帶使用者填的內容、歌曲代碼或選項
+    /** 投稿成功，伺服器收下（kind：vtuber 推薦實況主／schedule 投稿週表） */
+    contributeSubmit: (kind: 'vtuber' | 'schedule') => sendEvent('contribute_submit', { kind }),
+
+    /** 資料回報成功，伺服器收下（kind：vtuber_info／stream／roster／missing_vtuber） */
+    reportSubmit: (kind: 'vtuber_info' | 'stream' | 'roster' | 'missing_vtuber') =>
+        sendEvent('report_submit', { kind }),
+
+    /** 歌回時間軸投稿成功（kind：new 新歌回／revision 修正既有歌回；songCount：這次送出的片段數） */
+    songSubmit: (kind: 'new' | 'revision', songCount: number) =>
+        sendEvent('song_submit', { kind, song_count: songCount }),
+
+    /** 一首歌聽滿門檻、記成一次播放（和站上播放次數同一套規則） */
+    songPlay: () => sendEvent('song_play'),
+
+    /** 回應公告成功，伺服器收下（kind：poll 投票／survey 問卷） */
+    announcementRespond: (kind: 'poll' | 'survey') => sendEvent('announcement_respond', { kind }),
 } as const;
 
 // ===== Web Vitals（真實使用者量測，見 utils/webVitals.ts） =====

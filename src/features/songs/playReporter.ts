@@ -1,8 +1,8 @@
 /**
  * 播放次數回報器：把「聽夠久」的片段 code 累積起來，定時批次送出（實際送出由呼叫端以 sendBeacon 注入）。
  *
- * - record(code)：30 分鐘內記過的 code 直接忽略（seen 存在 storage 的 'song-play-seen'，重新整理後仍有效）；
- *   否則加入待送清單並寫入 seen。
+ * - record(code)：30 分鐘內記過的 code 直接忽略並回傳 false（seen 存在 storage 的 'song-play-seen'，重新整理後仍有效）；
+ *   否則加入待送清單、寫入 seen 並回傳 true（呼叫端用它判斷這次是不是一次新的播放，例如送 song_play 事件）。
  * - flush()：待送清單非空才呼叫 send，每批最多 PLAY_BATCH_MAX（20）個、可多批，送完清空。
  *   SongsPage 每 60 秒與 pagehide 時呼叫。
  * - storage 讀寫失敗（隱私模式、容量滿、內容損毀）一律吞掉不拋錯；每次寫入前順便清掉超過視窗的舊項，避免無限長大。
@@ -42,10 +42,10 @@ export function createPlayReporter(deps: PlayReporterDeps) {
     const pending: string[] = [];
 
     return {
-        record(code: string): void {
+        record(code: string): boolean {
             const now = deps.now();
             const seen = readSeen(deps.storage, now);
-            if (code in seen || pending.includes(code)) return;
+            if (code in seen || pending.includes(code)) return false;
             pending.push(code);
             seen[code] = now;
             try {
@@ -53,6 +53,7 @@ export function createPlayReporter(deps: PlayReporterDeps) {
             } catch {
                 // 寫入失敗：本次仍會送出，只是重新整理後無法去重
             }
+            return true;
         },
 
         flush(): void {

@@ -111,6 +111,7 @@ export function AnnouncementPollModal({ announcement, open, onClose, preview = f
         const deviceId = getOrCreateDeviceId();
         const result = await submitAnnouncementResponse({
             announcement_id: announcement.id,
+            kind: 'poll',
             choices: selected.map((id) => ({ option_id: id })),
             device_id: deviceId,
         });

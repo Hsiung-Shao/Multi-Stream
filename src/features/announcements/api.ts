@@ -6,6 +6,7 @@
  */
 
 import { authHeaders } from '../auth/authStore';
+import { track } from '../../utils/analytics';
 import type { Announcement, PollResults, SurveyResults } from './types';
 
 /**
@@ -46,6 +47,8 @@ export async function fetchActiveAnnouncements(): Promise<Announcement[]> {
 
 export interface RespondInput {
     announcement_id: string;
+    /** 只給 GA4 事件用（poll 投票／survey 問卷），不會送給伺服器 */
+    kind: 'poll' | 'survey';
     choices?: unknown;
     text_response?: string;
     device_id?: string | null;
@@ -79,7 +82,10 @@ export async function submitAnnouncementResponse(input: RespondInput): Promise<R
         });
         // 統一解析(成功與「已回應」都是 200)
         const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-        if (data?.ok === true) return { ok: true };
+        if (data?.ok === true) {
+            track.announcementRespond(input.kind);
+            return { ok: true };
+        }
         if (data?.reason === 'already_responded') {
             return { ok: false, reason: 'already_responded' };
         }

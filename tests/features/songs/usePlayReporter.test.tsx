@@ -50,6 +50,8 @@ describe('usePlayReporter 的 song_play', () => {
         vi.setSystemTime(1_800_000_000_000 + 10 * 60_000);
         result.current('abcd1234');
         expect(track.songPlay).toHaveBeenCalledTimes(1);
+        // 批次回報送出後，待送清單清空（站上每 60 秒或關頁時送）
+        window.dispatchEvent(new Event('pagehide'));
         vi.setSystemTime(1_800_000_000_000 + 41 * 60_000);
         result.current('abcd1234');
         expect(track.songPlay).toHaveBeenCalledTimes(2);

@@ -1,10 +1,12 @@
 /**
- * 播放次數回報：聽滿門檻 → reporter.record（30 分鐘內同首不重複）→ 每 60 秒與關頁時批次送出。
+ * 播放次數回報：聽滿門檻 → reporter.record（30 分鐘內同首不重複；記成新的一次播放時回 true，
+ * 這時順便送 GA4 的 song_play，規則與站上播放次數相同）→ 每 60 秒與關頁時批次送出。
  * reporter 在 mount 後才建立（render 本體不碰 window／localStorage，預渲染安全）。
  * 回傳穩定的 onPlayCredited，直接交給 useSegmentPlayer。
  */
 import { useCallback, useEffect, useRef } from 'react';
 import { createPlayReporter } from '../playReporter';
+import { track } from '../../../utils/analytics';
 
 const PLAYS_ENDPOINT = '/api/songs/plays';
 /** 播放次數批次回報間隔（另在 pagehide 時送出） */
@@ -45,5 +47,7 @@ export function usePlayReporter(): (code: string) => void {
             reporterRef.current = null;
         };
     }, []);
-    return useCallback((code: string) => reporterRef.current?.record(code), []);
+    return useCallback((code: string) => {
+        if (reporterRef.current?.record(code)) track.songPlay();
+    }, []);
 }
