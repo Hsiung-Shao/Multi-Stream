@@ -203,6 +203,9 @@ export default function App() {
     initGA().then(() => {
       userSegmentationManager.init();
       logPageView();
+    }).finally(() => {
+      // 壞掉的分享連結等 page_view 用原始網址送出後才清（網址上的 utm 才不會從 GA 消失）
+      if (INITIAL_SHARE_UNUSABLE) window.history.replaceState(null, '', cleanPath('canvas'));
     });
 
     // 分享連結處理完要把網址換回乾淨路徑：保留語言前綴（/zh-TW/songs 不能被換成 /songs）
@@ -221,7 +224,6 @@ export default function App() {
         window.history.replaceState(null, '', cleanPath('canvas'));
       });
     } else {
-      if (INITIAL_SHARE_UNUSABLE) window.history.replaceState(null, '', cleanPath('canvas'));
       // 短暫播放回復:啟動時若「10 分鐘內」上次有未關閉的串流,暫存並彈提示詢問是否恢復;
       // 過期(或無串流)則維持「清空畫布」的既有行為。
       const { streams, canvasItems, layoutMode, lastActiveAt } = useStreamStore.getState();
