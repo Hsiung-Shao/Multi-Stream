@@ -38,7 +38,7 @@
 
 - [首頁與導覽](./landing.md)：首頁載入、語言、進入畫布。journey `landing-to-canvas`。
 - [畫布](./canvas.md)：貼網址加入直播與聊天室、重新整理後恢復。journey `canvas-add-stream`。
-- [分享畫布連結](./share-link.md)：`/canvas?streams=…` 開啟與還原、網址換回乾淨路徑、清單容錯、動態島分享按鈕（剪貼簿與 prompt 退回）。journey `share-link-*`（十一條，19 個 Scenario 的對照表在檔內）。
+- [分享畫布連結](./share-link.md)：`/canvas?streams=…` 開啟與還原、網址換回乾淨路徑、清單容錯、動態島分享按鈕（剪貼簿與 prompt 退回）。journey `share-link-*`（十三條，22 個 Scenario 的對照表在檔內）。
 - [開台週表（個人頁）](./schedule.md)：實況主名稱、場次、嵌入對話框。journey `schedule-person`。
 - [帳號與設定](./account.md)：未登入的登入入口、登入頁。journey `settings-login-entry`。
 

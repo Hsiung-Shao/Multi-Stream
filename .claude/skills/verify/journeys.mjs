@@ -311,6 +311,9 @@ export const JOURNEYS = [
             await sleep(1500);
             await expect('[Scenario: 沒有任何合法項目] 畫布維持空白（沒有任何播放器 iframe）', () => (document.querySelectorAll('iframe[src*="player.twitch.tv"]').length === 0 ? { players: 0, search: location.search } : null));
 
+            const cleanCanvasPath = ctx.lang === 'zh-TW' ? '/zh-TW/canvas' : '/canvas';
+            await expect(`[Scenario: 沒有任何合法項目時網址換回乾淨路徑] 網址列路徑是 ${cleanCanvasPath}、沒有查詢參數`, (want) => (location.pathname === want && location.search === '' ? { pathname: location.pathname, search: location.search } : null), { args: [cleanCanvasPath] });
+
             // 第二個 Scenario 需要「原本的畫布上有直播」：用搜尋框加入 night_radio（使用者路徑），再開一次沒有合法項目的連結
             await addChannelViaSearch(ctx, 'night_radio', '[Scenario: 沒有任何合法項目時不影響原本的畫布] 前置');
             await act('[Scenario: 沒有任何合法項目時不影響原本的畫布] 開啟 /canvas?streams=bad,xx:foo', () => page.goto(url('/canvas?streams=bad,xx:foo')));
@@ -339,6 +342,37 @@ export const JOURNEYS = [
             await other.act('[Scenario: 複製出來的連結可以還原同一個畫布] 在全新的瀏覽器狀態開啟剪貼簿裡的連結', () => other.page.goto(copied));
             await other.expect('[Scenario: 複製出來的連結可以還原同一個畫布] 畫布出現 demo_channel 的播放器', playersMatch, { args: [['demo_channel'], true] });
             await other.expect('[Scenario: 複製出來的連結可以還原同一個畫布] 畫布出現 demo_channel 的聊天室', chatsMatch, { args: [['demo_channel']] });
+        },
+    },
+    {
+        id: 'share-link-no-lang-prefix',
+        feature: 'share-link',
+        lang: 'zh-TW',
+        clipboard: 'allow',
+        desc: '繁中介面按分享：複製出來的連結不帶 /zh-TW（固定繁中，不受 --lang 影響）',
+        async run(ctx) {
+            const { page, url, base, act, expect, check } = ctx;
+            await act('[Scenario: 繁中介面複製的連結不帶語言前綴] 開啟 /zh-TW/canvas', () => page.goto(url('/canvas')));
+            await expect('[Scenario: 繁中介面複製的連結不帶語言前綴] 網址列路徑是 /zh-TW/canvas', () => (location.pathname === '/zh-TW/canvas' ? { pathname: location.pathname } : null));
+            await expect('空畫布中央有搜尋框', centerSearchForm);
+            await addChannelViaSearch(ctx, 'demo_channel', '[Scenario: 繁中介面複製的連結不帶語言前綴] 前置');
+            await clickShare(ctx, '[Scenario: 繁中介面複製的連結不帶語言前綴] 按動態島的「分享畫布」');
+            const want = `${base}/canvas?streams=tw:demo_channel&chat=1`;
+            await check(`[Scenario: 繁中介面複製的連結不帶語言前綴] 剪貼簿的內容是 ${want}`, clipboardIs(ctx, want));
+        },
+    },
+    {
+        id: 'share-link-recipient-language',
+        feature: 'share-link',
+        lang: 'en',
+        // 收件人的語言偏好是繁中（localStorage），開的是不帶前綴的連結
+        storage: { i18nextLng: 'zh-TW' },
+        desc: '偏好繁中的收件人開無前綴的分享連結：播放器出現、網址換成 /zh-TW/canvas、頁面是繁中',
+        async run({ page, base, act, expect }) {
+            await act('[Scenario: 偏好繁中的收件人開啟連結] 開啟 /canvas?streams=tw:demo_channel（語言偏好繁中）', () => page.goto(`${base}/canvas?streams=tw:demo_channel`));
+            await expect('[Scenario: 偏好繁中的收件人開啟連結] 畫布出現 demo_channel 的播放器', playersMatch, { args: [['demo_channel'], true] });
+            await expect('[Scenario: 偏好繁中的收件人開啟連結] 網址列變成 /zh-TW/canvas、沒有查詢參數', () => (location.pathname === '/zh-TW/canvas' && location.search === '' ? { pathname: location.pathname } : null));
+            await expect('[Scenario: 偏好繁中的收件人開啟連結] 頁面語言是繁體中文', () => (document.documentElement.lang.toLowerCase().startsWith('zh-tw') ? { htmlLang: document.documentElement.lang } : null));
         },
     },
     {

@@ -23,7 +23,7 @@ Preconditions:
 - 基準狀態（空的 `localStorage`、空畫布）。
 - 需要剪貼簿的 journey 在定義裡宣告 `clipboard: 'allow'`（或 `'deny'`），由 harness 設定該分頁的權限，不用手動處理。
 
-- **整組跑。** `node .claude/skills/verify/verify.mjs run share-link-open share-link-clean-url-zh share-link-clean-url-en share-link-replaces-existing share-link-tolerance share-link-over-limit share-link-no-valid-items share-link-button share-link-lowercase share-link-empty-canvas share-link-clipboard-denied`。全過時最後一行是 `VERIFY PASS（11/11）`；目前 11 條全過（19 個 Scenario 都有對應的步驟，見下表）。繁中與 `--lang=en` 各跑一次；`share-link-clean-url-zh`／`-en` 自己固定語言，不受 `--lang` 影響。
+- **整組跑。** `node .claude/skills/verify/verify.mjs run share-link-open share-link-clean-url-zh share-link-clean-url-en share-link-replaces-existing share-link-tolerance share-link-over-limit share-link-no-valid-items share-link-button share-link-lowercase share-link-empty-canvas share-link-clipboard-denied share-link-no-lang-prefix share-link-recipient-language`。全過時最後一行是 `VERIFY PASS（13/13）`；目前 13 條全過（22 個 Scenario 都有對應的步驟，見下表）。繁中與 `--lang=en` 各跑一次；`share-link-clean-url-zh`／`-en` 自己固定語言，不受 `--lang` 影響。
 - **哪裡壞了會看到什麼。** 步驟失敗印 `✗ 預期不成立：[Scenario: …] …`（或 `✗ 動作失敗：…`），最後一行 `VERIFY FAIL（…）`，結束碼 1，`report.json` 照寫。分享按鈕在剪貼簿寫入壞掉時會多跳一個 `window.prompt`：沒走 `actTakingPrompt` 的步驟會看到 `預期外的 JS 對話框（prompt）：「…」，預填「…」`，harness 已幫你關掉它，不會卡住。
 - **看連結實際長怎樣。** `node .claude/skills/verify/verify.mjs probe "canvas?streams=yt:dQw4w9WgXcQ,tw:demo_channel&chat=1" --wait=6000`。`probe` 的路由可以帶查詢參數，不要帶開頭斜線。
 - **觀察「哪些台被放上畫布」。** Twitch 播放器是 `src` 含 `player.twitch.tv/?channel=<頻道>` 的 iframe，聊天室是 `src` 含 `/embed/<頻道>/chat` 的 iframe；YouTube 播放器沒有 iframe（`iframe_api` 被擋），只能看 `src` 含 `youtube.com/live_chat?v=<影片ID>` 的聊天室 iframe。
@@ -34,7 +34,7 @@ Preconditions:
 
 ### Scenario → journey
 
-journey 的每個 `expect`／`check` 步驟說明文字都以 `[Scenario: <名稱>]` 開頭，可以直接搜尋。19 個 Scenario 與 spec 一一對應：
+journey 的每個 `expect`／`check` 步驟說明文字都以 `[Scenario: <名稱>]` 開頭，可以直接搜尋。22 個 Scenario 與 spec 一一對應（前 19 列之外，20～22 是 refine-canvas-share-link 加的）：
 
 | # | Requirement | Scenario | journey id | 判定的步驟 |
 |---|---|---|---|---|
@@ -57,6 +57,9 @@ journey 的每個 `expect`／`check` 步驟說明文字都以 `[Scenario: <名�
 | 17 | | 複製出來的連結可以還原同一個畫布 | `share-link-button` | 全新分頁（`ctx.fresh()`）開剪貼簿裡的連結，出現 `demo_channel` 的播放器與聊天室 |
 | 18 | 空畫布不能分享 | 空畫布按分享 | `share-link-empty-canvas` | error toast、剪貼簿仍是 `sentinel` |
 | 19 | 無法寫入剪貼簿時讓使用者手動複製 | 剪貼簿權限被拒 | `share-link-clipboard-denied` | `actTakingPrompt` 取得 prompt，預填 = `<base>/canvas?streams=tw:demo_channel&chat=1` |
+| 20 | 分享連結的清單容錯 | 沒有任何合法項目時網址換回乾淨路徑 | `share-link-no-valid-items` | 開 `streams=bad,xx:foo` 後路徑是 `/zh-TW/canvas`（`--lang=en` 時是 `/canvas`）、無查詢參數 |
+| 21 | 分享按鈕把目前畫布組成連結並複製 | 繁中介面複製的連結不帶語言前綴 | `share-link-no-lang-prefix`（固定繁中） | 在 `/zh-TW/canvas` 按分享，剪貼簿 = `<base>/canvas?streams=tw:demo_channel&chat=1` |
+| 22 | 分享連結跟著收件人的語言 | 偏好繁中的收件人開啟連結 | `share-link-recipient-language` | `localStorage.i18nextLng=zh-TW` 開無前綴連結：播放器出現、路徑變 `/zh-TW/canvas`、`<html lang>` 是 `zh-TW` |
 
 第 17 個 Scenario 在 spec 裡寫「上一個 Scenario 複製到的連結」（那是第 16 個，大寫輸入）；journey 驗的是第 15 個複製到的連結，字串與第 16 個的預期值完全相同（`tw:demo_channel&chat=1`），所以等價。
 
@@ -73,3 +76,5 @@ journey 的每個 `expect`／`check` 步驟說明文字都以 `[Scenario: <名�
 - 「沒有任何合法項目時不影響原本的畫布」要靠使用者路徑做前置（用搜尋框加入 `night_radio`、再整頁重新載入），不要直接寫 localStorage 造狀態；恢復對話框要排除 `aria-labelledby=room-prompt-title` 的「試試新版畫布」提示。
 - 複製出來的連結要在全新分頁驗證：用 `ctx.fresh()`，它開一個新的 browser context，起始狀態和基準狀態相同。
 - 這個功能的單元測試在 `tests/utils/shareLink.test.ts`（解析細節），journey 只證明這些規則在真的頁面上成立。
+- 連結不帶語言前綴是刻意的：語言偵測順序是網址前綴 → `localStorage.i18nextLng` → 瀏覽器語言，無前綴的連結才會跟著收件人。`share-link-recipient-language` 用 journey 的 `storage` 欄位放語言偏好，這是「收件人的瀏覽器狀態」，不是替畫布造前置資料。
+- 5 台或 7 台以上帶 `chat=1` 沒有聊天室不是分享連結的問題：畫布沒有這些台數的含聊天室版型，用搜尋框加到第 5 台也一樣。要改的話是畫布排版的另一個 change。
