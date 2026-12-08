@@ -162,12 +162,14 @@ describe('閒置超過 30 分鐘後的事件', () => {
         expect(names()).toEqual(['page_view', 'page_view', 'web_vitals']);
     });
 
-    it('閒置後關閉追蹤只送 tracking_disabled，不補 page_view', async () => {
+    it('閒置後關閉追蹤只送 tracking_disabled，不補 page_view，也不留下上一個事件的時間', async () => {
         const a = await liveAnalytics();
         a.logPageView();
+        expect(localStorage.getItem('ga_last_event_at')).toBe(String(now));
         now += 31 * MINUTE;
         a.disableTracking();
         expect(names()).toEqual(['page_view', 'tracking_disabled']);
+        expect(localStorage.getItem('ga_last_event_at')).toBeNull();
     });
 
     it('另一個分頁一直有事件時，工作階段沒有過期：這個分頁不補 page_view、離開類事件照送', async () => {

@@ -33,6 +33,6 @@
 
 - `src/utils/analytics.ts`、`src/utils/webVitals.ts`、`src/features/favorites/FavoritesService.ts`。`track.*` 的函式簽名只有 `addFavorite` 少一個參數（原本沒有呼叫端）。
 - GA4 後台：註冊 `entry_point`、`filter_value` 等自訂維度（另外處理，不在程式內）。
-- 新增 localStorage key `ga_last_event_at`（上一個 GA 事件的時間）。沒列進 `versionCheck` 的保留清單：發版時被清掉只會讓下一個事件不補 `page_view`。
+- 新增 localStorage key `ga_last_event_at`（上一個 GA 事件的時間）。使用者關閉追蹤時連同 GA 的 cookie 一起刪掉。沒列進 `versionCheck` 的保留清單：發版時被清掉只會讓下一個事件不補 `page_view`。
 - 補 `page_view` 的判斷只看網站自己送的事件。GA4 加強型評估自己送的事件（例如背景分頁裡 YouTube 播放器的 `video_progress`）也會延長工作階段，這時使用者回來會多一個 `page_view`。
 - `docs/ga4-event-dictionary.md` 跟著改參數名稱。

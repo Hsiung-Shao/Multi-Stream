@@ -93,6 +93,7 @@ export const disableTracking = (): void => {
         mode = 'disabled';
         setGtagOptOut(true);
         pendingEvents.length = 0;
+        localStorage.removeItem(LAST_EVENT_AT_KEY);
         // 最後才刪 cookie：送事件時 gtag 會再寫回來
         document.cookie.split(';').forEach((cookie) => {
             const name = cookie.split('=')[0].trim();

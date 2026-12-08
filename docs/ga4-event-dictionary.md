@@ -28,13 +28,15 @@
 | `toggle_mute_all` | 全體靜音切換 | `is_muted` | — | 待補 |
 | `click_donation_cta` | 點擊贊助按鈕 | `location`, `payment_method` | ✓ | **待 dev 贊助 UI 上線後接** |
 | `view_search_results` | 站內搜尋結果出現 | `search_term`, `result_count` | ✓ | [IslandSearch.tsx:78](../src/components/Navigation/IslandSearch.tsx#L78), [Navbar.tsx:115](../src/components/Navbar.tsx#L115) |
-| `stream_start` | 加入新直播視窗 | `platform`, `is_first_stream` | — | [useStreamStore.ts addStream](../src/store/useStreamStore.ts) |
+| `stream_start` | 加入新直播視窗 | `platform`, `is_first_stream` | ✓ | [useStreamStore.ts addStream](../src/store/useStreamStore.ts) |
 | `stream_milestone` | 觀看時間達到里程碑 | `milestone_minutes` (5/15/30/60) | — | [useStreamHeartbeat.ts](../src/hooks/useStreamHeartbeat.ts) |
 | `schedule_open_multi` | 開台週表勾選後按「在畫布同時觀看」 | `selected_count`, `added_count`, `tab` (live/upcoming/mixed), `scope` (all/favorites) | ✓ | [useScheduleSelection.ts](../src/features/schedule/useScheduleSelection.ts) |
 | `schedule_filter_change` | 開台週表切換篩選或日期 | `filter` (scope/nationality/group/platform/day), `filter_value` | — | [ScheduleBoard.tsx](../src/features/schedule/ScheduleBoard.tsx) |
 | `schedule_watch` | 週表卡片按「觀看」單開一路 | `platform`, `status`, `entry_point` (board/person), `result` (added/switched/full/failed) | — | [useWatchOnCanvas.ts](../src/features/schedule/useWatchOnCanvas.ts) |
 | `embed_copy` | 嵌入產生器按「複製網址」或「複製嵌入碼」 | `type` (url/code), `kind` (person/group), `theme`, `days`, `lang` | — | [EmbedScheduleDialog.tsx](../src/features/schedule/EmbedScheduleDialog.tsx) |
 | `embed_download` | 嵌入產生器下載週表圖 PNG | `kind` (person/group), `theme`, `days`, `lang` | — | [EmbedScheduleDialog.tsx](../src/features/schedule/EmbedScheduleDialog.tsx) |
+| `canvas_shell_switch` | 換畫布外殼 | `from`, `to`, `entry_point` (prompt/settings) | — | [analytics.ts](../src/utils/analytics.ts) `track.canvasShellSwitch` |
+| `song_playlist_create` | 建立歌單 | `entry_point` (blank/queue/share/add_menu), `song_count` | — | [analytics.ts](../src/utils/analytics.ts) `track.songPlaylistCreate` |
 | `login` | Twitch OAuth 登入成功 | `method` (固定 `Twitch`) | ✓ | **dev only** — 經 `setUserIdFromTwitchId` 自動觸發 |
 
 ## Heartbeat / Session（觀看時長系統）
@@ -44,15 +46,17 @@
 | 事件 | 頻率 / 時機 | 參數 |
 |---|---|---|
 | `stream_heartbeat` | 每 60 秒（前景時） | `stream_count`, `platforms` (`twitch`/`youtube`/`twitch,youtube`), `total_watch_seconds`, `is_active` |
-| `session_pause` | 視窗切到背景 | `active_watch_seconds` |
+| `session_pause` | 視窗切到背景（工作階段已過期時不送，見下方） | `active_watch_seconds` |
 | `session_resume` | 視窗回到前景 | — |
-| `session_end` | `pagehide` 事件 | `total_watch_seconds`, `max_concurrent_streams` |
+| `session_end` | `pagehide` 事件（工作階段已過期時不送，見下方） | `total_watch_seconds`, `max_concurrent_streams` |
+
+工作階段過期：GA4 的工作階段在 30 分鐘沒有事件後結束。網站距離上一個事件（同一個瀏覽器的所有分頁一起算）超過 30 分鐘時，下一個事件之前會先補一個 `page_view`；`session_pause`、`session_end` 與分頁已隱藏時回報的 `web_vitals` 這時不送。規格在 `openspec/specs/analytics-events/spec.md`。
 
 ## Page View
 
 | 事件 | 觸發 | 來源 |
 |---|---|---|
-| `page_view` | App 首載 + SPA 路由變更 | [App.tsx:51](../src/App.tsx#L51) `logPageView()` 首載；[useRouter.ts:60](../src/hooks/useRouter.ts#L60) 路由變更 |
+| `page_view` | App 首載 + SPA 路由變更 + 工作階段過期後的第一個事件之前 | [App.tsx:51](../src/App.tsx#L51) `logPageView()` 首載；[useRouter.ts:60](../src/hooks/useRouter.ts#L60) 路由變更 |
 
 > 已刪除的重複觸發點（不再使用）：
 > - useRouter L61 額外的 `logEvent('Navigation', 'page_view', page)`
@@ -66,7 +70,7 @@
 
 | 事件名稱 | 用法 |
 |---|---|
-| `tracking_disabled` | Privacy 拒絕追蹤 |
+| `tracking_disabled` | Privacy 拒絕追蹤（`entry_point` 固定 `user_action`） |
 | `toggle_theme` | 主題切換（AboutPage / PrivacyPage） |
 | `click_social` | 社群連結點擊 |
 | `click_nav` | WelcomeCard 導覽連結 |
