@@ -441,12 +441,11 @@ async function runJourneys() {
                     error = e.message;
                     timedOut = !!e.timedOut;
                     if (timedOut) {
-                        // 先拍下卡住的畫面再封鎖背景步驟
+                        // 先拍下卡住的畫面；finally 才封鎖背景步驟
                         steps.push({ kind: 'timeout', ok: false, error, screenshot: await (async () => {
                             const file = `${String(++n).padStart(2, '0')}-TIMEOUT.png`;
                             try { writeFileSync(path.join(dir, file), await withTimeout(page.screenshot(), IO_TIMEOUT_MS, '截圖')); return file; } catch { return null; }
                         })() });
-                        aborted = true;
                     }
                     console.log(`    ✗ ${e.message}`);
                 } finally { clearTimeout(timer); aborted = true; }
