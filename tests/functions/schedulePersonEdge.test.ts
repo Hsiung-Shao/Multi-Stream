@@ -308,6 +308,27 @@ describe('catch-all 接線（既有）', () => {
         expect(robots).toContain('Sitemap: https://multistreaming.org/sitemap.xml');
         expect(robots).not.toContain('sitemap-schedule');
     });
+    it('robots.txt：會執行 JS 的 Meta 爬蟲與 SEO 工具爬蟲不爬個人頁，其他爬蟲照常開放', () => {
+        const robots = readFileSync(resolve(__dirname, '../../robots.txt'), 'utf8');
+        // 以空行分組；每組 = 連續的 User-agent 行 + 規則
+        const groups = robots.split(/\n\s*\n/).map((block) => {
+            const lines = block.split('\n').map((l) => l.replace(/#.*/, '').trim()).filter(Boolean);
+            return {
+                agents: lines.filter((l) => /^user-agent:/i.test(l)).map((l) => l.split(':')[1].trim().toLowerCase()),
+                disallow: lines.filter((l) => /^disallow:/i.test(l)).map((l) => l.slice(l.indexOf(':') + 1).trim()),
+            };
+        }).filter((g) => g.agents.length > 0);
+        const star = groups.find((g) => g.agents.includes('*'));
+        expect(star?.disallow ?? []).toEqual([]);
+        for (const bot of ['meta-webindexer', 'meta-externalagent', 'ahrefsbot', 'semrushbot']) {
+            const g = groups.find((x) => x.agents.includes(bot));
+            expect(g?.disallow).toEqual(expect.arrayContaining(['/schedule/', '/zh-TW/schedule/']));
+        }
+        // 要讀到 noindex 的搜尋引擎、連結預覽不能被擋
+        for (const bot of ['googlebot', 'bingbot', 'facebookexternalhit']) {
+            expect(groups.some((g) => g.agents.includes(bot))).toBe(false);
+        }
+    });
 });
 
 describe('V8 個人頁內文：已結束場次連到回放', () => {
