@@ -182,7 +182,7 @@ export const JOURNEYS = [
         },
     },
     // ---------------------------------------------------------------------------
-    // 分享連結（openspec/changes/add-canvas-share-link-spec）：標籤 [Scenario: …] 對應 spec 的 Scenario 名稱
+    // 分享連結（openspec/specs/canvas-share-link）：標籤 [Scenario: …] 對應 spec 的 Scenario 名稱
     // ---------------------------------------------------------------------------
     {
         id: 'share-link-open',

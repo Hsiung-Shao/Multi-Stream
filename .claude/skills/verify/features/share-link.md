@@ -1,6 +1,6 @@
 # 分享畫布連結
 
-使用者把目前畫布上的直播組成一條 `/canvas?streams=tw:<頻道>,yt:<影片ID>[&chat=1]` 連結分享出去；別人開啟連結時，畫布清掉原有直播、依序加入連結裡的直播，並把網址換回乾淨的畫布路徑。規格在 `openspec/changes/add-canvas-share-link-spec/specs/canvas-share-link/spec.md`（歸檔後是 `openspec/specs/canvas-share-link/spec.md`）。
+使用者把目前畫布上的直播組成一條 `/canvas?streams=tw:<頻道>,yt:<影片ID>[&chat=1]` 連結分享出去；別人開啟連結時，畫布清掉原有直播、依序加入連結裡的直播，並把網址換回乾淨的畫布路徑。規格在 `openspec/specs/canvas-share-link/spec.md`（歸檔後是 `openspec/specs/canvas-share-link/spec.md`）。
 
 ## Sub-features
 
