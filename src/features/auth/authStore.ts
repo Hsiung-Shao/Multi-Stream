@@ -6,6 +6,7 @@ import { create } from 'zustand';
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import { getSupabase } from '../../lib/supabase';
 import { hasStoredSession } from '../../lib/hasStoredSession';
+import { track, setUserProperties } from '../../utils/analytics';
 
 export interface AuthUser { id: string; email?: string; displayName: string; avatarUrl?: string; providers: string[] }
 export type AuthProvider = 'twitch' | 'google' | 'discord';
@@ -18,7 +19,15 @@ export const PROVIDERS: { id: AuthProvider; label: string; color: string }[] = [
 // kicked：被其他裝置的新登入踢掉（帳號區顯示提示，下次登入時清掉）；linkError：綁定登入方式失敗的錯誤碼（OAuth 回來時從網址讀）
 // signInError：登入失敗的錯誤碼（例如開了 2FA 的帳號用同 Email 的另一家平台登入，自動綁定被資料庫擋下）
 // status 'mfa'：平台登入完成、還沒輸入兩步驟驗證碼，不算登入——user 是 null，任何地方都不顯示或使用帳號資料
-export const useAuthStore = create<{ status: 'unknown' | 'anon' | 'mfa' | 'authed'; user: AuthUser | null; kicked?: boolean; linkError?: string | null; signInError?: string | null }>(() => ({ status: 'unknown', user: null }));
+type AuthStatus = 'unknown' | 'anon' | 'mfa' | 'authed';
+export const useAuthStore = create<{ status: AuthStatus; user: AuthUser | null; kicked?: boolean; linkError?: string | null; signInError?: string | null }>(() => ({ status: 'unknown', user: null }));
+
+// GA4 使用者屬性 login_state：等驗證碼不算登入；還沒定（unknown）時不設
+const loginState = (status: AuthStatus) => (status === 'authed' ? 'signed_in' : status === 'unknown' ? null : 'anon');
+useAuthStore.subscribe((s, prev) => {
+    const state = loginState(s.status);
+    if (state && state !== loginState(prev.status)) setUserProperties({ login_state: state });
+});
 
 const SESSION_TIMEOUT_MS = 2000;
 // 登入與綁定 Twitch 都要的權限：聊天讀寫（合併聊天室發言）＋ user:read:emotes（貼圖選單列出自己的訂閱貼圖）
@@ -70,16 +79,26 @@ function apply(session: Session | null) {
 }
 
 // 一次性旗標：signIn 跳轉前寫入、回來後消耗。SDK 在還原 session、切回分頁時也會發 SIGNED_IN，只有帶旗標的才是真正的新登入
+// 值是這次用的平台（GA4 事件的 method 用）。不能讀 ms_oauth_provider：聊天權杖交出去後就清掉了，等驗證碼的人拿不到
 const FRESH_KEY = 'ms_oauth_fresh';
 const LINK_KEY = 'ms_oauth_link';
-const takeFlag = (key: string) => {
+const takeFlag = (key: string): string | null => {
     try {
         const v = sessionStorage.getItem(key);
         if (v) sessionStorage.removeItem(key);
-        return !!v;
+        return v || null;
     } catch {
-        return false;
+        return null;
     }
+};
+// 舊版把旗標寫成 '1'：部署當下正在平台那邊登入的人，回來時不知道是哪個平台
+const flagProvider = (flag: string) => PROVIDERS.find(p => p.id === flag)?.id ?? 'unknown';
+// 帳號是這次登入才建立的：建立與這次登入的時間（都是伺服器的時鐘）差不到一分鐘
+const NEW_ACCOUNT_MS = 60_000;
+const isNewAccount = (session: Session | null) => {
+    const u = session?.user;
+    if (!u?.created_at || !u.last_sign_in_at) return false;
+    return Date.parse(u.last_sign_in_at) - Date.parse(u.created_at) < NEW_ACCOUNT_MS;
 };
 
 /** 新登入後：踢掉其他裝置（後登入的踢掉先登入的），並把這台裝置之前的匿名問卷答案歸到帳號 */
@@ -104,7 +123,17 @@ function finishSignIn(sb: SupabaseClient, session: Session | null) {
     if (useAuthStore.getState().status !== 'authed') return;
     // 綁定登入方式回來也是 SIGNED_IN，但不是新登入，不能踢其他裝置
     const linked = takeFlag(LINK_KEY);
-    if (takeFlag(FRESH_KEY) && !linked) afterFreshSignIn(sb, session);
+    const fresh = takeFlag(FRESH_KEY);
+    if (linked) {
+        // 綁定失敗時 SDK 保留原 session、照樣發 SIGNED_IN：帳號上真的多了這個平台才算成功
+        if (useAuthStore.getState().user?.providers.includes(linked)) track.accountLink(linked);
+        return;
+    }
+    if (!fresh) return;
+    afterFreshSignIn(sb, session);
+    const method = flagProvider(fresh);
+    if (isNewAccount(session)) track.signUp(method);
+    track.login(method);
 }
 
 const captureChatToken = (session: Session | null) => {
@@ -163,12 +192,17 @@ export async function initAuth(): Promise<void> {
         const url = new URL(window.location.href);
         const errorCode = url.searchParams.get('error_code') ?? url.searchParams.get('error');
         // 綁定失敗（最常見：這個登入方式已屬於另一個帳號）SDK 只會保留原 session、不回報，從網址讀出來給帳號區顯示
-        if (errorCode && takeFlag(LINK_KEY)) useAuthStore.setState({ linkError: errorCode });
+        if (errorCode && takeFlag(LINK_KEY)) {
+            useAuthStore.setState({ linkError: errorCode });
+            track.accountLinkError(errorCode);
+        }
         // 在平台按取消（access_denied）是使用者自己的選擇，不當成錯誤；旗標照樣用掉
         else if (errorCode && takeFlag(FRESH_KEY) && url.searchParams.get('error') !== 'access_denied' && errorCode !== 'access_denied') {
             // 平台那端換權杖／讀資料失敗（例如密鑰失效）和帳號被擋共用 unexpected_failure，只能看說明文字分辨
             const external = /external (code|provider)/i.test(url.searchParams.get('error_description') ?? '');
-            useAuthStore.setState({ signInError: external ? 'external_failure' : errorCode });
+            const signInError = external ? 'external_failure' : errorCode;
+            useAuthStore.setState({ signInError });
+            track.loginError(signInError);
         }
         const params = ['code', 'error', 'error_code', 'error_description'].filter(k => url.searchParams.has(k));
         // GoTrue 失敗時錯誤同時放在 query 與 # 後面；# 後面含錯誤參數就整段拿掉（PKCE 流程 # 後面不會有其他要用的東西）
@@ -186,7 +220,7 @@ export async function signIn(provider: AuthProvider): Promise<void> {
     // 回來時要知道這次用哪個平台登入，才決定要不要把續期權杖交給聊天發言（見 chat/chatToken.ts）
     try {
         sessionStorage.setItem('ms_oauth_provider', provider);
-        sessionStorage.setItem(FRESH_KEY, '1');
+        sessionStorage.setItem(FRESH_KEY, provider);
         sessionStorage.removeItem(LINK_KEY);
     } catch { /* 無痕模式：只是不能發言、不會踢其他裝置 */ }
     useAuthStore.setState({ kicked: false, signInError: null });
@@ -234,7 +268,7 @@ export async function linkProvider(provider: AuthProvider): Promise<void> {
     await requestIdentityTicket('link', provider);
     try {
         sessionStorage.setItem('ms_oauth_provider', provider);
-        sessionStorage.setItem(LINK_KEY, '1');
+        sessionStorage.setItem(LINK_KEY, provider);
         sessionStorage.removeItem(FRESH_KEY);
     } catch { /* 無痕模式 */ }
     const { error } = await sb.auth.linkIdentity({
@@ -275,6 +309,7 @@ export async function unlinkProvider(provider: AuthProvider): Promise<void> {
     }
     const res = await sb.auth.unlinkIdentity(target);
     if (res.error) throw res.error;
+    track.accountUnlink(provider);
     await refreshAuth(); // 更新登入方式清單
 }
 
@@ -314,12 +349,14 @@ export async function checkSessionAlive(): Promise<void> {
     // SDK 收到 session_not_found 會轉成 AuthSessionMissingError（status 400、沒有 code），要另外認；
     // 用名稱比對，不從 SDK 靜態匯入（SDK 只能經 getSupabase 動態載入）
     if (err.name === 'AuthSessionMissingError' || err.status === 401 || err.status === 403 || err.code === 'session_not_found') {
-        await signOut();
+        await signOut('kicked');
         useAuthStore.setState({ kicked: true });
     }
 }
 
-export async function signOut(): Promise<void> {
+/** reason 只給 GA4 的 logout 事件用；登入還沒完成（等驗證碼）就取消不算登出 */
+export async function signOut(reason: 'user' | 'kicked' | 'account_deleted' = 'user'): Promise<void> {
+    const wasSignedIn = useAuthStore.getState().status === 'authed';
     const sb = await loadClient();
     // 伺服器保管的發言權杖不刪：登出只登出這台，其他裝置照樣能發言（刪帳號時資料庫連帶刪除）
     void import('../chat/chatToken').then(m => m.resetChatCredentials()).catch(() => {});
@@ -327,6 +364,8 @@ export async function signOut(): Promise<void> {
     await sb?.auth.signOut({ scope: 'local' });
     takeFlag(FRESH_KEY);
     takeFlag(LINK_KEY);
+    // 先送再改狀態：這個事件還算在已登入的使用者身上
+    if (wasSignedIn) track.logout(reason);
     useAuthStore.setState({ status: 'anon', user: null });
 }
 
@@ -364,7 +403,8 @@ export async function deleteAccount(): Promise<boolean> {
             if (body?.error === 'mfa_required') await requireMfa();
         }
         if (!res.ok) return false;
-        await signOut();
+        track.accountDelete();
+        await signOut('account_deleted');
         return true;
     } catch {
         return false;

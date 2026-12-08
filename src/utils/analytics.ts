@@ -7,7 +7,7 @@
  * 3. 環境檢查：localhost / 127.0.0.1 / *.pages.dev → mock；multistreaming.org → live
  * 4. send_page_view: false — 由我們手動送 page_view，避免雙計、配合 SPA 路由
  * 5. 結構化 helper（track.*）為新事件首選；保留 logEvent() 為向後相容 wrapper
- * 6. user_id 一律 SHA-256 + salt，禁絕 PII（spec 強制）
+ * 6. 不設 user_id，事件不帶帳號的 id、Email、名稱；已登入與否只用使用者屬性 login_state 區分
  *
  * 與 GTM 的關係：
  * - GTM (GTM-WS5W6JWC) script 已從 index.html 移除，後台 3 個 stream_heartbeat 系列 tag 由本模組完整取代
@@ -40,6 +40,8 @@ const LEAVING_EVENTS = new Set(['session_pause', 'session_end']);
 const LAST_EVENT_AT_KEY = 'ga_last_event_at';
 /** 這個分頁上一個事件的時間；0 表示還沒送過（進站的第一個事件不補 page_view） */
 let lastEventAt = 0;
+/** 目前的使用者屬性。登入狀態在開站時就定了，比 gtag.js 載好早，所以先記著，GA 啟動後套用 */
+const userProperties: Record<string, unknown> = {};
 
 // ===== Cookie 同意 =====
 
@@ -154,6 +156,23 @@ const installMockGtag = (): void => {
     };
 };
 
+// ===== 使用者屬性 =====
+
+const sendUserProperties = (properties: Record<string, unknown>): void => {
+    if (mode === 'mock') console.info('[GA4 Mock]', 'set user_properties', properties);
+    else if (mode === 'live') window.gtag('set', 'user_properties', properties);
+};
+
+/** 設定 GA4 使用者屬性（之後的事件都會帶）。GA 還沒啟動、或使用者還沒同意時先記著，啟動後套用 */
+export const setUserProperties = (properties: Record<string, unknown>): void => {
+    Object.assign(userProperties, properties);
+    sendUserProperties(properties);
+};
+
+const sendRememberedUserProperties = (): void => {
+    if (Object.keys(userProperties).length) sendUserProperties({ ...userProperties });
+};
+
 // ===== 初始化 =====
 
 /**
@@ -169,6 +188,7 @@ export const initGA = async (): Promise<void> => {
         mode = 'mock';
         installMockGtag();
         console.info('[GA4] Mock mode (internal environment, no requests sent)');
+        sendRememberedUserProperties();
         return;
     }
 
@@ -194,6 +214,7 @@ export const initGA = async (): Promise<void> => {
         });
         mode = 'live';
         console.info('[GA4] Live mode initialized');
+        sendRememberedUserProperties();
         // 載入期間排隊的事件補送（見 sendEvent）
         for (const [name, params] of pendingEvents.splice(0)) window.gtag('event', name, params);
     } catch (e) {
@@ -381,6 +402,38 @@ export const track = {
     /** 播放歌單（song_count：目錄裡還找得到的首數） */
     songPlaylistPlay: (songCount: number) =>
         sendEvent('song_playlist_play', { song_count: songCount }),
+
+    // 帳號事件不送 user id、Email、顯示名稱。method 是平台（twitch／google／discord／unknown）
+    /** 帳號是這次登入才建立的（GA4 建議事件），緊接著會再送 login */
+    signUp: (method: string) => sendEvent('sign_up', { method }),
+
+    /** 登入完成（GA4 建議事件）。還原既有的登入、切回分頁、綁定回來都不算 */
+    login: (method: string) => sendEvent('login', { method }),
+
+    /** 平台登入回來帶著錯誤（reason：顯示給使用者的同一個錯誤碼；自己按取消不算） */
+    loginError: (reason: string) => sendEvent('login_error', { reason }),
+
+    /** 已登入的人登出 */
+    logout: (reason: 'user' | 'kicked' | 'account_deleted') => sendEvent('logout', { reason }),
+
+    /** 綁定另一種登入方式成功 */
+    accountLink: (method: string) => sendEvent('account_link', { method }),
+
+    /** 綁定失敗（reason：錯誤碼，最常見是 identity_already_exists） */
+    accountLinkError: (reason: string) => sendEvent('account_link_error', { reason }),
+
+    /** 解除一種登入方式成功 */
+    accountUnlink: (method: string) => sendEvent('account_unlink', { method }),
+
+    /** 啟用兩步驟驗證成功 */
+    twoFactorEnable: () => sendEvent('two_factor_enable'),
+
+    /** 停用兩步驟驗證成功（settings：在設定頁停用；backup_code：用備援碼解除） */
+    twoFactorDisable: (entryPoint: 'settings' | 'backup_code') =>
+        sendEvent('two_factor_disable', { entry_point: entryPoint }),
+
+    /** 刪除帳號成功 */
+    accountDelete: () => sendEvent('account_delete'),
 } as const;
 
 // ===== Web Vitals（真實使用者量測，見 utils/webVitals.ts） =====
@@ -494,16 +547,4 @@ export const logEvent = (category: string, action: string, label?: string, value
         event_label: label,
         value,
     });
-};
-
-/**
- * @deprecated 用於既有 ReactGA.set 呼叫。新程式請用 track.* helper。
- */
-export const setUserProperties = (properties: Record<string, unknown>): void => {
-    if (mode === 'mock') {
-        console.info('[GA4 Mock]', 'set user_properties', properties);
-        return;
-    }
-    if (mode !== 'live') return;
-    window.gtag('set', 'user_properties', properties);
 };
