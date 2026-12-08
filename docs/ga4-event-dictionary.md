@@ -45,17 +45,25 @@
 | 事件名稱 | 觸發時機 | 參數 |
 |---|---|---|
 | `sign_up` | 帳號是這次登入才建立的（建立時間與這次登入時間差不到一分鐘），緊接著會再送 `login` | `method` |
-| `login` | 從平台登入回來、登入完成（開了兩步驟驗證的帳號要等輸入驗證碼）。還原既有的登入、切回分頁、綁定回來都不送 | `method` |
+| `login` | 從平台帶著 `?code=` 回來的那次載入、登入完成（開了兩步驟驗證的帳號要等輸入驗證碼）。還原既有的登入、切回分頁、綁定回來、已登入的人重新授權 Twitch（匯入追蹤清單）都不送 | `method` |
 | `login_error` | 平台登入回來帶著錯誤。使用者自己在平台按取消（`access_denied`）不送 | `reason`：顯示給使用者的同一個錯誤碼，平台那端失敗是 `external_failure` |
-| `logout` | 已登入的人登出。登入還沒完成（等驗證碼）就取消不送 | `reason`：`user`（自己按）、`kicked`（被其他裝置的新登入踢掉）、`account_deleted`（刪除帳號後） |
+| `logout` | 已登入的人登出。登入還沒完成（等驗證碼）就取消不送 | `reason`：`user`（自己按）、`kicked`（切回分頁時發現被其他裝置的新登入踢掉）、`account_deleted`（刪除帳號後） |
 | `account_link` | 綁定另一種登入方式成功 | `method` |
-| `account_link_error` | 綁定失敗 | `reason`：錯誤碼，最常見是 `identity_already_exists` |
+| `account_link_error` | 綁定失敗。使用者自己在平台按取消（`access_denied`）不送 | `reason`：錯誤碼，最常見是 `identity_already_exists` |
 | `account_unlink` | 解除一種登入方式成功 | `method` |
 | `two_factor_enable` | 啟用兩步驟驗證成功 | — |
 | `two_factor_disable` | 停用兩步驟驗證成功 | `entry_point`：`settings`（設定頁）、`backup_code`（用備援碼解除） |
 | `account_delete` | 刪除帳號成功，緊接著會再送 `logout`（`reason: account_deleted`） | — |
 
 `login`、`sign_up` 是 GA4 的建議事件，`method` 是內建維度。`reason` 要在 GA4 後台登錄成事件範圍的自訂維度才能在報表用。
+
+已知的缺口：
+
+- `logout` 的 `kicked` 只有一種情況送得出來：分頁沒關、存取權杖還沒過期、切回分頁時查到 session 已經不在。被踢之後重新整理、分頁放到權杖過期（約一小時）才回來、分頁一直開在前景，這三種都是 Supabase SDK 自己清掉登入資料，不經過 `signOut()`，只會看到 `login_state` 變成 `anon`，沒有 `logout`（帳號區也不會顯示被踢的提示）。`kicked` 的數字會明顯偏低。
+- 平台登入完成後回到的是另一個分頁（例如手機上由平台 App 開新分頁回來）時不送 `login`：記登入方式的旗標放在 `sessionStorage`，不跨分頁。
+- 帳號建立後一分鐘內登出再登入，會再送一次 `sign_up`。
+- 在別的分頁登出時，這個分頁只會把 `login_state` 改成 `anon`，不再送一次 `logout`。
+- 管理後台（`/admin`）的登入登出不送這些事件。
 
 ## Heartbeat / Session（觀看時長系統）
 
@@ -114,6 +122,7 @@
 [src/features/auth/authStore.ts](../src/features/auth/authStore.ts) 設定：
 
 - `login_state`：`signed_in`（已登入）、`anon`（未登入，含平台登入完成但還沒輸入兩步驟驗證碼）。登入狀態改變時更新
+  - 已登入的人每次載入頁面，第一個 `page_view` 可能比 `login_state` 早送出（登入資料要等 Supabase SDK 載好才知道）。這個 `page_view` 帶的是這位使用者上一次的值，不是這次設定的
 
 > 這 5 個必須在 GA4 後台「自訂定義」登錄為使用者範圍的自訂維度才能在報表用。見 [ga4-admin-todo.md #7](./ga4-admin-todo.md)。
 

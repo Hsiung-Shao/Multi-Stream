@@ -266,6 +266,14 @@ describe('綁定與解除登入方式', () => {
         expect(track.accountUnlink.mock.calls).toEqual([['google']]);
     });
 
+    it('拿到許可但 Supabase 解除失敗：不送', async () => {
+        const { store, client } = await openPage(session({ providers: ['twitch', 'google'] }));
+        stubFetch(200);
+        client.auth.unlinkIdentity.mockResolvedValue({ data: {}, error: new Error('unlink failed') as never });
+        await expect(store.unlinkProvider('google')).rejects.toThrow();
+        expect(track.accountUnlink).not.toHaveBeenCalled();
+    });
+
     it('解除被伺服器拒絕：不送', async () => {
         const { store } = await openPage(session({ providers: ['twitch', 'google'] }));
         stubFetch(403, { ok: false, error: 'forbidden' });
@@ -287,6 +295,14 @@ describe('使用者屬性 login_state', () => {
         expect(states()).toEqual(['signed_in']);
         await store.signOut();
         expect(states()).toEqual(['signed_in', 'anon']);
+    });
+
+    it('登入狀態沒變（SDK 重發 SIGNED_IN、換新權杖）不重設', async () => {
+        const { emit } = await openPage(session());
+        emit('SIGNED_IN', session());
+        emit('TOKEN_REFRESHED', session());
+        await tick();
+        expect(states()).toEqual(['signed_in']);
     });
 
     it('還在等驗證碼算 anon', async () => {

@@ -4,7 +4,7 @@
 
 使用者用平台帳號登入完成時，網站 SHALL 送出一次 `login`，`method` 是登入用的平台（`twitch`、`google`、`discord`；不知道時是 `unknown`）。帳號是這次登入才建立的，網站 SHALL 在 `login` 之前另外送出 `sign_up`，帶同樣的 `method`。
 
-還原既有的登入、切回分頁、綁定登入方式回來，SHALL NOT 送出 `login` 或 `sign_up`。帳號開了兩步驟驗證時，SHALL 等輸入驗證碼、登入完成後才送出。事件 SHALL NOT 帶 user id、Email 或顯示名稱。
+還原既有的登入、切回分頁、綁定登入方式回來、已登入的人重新授權平台（例如匯入追蹤清單要多一個權限），SHALL NOT 送出 `login` 或 `sign_up`。帳號開了兩步驟驗證時，SHALL 等輸入驗證碼、登入完成後才送出。事件 SHALL NOT 帶 user id、Email 或顯示名稱。
 
 #### Scenario: 從平台登入回來
 
@@ -17,6 +17,11 @@
 - **WHEN** 已登入的使用者重新整理頁面
 - **THEN** 不送 `login`
 
+#### Scenario: 按了登入又放棄
+
+- **WHEN** 使用者按「用 Twitch 登入」後在平台頁按上一頁，之後這個分頁還原了在別處完成的登入
+- **THEN** 這個分頁不送 `login`
+
 ### Requirement: 登入失敗送出 login_error
 
 平台登入回來帶著錯誤時，網站 SHALL 送出 `login_error`，`reason` 是顯示給使用者的同一個錯誤碼。使用者自己在平台按取消時 SHALL NOT 送出。
@@ -28,7 +33,7 @@
 
 ### Requirement: 登出送出 logout
 
-已登入的使用者登出時，網站 SHALL 送出 `logout`，`reason` 是 `user`（自己按登出）、`kicked`（被其他裝置的新登入踢掉）或 `account_deleted`（刪除帳號後）。登入還沒完成（等輸入驗證碼）就取消時 SHALL NOT 送出。
+已登入的使用者登出時，網站 SHALL 送出一次 `logout`，`reason` 是 `user`（自己按登出）、`kicked`（切回分頁時發現被其他裝置的新登入踢掉）或 `account_deleted`（刪除帳號後）。登入還沒完成（等輸入驗證碼）就取消時 SHALL NOT 送出。
 
 #### Scenario: 按登出
 
@@ -37,7 +42,7 @@
 
 ### Requirement: 綁定、兩步驟驗證與刪除帳號送出事件
 
-- 綁定登入方式成功時 SHALL 送出 `account_link`，`method` 是綁上的平台；失敗時 SHALL 送出 `account_link_error`，`reason` 是錯誤碼。
+- 綁定登入方式成功時 SHALL 送出 `account_link`，`method` 是綁上的平台；失敗時 SHALL 送出 `account_link_error`，`reason` 是錯誤碼。使用者自己在平台按取消時兩個都 SHALL NOT 送出。
 - 解除綁定成功時 SHALL 送出 `account_unlink`，`method` 是解除的平台。
 - 啟用兩步驟驗證成功時 SHALL 送出 `two_factor_enable`。停用成功時 SHALL 送出 `two_factor_disable`，`entry_point` 是 `settings`（在設定頁停用）或 `backup_code`（用備援碼解除）。
 - 刪除帳號成功時 SHALL 送出 `account_delete`。

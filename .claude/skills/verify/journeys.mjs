@@ -14,6 +14,8 @@
 //   harness 會關掉它並讓該步驟失敗（訊息含對話框類型與內容）；journey 超過 timeout 記為失敗，照樣寫 report.json，再跑下一條。
 // predicate 在頁面內執行，拿不到這個檔案的變數：要用的值一律經 args 傳入。
 
+import { fakeSession, FAKE_SESSION_KEY } from '../../../scripts/capture-tutorial-mocks.mjs';
+
 const DEMO_CHANNEL = 'demo_channel';
 
 /** 空畫布中央的大搜尋框（動態島上那個小的平常收在畫面下緣，不用它） */
@@ -683,6 +685,31 @@ export const JOURNEYS = [
                 const lines = gaLines(page, 'login');
                 if (lines.length !== 1) throw new Error(`login 共 ${lines.length} 次`);
                 return 'login 1 次';
+            });
+        },
+    },
+    {
+        id: 'account-analytics-abandoned-login',
+        feature: 'analytics',
+        desc: '按了登入又在平台按上一頁：之後這個分頁還原別處完成的登入，不送 login',
+        async run(ctx) {
+            const { page, url, lang, act, expect, check, sleep } = ctx;
+            await act('[Scenario: 按了登入又放棄] 未登入，開啟登入頁', () => page.goto(url('/login')));
+            await expect('[Scenario: 按了登入又放棄] 有「用 Twitch 登入」', twitchLoginButton);
+            await act('[Scenario: 按了登入又放棄] 按「用 Twitch 登入」', () => page.clickEl(twitchLoginButton));
+            await check('[Scenario: 按了登入又放棄] 瀏覽器被帶去登入服務（provider=twitch）', leftForProvider(page));
+            await act('[Scenario: 按了登入又放棄] 在平台頁按上一頁，回到登入頁（網址沒有 code 也沒有 error）', () => page.goto(url('/login')));
+            await expect('[Scenario: 按了登入又放棄] 仍是未登入的登入頁', twitchLoginButton);
+            // 同一個瀏覽器的另一個分頁共用 localStorage：直接放進登入資料，等於在那邊登入完成
+            await act('[Scenario: 按了登入又放棄] 在另一個分頁完成登入（登入資料進了共用的 localStorage）', () => page.eval(([k, v]) => localStorage.setItem(k, v), [FAKE_SESSION_KEY, JSON.stringify(fakeSession(lang))]));
+            await act('[Scenario: 按了登入又放棄] 回到這個分頁，開啟設定頁（整頁載入）', () => page.goto(url('/settings')));
+            await expect('[Scenario: 按了登入又放棄] 帳號區顯示已登入', () => document.querySelectorAll('#account li').length >= 3);
+            await check('[Scenario: 按了登入又放棄] 使用者屬性 login_state 是 signed_in', () => (lastLoginState(page) === 'signed_in' ? loginStateLines(page).at(-1) : null));
+            await sleep(1500);
+            await check('[Scenario: 按了登入又放棄] 這個分頁沒有送 login', () => {
+                const lines = [...gaLines(page, 'login'), ...gaLines(page, 'sign_up')];
+                if (lines.length) throw new Error(lines.join(' | '));
+                return '沒有 login';
             });
         },
     },
