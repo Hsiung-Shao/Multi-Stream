@@ -1134,7 +1134,8 @@ export function InstructionsPage() {
                 .tut-page { min-height: 100vh; background: var(--background); color: var(--foreground); }
                 .tut-wrap { max-width: 1080px; margin: 0 auto; padding: 40px 24px 96px; }
 
-                /* stretched-link:卡片標題內的 <a> 用 ::after 鋪滿整張卡,整卡可點且仍是真實連結 */
+                /* stretched-link:卡片標題內的連結用 ::after 鋪滿整張卡,整卡可點且仍是真實連結
+                   (這段字會原樣進 HTML,別寫出角括號標籤:用 regex 抓連結的爬蟲會把它當成沒有 href 的連結,拼出 /instructions/null) */
                 .tut-featured, .tut-card, .tut-ucard, .tut-row { position: relative; }
                 .tut-card-link { color: inherit; text-decoration: none; }
                 .tut-card-link::after { content: ''; position: absolute; inset: 0; z-index: 1; }
