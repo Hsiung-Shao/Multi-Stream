@@ -60,6 +60,13 @@ describe('webVitals 匿名回報', () => {
         expect(typeof body.vh).toBe('number');
     });
 
+    it('INP 超過 60 秒是休眠造成的假數值，不送匿名回報', () => {
+        handlers.INP({ value: 237_521_872, rating: 'poor', attribution: { interactionTarget: 'input.search' } });
+        expect(beacon).not.toHaveBeenCalled();
+        handlers.INP({ value: 15_088, rating: 'poor', attribution: { interactionTarget: 'input.search' } });
+        expect(beacon).toHaveBeenCalledTimes(1);
+    });
+
     it('INP needs-improvement 也送；target 截 100 字、page_path 不含 query 與 hash', async () => {
         window.history.pushState({}, '', '/schedule/taione?utm=1#top');
         handlers.INP({ value: 320, rating: 'needs-improvement', attribution: { interactionTarget: 'x'.repeat(300) } });

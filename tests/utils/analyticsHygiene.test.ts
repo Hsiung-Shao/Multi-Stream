@@ -27,6 +27,15 @@ async function liveAnalytics() {
     return a;
 }
 
+/** 同一個瀏覽器再開一個分頁：模組狀態各自獨立，localStorage 與時鐘共用 */
+async function openAnotherTab() {
+    vi.resetModules();
+    const a = await import('../../src/utils/analytics');
+    await a.initGA();
+    gtag.mockClear();
+    return a;
+}
+
 const sent = () => gtag.mock.calls.filter((c) => c[0] === 'event').map((c) => [c[1], c[2]] as [string, Record<string, unknown>]);
 const names = () => sent().map(([name]) => name);
 const MINUTE = 60_000;
@@ -64,6 +73,16 @@ describe('GA4 事件參數不撞保留字', () => {
         const { track } = await liveAnalytics();
         track.scheduleFilterChange('day', 'mon');
         expect(sent()).toEqual([['schedule_filter_change', { filter: 'day', filter_value: 'mon' }]]);
+    });
+
+    it('logEvent 沒給 value 時不帶 value', async () => {
+        const a = await liveAnalytics();
+        a.logEvent('Favorites', 'open_panel', 'island');
+        a.logEvent('Favorites', 'batch_import', 'text_input', 3);
+        expect(sent()).toEqual([
+            ['open_panel', { event_category: 'Favorites', event_label: 'island' }],
+            ['batch_import', { event_category: 'Favorites', event_label: 'text_input', value: 3 }],
+        ]);
     });
 
     it('加入收藏只帶平台，不帶使用者自填的名稱', async () => {
@@ -121,16 +140,61 @@ describe('閒置超過 30 分鐘後的事件', () => {
         expect(names()).toEqual(['page_view', 'stream_heartbeat', 'stream_heartbeat', 'stream_heartbeat']);
     });
 
-    it('離開分頁時才送的事件（session_pause、session_end、web_vitals）不送也不補，回來後的第一個事件照樣補 page_view', async () => {
+    it('離開分頁時才送的事件（session_pause、session_end、分頁隱藏時的 web_vitals）不送也不補，回來後的第一個事件照樣補 page_view', async () => {
         const a = await liveAnalytics();
         a.logPageView();
         now += 31 * MINUTE;
+        const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
         a.sendSessionPause(120);
         a.sendWebVital({ name: 'CLS', value: 0.01, rating: 'good', debugTarget: '', landingPath: '/' });
         a.sendSessionEnd(120, 2);
         expect(names()).toEqual(['page_view']);
+        visibility.mockReturnValue('visible');
         a.sendSessionResume();
         expect(names()).toEqual(['page_view', 'page_view', 'session_resume']);
+    });
+
+    it('分頁還看得到時定案的 web_vitals（LCP 在第一次點擊定案）照樣補 page_view 後送出', async () => {
+        const a = await liveAnalytics();
+        a.logPageView();
+        now += 31 * MINUTE;
+        a.sendWebVital({ name: 'LCP', value: 1800, rating: 'good', debugTarget: 'img.hero', landingPath: '/' });
+        expect(names()).toEqual(['page_view', 'page_view', 'web_vitals']);
+    });
+
+    it('閒置後關閉追蹤只送 tracking_disabled，不補 page_view', async () => {
+        const a = await liveAnalytics();
+        a.logPageView();
+        now += 31 * MINUTE;
+        a.disableTracking();
+        expect(names()).toEqual(['page_view', 'tracking_disabled']);
+    });
+
+    it('另一個分頁一直有事件時，工作階段沒有過期：這個分頁不補 page_view、離開類事件照送', async () => {
+        const tabA = await liveAnalytics();
+        tabA.logPageView();
+        const tabB = await openAnotherTab();
+        tabB.logPageView();
+        for (let i = 0; i < 4; i++) {
+            now += 10 * MINUTE;
+            tabA.sendStreamHeartbeat({ streamCount: 1, platforms: 'twitch', totalWatchSeconds: 60, isActive: true });
+        }
+        gtag.mockClear();
+        tabB.sendSessionEnd(10, 1);
+        tabB.sendSessionResume();
+        expect(names()).toEqual(['session_end', 'session_resume']);
+    });
+
+    it('所有分頁都閒置超過 30 分鐘才算過期', async () => {
+        const tabA = await liveAnalytics();
+        tabA.logPageView();
+        const tabB = await openAnotherTab();
+        tabB.logPageView();
+        now += 31 * MINUTE;
+        gtag.mockClear();
+        tabB.sendSessionResume();
+        tabA.sendSessionResume();
+        expect(names()).toEqual(['page_view', 'session_resume', 'session_resume']);
     });
 
     it('30 分鐘內的 session_end 照常送', async () => {
