@@ -250,7 +250,7 @@ async function responseToMock(res) {
 
 /**
  * 建立路由函式。
- * state：{ lang, base, signedIn, embedUsageSites, log }
+ * state：{ lang, base, signedIn, embedUsageSites, apiResponses, log }
  */
 export function createRouter(state) {
     const { base } = state;
@@ -299,12 +299,22 @@ export function createRouter(state) {
 
 function apiMock(url, method, state) {
     const p = url.pathname;
+    // 驗證 journey 指定的回應（verify.mjs 的 routeState.apiResponses）：鍵是「方法 路徑」，值是 { status, body } 或回傳它的函式
+    const override = state.apiResponses?.[`${method} ${p}`];
+    if (override) {
+        const r = typeof override === 'function' ? override(url) : override;
+        return json(r.body, r.status ?? 200);
+    }
     if (p === '/api/supabase-config') return json({ url: FAKE_SUPABASE_URL, anonKey: 'demo-anon-key' });
     if (p === '/api/account/mfa' && method === 'GET') return json({ enabled: false, codesLeft: 0 });
     if (p === '/api/turnstile-config') return json({ siteKey: null });
     if (p === '/api/ga-config') return json({});
     if (p.startsWith('/api/announcements')) return json({ announcements: [] });
     if (p === '/api/status') return json({});
+    if (p === '/api/youtube/search-channels') {
+        const hit = DEMO_NAME.toLowerCase().includes((url.searchParams.get('q') ?? '').trim().toLowerCase());
+        return json({ channels: hit ? [{ channelId: 'UCdemoTutorialChannel00', title: DEMO_NAME, thumbnail: null, subscriber: 12000, isVtuber: true, nationality: 'TW' }] : [] });
+    }
     // 寫入類一律不處理（也不會往外送）：回 403
     if (method !== 'GET') return json({ error: 'tutorial_capture_readonly' }, 403);
     state.log?.(`[api 404] ${method} ${p}`);

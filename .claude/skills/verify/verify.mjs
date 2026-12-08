@@ -284,7 +284,7 @@ async function runJourneys() {
             const log = (m) => logLines.push(m);
             // journey 可用 lang 固定語言（例：驗「英文網址」必須是英文，不管 --lang 是什麼）
             const jlang = journey.lang ?? lang;
-            const pageOpts = { lang: jlang, signedIn: !!journey.signedIn, storage: typeof journey.storage === 'function' ? journey.storage(jlang) : journey.storage, viewport: journey.viewport, clipboard: journey.clipboard, acceptLanguage: journey.acceptLanguage, log };
+            const pageOpts = { lang: jlang, signedIn: !!journey.signedIn, storage: typeof journey.storage === 'function' ? journey.storage(jlang) : journey.storage, viewport: journey.viewport, clipboard: journey.clipboard, acceptLanguage: journey.acceptLanguage, routeState: typeof journey.routeState === 'function' ? journey.routeState(jlang) : journey.routeState, log };
             console.log(`▶ ${id} — ${journey.desc}`);
             let ok = true;
             let error = null;
