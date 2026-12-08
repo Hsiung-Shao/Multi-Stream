@@ -250,7 +250,7 @@ async function responseToMock(res) {
 
 /**
  * 建立路由函式。
- * state：{ lang, base, signedIn, embedUsageSites, log }
+ * state：{ lang, base, signedIn, embedUsageSites, authSession, log }
  */
 export function createRouter(state) {
     const { base } = state;
@@ -277,7 +277,9 @@ export function createRouter(state) {
         // ---- 假 Supabase ----
         if (url.hostname === FAKE_SUPABASE_HOST) {
             if (method === 'OPTIONS') return { status: 204, headers: corsFor(request), body: '' };
-            return { ...supabaseMock(url, method, state), headers: { 'content-type': 'application/json; charset=utf-8', ...corsFor(request) } };
+            const mock = supabaseMock(url, method, state);
+            // mock 自帶的標頭（例如 auth 失敗回應的 x-supabase-api-version）蓋過預設的 CORS 標頭
+            return { ...mock, headers: { 'content-type': 'application/json; charset=utf-8', ...corsFor(request), ...mock.headers } };
         }
 
         // ---- 第三方替身（只回假內容，不連外）----
@@ -311,9 +313,39 @@ function apiMock(url, method, state) {
     return json({ error: 'not_found' }, 404);
 }
 
+/**
+ * 假 Supabase 的 auth 狀態（state.authSession，journey 可在途中改）：
+ *   alive（預設）：登入一直有效，續期與取使用者都成功
+ *   kicked：這個登入已被其他裝置的新登入結束。續期回 400 refresh_token_not_found，取使用者回 403 session_not_found
+ *   expired：session 過期但不是被踢。續期回 400 session_expired，取使用者回 401 bad_jwt（不能是 session_not_found，那會被當成被踢）
+ * 只有 grant_type=refresh_token 受影響；grant_type=pkce（登入換 code）維持回假 session。
+ */
+export const AUTH_SESSION_MODES = ['alive', 'kicked', 'expired'];
+const AUTH_FAILURES = {
+    kicked: {
+        refresh: [400, { code: 'refresh_token_not_found', message: 'Invalid Refresh Token: Refresh Token Not Found' }],
+        user: [403, { code: 'session_not_found', message: 'Session from session_id claim in JWT does not exist' }],
+    },
+    expired: {
+        refresh: [400, { code: 'session_expired', message: 'Invalid Refresh Token: Session Expired' }],
+        user: [401, { code: 'bad_jwt', message: 'invalid JWT' }],
+    },
+};
+/** 真的 Supabase 帶這個標頭，SDK 才會把回應裡的 code 當錯誤碼；跨來源要明寫 expose，JS 才讀得到 */
+const authFailureHeaders = {
+    'x-supabase-api-version': '2024-01-01',
+    'access-control-expose-headers': 'content-range,x-total-count,x-supabase-api-version',
+};
+
 function supabaseMock(url, method, state) {
     const p = url.pathname;
     // ---- Auth ----
+    const mode = state.authSession ?? 'alive';
+    if (!AUTH_SESSION_MODES.includes(mode)) throw new Error(`state.authSession 只能是 ${AUTH_SESSION_MODES.join('、')}：${mode}`);
+    if (mode !== 'alive' && p === '/auth/v1/user') return json(AUTH_FAILURES[mode].user[1], AUTH_FAILURES[mode].user[0], authFailureHeaders);
+    if (mode !== 'alive' && p === '/auth/v1/token' && url.searchParams.get('grant_type') === 'refresh_token') {
+        return json(AUTH_FAILURES[mode].refresh[1], AUTH_FAILURES[mode].refresh[0], authFailureHeaders);
+    }
     if (p === '/auth/v1/user') return json(fakeUser(state.lang));
     if (p === '/auth/v1/token') return json(fakeSession(state.lang));
     if (p === '/auth/v1/logout') return { status: 204, body: '' };

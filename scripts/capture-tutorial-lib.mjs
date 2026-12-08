@@ -220,9 +220,11 @@ const b64 = (s) => Buffer.from(s, 'utf8').toString('base64');
  *   { status, headers?, body }（就地回應，不連外）
  *   null（擋掉）
  */
-export async function openPage(cdp, { width, height, dpr = 1, route, initScript, log }) {
-    // 每個分頁一個獨立的 browser context（類似無痕）：localStorage／IndexedDB 不會從上一張圖帶過來
-    const { browserContextId } = await cdp.send('Target.createBrowserContext', { disposeOnDetach: true });
+export async function openPage(cdp, { width, height, dpr = 1, route, initScript, log, browserContextId: sharedContextId }) {
+    // 每個分頁一個獨立的 browser context（類似無痕）：localStorage／IndexedDB 不會從上一張圖帶過來。
+    // 給 browserContextId 就沿用既有的（同一個瀏覽器的第二個分頁：共用 localStorage、BroadcastChannel、Web Locks），關閉時不連 context 一起丟掉
+    const ownsContext = !sharedContextId;
+    const browserContextId = sharedContextId ?? (await cdp.send('Target.createBrowserContext', { disposeOnDetach: true })).browserContextId;
     const { targetId } = await cdp.send('Target.createTarget', { url: 'about:blank', browserContextId });
     const { sessionId } = await cdp.send('Target.attachToTarget', { targetId, flatten: true });
     const s = (m, p) => cdp.send(m, p, sessionId);
@@ -338,7 +340,7 @@ export async function openPage(cdp, { width, height, dpr = 1, route, initScript,
         async close() {
             cdp.off(sessionId);
             await cdp.send('Target.closeTarget', { targetId }).catch(() => {});
-            await cdp.send('Target.disposeBrowserContext', { browserContextId }).catch(() => {});
+            if (ownsContext) await cdp.send('Target.disposeBrowserContext', { browserContextId }).catch(() => {});
         },
     };
     return page;

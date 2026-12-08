@@ -5,9 +5,14 @@
 //        readClipboard() / writeClipboard(text)    需要 journey 宣告 clipboard: 'allow'
 //        waitForPrompt({ timeout })               取走並關閉 window.prompt，回傳 { type, message, defaultPrompt }（逾時 null）；只接它等待期間跳出的
 //        actTakingPrompt(label, fn)               會跳 prompt 的使用者動作（prompt 開著時頁面被卡住，不能用 act）
-//        fresh()                                   再開一個全新分頁，回傳綁在它身上的 ctx
+//        fresh()                                   再開一個全新分頁（全新 browser context），回傳綁在它身上的 ctx
+//        sibling()                                 在同一個 browser context 再開一個分頁（共用 localStorage、BroadcastChannel、Web Locks、同一個假後端；
+//                                                  不會再清空、重種 localStorage），回傳綁在它身上的 ctx，等於同一個瀏覽器的第二個分頁
+//        server                                    假後端的狀態，這條 journey 的所有分頁共用同一個物件，途中改了下一個請求就照新的回：
+//                                                  server.authSession = 'alive'（預設）｜'kicked'（登入被其他裝置踢掉）｜'expired'（session 過期，不是被踢）
 //        sleep, DEMO_SLUG, DEMO_NAME }
 // journey 欄位：id、feature、desc、run；選用 signedIn、storage、viewport、
+//   authSession: 'alive' | 'kicked' | 'expired'（假後端 auth 回應的起始值，見 ctx.server；storage 可以是函式 (lang) => 物件，用來種過期的 session）、
 //   clipboard: 'allow' | 'deny'（該分頁 browser context 的剪貼簿權限）、lang（固定語言，覆蓋 --lang）、
 //   timeout（整條 journey 的毫秒上限，預設 120000；--timeout 旗標優先）。
 // 不會卡死：act／expect／check 進行中若跳出沒被預期的 prompt／alert／confirm（沒走 actTakingPrompt／waitForPrompt），
@@ -102,6 +107,42 @@ const lastLoginState = (page) => /"login_state":"(\w+)"/.exec(loginStateLines(pa
 const signOutButton = () => [...document.querySelectorAll('#account div')].filter((d) => d.querySelectorAll(':scope > button').length === 2).at(-1)?.querySelector('button');
 /** 登入方式清單裡 Google 那一列的按鈕（已綁定時是「解除」） */
 const googleLinkButton = () => [...document.querySelectorAll('#account li')].find((li) => li.textContent.includes('Google'))?.querySelector('button');
+// 這幾個 finder／predicate 會被整段搬進頁面執行，彼此不能互相引用
+/** 帳號區是未登入卡片而且有被踢提示（role=status）：回傳提示文字 */
+const signedOutWithHint = () => {
+    const card = document.querySelector('#account [data-slot=account-signed-out]');
+    const hint = card?.querySelector('[role=status]')?.innerText.trim();
+    return card && card.querySelector('button') && hint ? hint : null;
+};
+/** 帳號區是未登入卡片而且沒有被踢提示 */
+const signedOutNoHint = () => {
+    const card = document.querySelector('#account [data-slot=account-signed-out]');
+    return card && card.querySelector('button') && !card.querySelector('[role=status]') ? 'no-hint' : null;
+};
+/** 帳號區是已登入（登入方式清單有三列以上） */
+const signedInAccount = () => document.querySelectorAll('#account li').length >= 3;
+/** 合成的 visibilitychange：headless 的 document.visibilityState 一直是 visible，不能真的切換分頁，用事件代替（SDK 與站上的處理函式都掛在 document 上） */
+const fireVisibilityChange = (page) => page.eval(() => document.dispatchEvent(new Event('visibilitychange', { bubbles: true })));
+/** 時鐘撥過權杖效期：假 session 效期 30 天，撥 31 天 */
+const PAST_TOKEN_EXPIRY_MIN = 31 * 24 * 60;
+/**
+ * 畫面穩定後再等 1.5 秒，斷言所有分頁合起來的 logout 恰好一次、reason 如預期（where 給分頁名稱就要求是那個分頁送的）。
+ * tabs：[[名稱, page], …]。多送或少送都丟錯並印出實際的行
+ */
+async function expectLogoutOnce(ctx, label, tabs, reason, where) {
+    await ctx.sleep(1500);
+    await ctx.check(label, () => {
+        const all = tabs.flatMap(([name, pg]) => gaLines(pg, 'logout').map((l) => `${name}: ${l}`));
+        const bad = all.length !== 1 || !all[0].includes(`"reason":"${reason}"`) || (where && !all[0].startsWith(`${where}: `));
+        if (bad) throw new Error(`logout 共 ${all.length} 次（要 1 次、reason ${reason}${where ? `、在 ${where}` : ''}）：${all.length ? `\n${all.join('\n')}` : '（沒有）'}`);
+        return all[0];
+    }, { timeout: 3000 });
+}
+/** 切到這個分頁（真的切換：同一個 browser context 的兩個分頁，只有最前面的是 visible；另一個變 hidden，計時器被節流、截圖會卡住） */
+const switchToTab = (ctx, label) => ctx.act(label, () => ctx.page.send('Page.bringToFront'));
+const tabIsVisible = () => (document.visibilityState === 'visible' ? 'visible' : null);
+/** 權杖早就過期的假 session（storage 欄位用）：SDK 開頁時會先續期 */
+const expiredSessionStorage = (lang) => ({ [FAKE_SESSION_KEY]: { ...fakeSession(lang), expires_at: Math.floor(Date.now() / 1000) - 3600, expires_in: 3600 } });
 /** 登入頁的「用 Twitch 登入」 */
 const twitchLoginButton = () => [...document.querySelectorAll('main button')].find((b) => b.innerText.includes('Twitch'));
 
@@ -733,6 +774,147 @@ export const JOURNEYS = [
                 if (lines.length) throw new Error(lines.join('\n'));
                 return '沒有 account_unlink';
             });
+        },
+    },
+    {
+        id: 'account-kicked-reload-expired',
+        feature: 'account',
+        authSession: 'kicked',
+        storage: expiredSessionStorage,
+        desc: '被踢之後才開頁、權杖已過期：帳號區是未登入卡片並顯示被踢提示，logout 一次、reason kicked',
+        async run(ctx) {
+            const { page, url, act, expect } = ctx;
+            const S = '[Scenario: 被踢之後才開頁，權杖已經過期]';
+            await act(`${S} 瀏覽器裡存著過期的登入、後端已踢掉這個登入（續期回 refresh_token_not_found），開啟設定頁`, () => page.goto(url('/settings')));
+            await expect(`${S} 帳號區是未登入卡片，並顯示被踢提示（role=status）`, signedOutWithHint);
+            await expectLogoutOnce(ctx, `${S} 送出一次 logout，reason 是 kicked`, [['A', page]], 'kicked');
+        },
+    },
+    {
+        id: 'account-kicked-reload',
+        feature: 'account',
+        signedIn: true,
+        authSession: 'kicked',
+        desc: '被踢之後重新整理、權杖還沒過期：帳號區是未登入卡片並顯示被踢提示，logout 一次、reason kicked',
+        async run(ctx) {
+            const { page, url, act, expect } = ctx;
+            const S = '[Scenario: 被踢之後重新整理，權杖還沒過期]';
+            await act(`${S} 瀏覽器裡存著還沒過期的登入、後端已踢掉這個登入（取使用者回 session_not_found），開啟設定頁`, () => page.goto(url('/settings')));
+            await expect(`${S} 帳號區是未登入卡片，並顯示被踢提示（role=status）`, signedOutWithHint);
+            await expectLogoutOnce(ctx, `${S} 送出一次 logout，reason 是 kicked`, [['A', page]], 'kicked');
+        },
+    },
+    {
+        id: 'account-kicked-return',
+        feature: 'account',
+        signedIn: true,
+        desc: '分頁放到權杖過期、期間被踢，切回分頁：帳號區是未登入卡片並顯示被踢提示，logout 一次、reason kicked',
+        async run(ctx) {
+            const { page, url, act, expect } = ctx;
+            const S = '[Scenario: 分頁放到權杖過期才切回來]';
+            await act(`${S} 以已登入的狀態開啟設定頁`, () => page.goto(url('/settings')));
+            await expect(`${S} 帳號區是已登入`, signedInAccount);
+            await act(`${S} 這個登入在別的裝置被踢掉（後端之後的續期與取使用者都回「登入不存在」）`, () => { ctx.server.authSession = 'kicked'; });
+            await act(`${S} 分頁放著，時鐘撥到權杖過期之後（改 Date.now 往後 31 天）`, () => advanceClock(page, PAST_TOKEN_EXPIRY_MIN));
+            await act(`${S} 切回分頁（headless 不能真的切分頁：對 document 送合成的 visibilitychange 事件）`, () => fireVisibilityChange(page));
+            await expect(`${S} 帳號區變成未登入卡片，並顯示被踢提示（role=status）`, signedOutWithHint);
+            await expectLogoutOnce(ctx, `${S} 送出一次 logout，reason 是 kicked`, [['A', page]], 'kicked');
+        },
+    },
+    {
+        id: 'account-kicked-foreground',
+        feature: 'account',
+        signedIn: true,
+        timeout: 180_000,
+        desc: '分頁一直開在前景、權杖過期後自動續期被拒：帳號區變成未登入卡片並顯示被踢提示，logout 一次、reason kicked',
+        async run(ctx) {
+            const { page, url, act, expect } = ctx;
+            const S = '[Scenario: 分頁一直開著等到續期被拒]';
+            await act(`${S} 以已登入的狀態開啟設定頁`, () => page.goto(url('/settings')));
+            await expect(`${S} 帳號區是已登入`, signedInAccount);
+            // 頁面啟動時有些請求會呼叫 getSession（公告在載入後 1.5 秒抓）：等它們跑完，之後觸發續期的才會是 SDK 自己的計時器
+            await ctx.sleep(4000);
+            await act(`${S} 記下之後送出續期請求的是誰（呼叫堆疊），以及有沒有 visibilitychange`, () => page.eval(() => {
+                window.__verifyRefreshCallers = [];
+                window.__verifyVisibilityChanges = 0;
+                Error.stackTraceLimit = 80; // 預設只留 10 層，從 SDK 計時器到 fetch 比這深
+                document.addEventListener('visibilitychange', () => { window.__verifyVisibilityChanges++; });
+                const realFetch = window.fetch;
+                window.fetch = function (input, ...rest) {
+                    const target = typeof input === 'string' ? input : input.url;
+                    if (target.includes('/auth/v1/token') && target.includes('grant_type=refresh_token')) window.__verifyRefreshCallers.push(new Error().stack);
+                    return realFetch.call(this, input, ...rest);
+                };
+            }));
+            await act(`${S} 這個登入在別的裝置被踢掉（後端之後的續期與取使用者都回「登入不存在」）`, () => { ctx.server.authSession = 'kicked'; });
+            await act(`${S} 時鐘撥到權杖過期之後（改 Date.now 往後 31 天），之後不做任何事，等 SDK 每 30 秒一次的自動續期檢查（不送 visibilitychange）`, () => advanceClock(page, PAST_TOKEN_EXPIRY_MIN));
+            await expect(`${S} 帳號區變成未登入卡片，並顯示被踢提示（role=status）`, signedOutWithHint, { timeout: 90_000 });
+            await expect(`${S} 觸發續期的是 SDK 的自動續期檢查（_autoRefreshTokenTick），不是切分頁，也不是頁面自己的請求`, () => {
+                const callers = window.__verifyRefreshCallers;
+                return callers.length && callers[0].includes('_autoRefreshTokenTick') && window.__verifyVisibilityChanges === 0 ? { refreshRequests: callers.length, visibilityChanges: window.__verifyVisibilityChanges } : null;
+            }, { timeout: 3_000 });
+            await expectLogoutOnce(ctx, `${S} 送出一次 logout，reason 是 kicked`, [['A', page]], 'kicked');
+        },
+    },
+    {
+        id: 'account-session-expired',
+        feature: 'account',
+        authSession: 'expired',
+        storage: expiredSessionStorage,
+        desc: '登入過期（不是被踢）：帳號區是未登入卡片、沒有被踢提示，logout 一次、reason expired',
+        async run(ctx) {
+            const { page, url, act, expect } = ctx;
+            const S = '[Scenario: 登入過期而不是被踢]';
+            await act(`${S} 瀏覽器裡存著過期的登入、後端拒絕續期的原因是 session_expired，開啟設定頁`, () => page.goto(url('/settings')));
+            await expect(`${S} 帳號區是未登入卡片，沒有被踢提示`, signedOutNoHint);
+            await expectLogoutOnce(ctx, `${S} 送出一次 logout，reason 是 expired`, [['A', page]], 'expired');
+            await ctx.check(`${S} 等了一陣子之後仍然沒有被踢提示`, () => page.eval(signedOutNoHint), { timeout: 3000 });
+        },
+    },
+    {
+        id: 'account-other-tab-signout',
+        feature: 'account',
+        signedIn: true,
+        desc: '同一個瀏覽器兩個已登入的分頁，在 A 按登出：B 跟著變成未登入卡片、沒有被踢提示，logout 合計一次（A、reason user）',
+        async run(ctx) {
+            const { page, url, act, expect } = ctx;
+            const S = '[Scenario: 另一個分頁按登出]';
+            await act(`${S} 分頁 A 以已登入的狀態開啟設定頁`, () => page.goto(url('/settings')));
+            await expect(`${S} 分頁 A 的帳號區是已登入`, signedInAccount);
+            const b = await ctx.sibling();
+            await b.act(`${S} 同一個瀏覽器開第二個分頁 B，開啟設定頁（B 變成前景，A 變 hidden）`, () => b.page.goto(b.url('/settings')));
+            await b.expect(`${S} 分頁 B 的帳號區是已登入`, signedInAccount);
+            await switchToTab(ctx, `${S} 切回分頁 A`);
+            await expect(`${S} 分頁 A 是前景分頁（visibilityState 是 visible）`, tabIsVisible);
+            await act(`${S} 在分頁 A 按帳號區的「登出」`, () => page.clickEl(signOutButton));
+            await expect(`${S} 分頁 A 的帳號區變回未登入卡片`, signedOutNoHint);
+            await b.expect(`${S} 分頁 B 的帳號區也變成未登入卡片，沒有被踢提示`, signedOutNoHint);
+            await expectLogoutOnce(ctx, `${S} 兩個分頁合起來只送一次 logout：在 A、reason 是 user，B 沒有`, [['A', page], ['B', b.page]], 'user', 'A');
+            await b.check(`${S} 過了一陣子分頁 B 仍然沒有被踢提示`, () => b.page.eval(signedOutNoHint), { timeout: 3000 });
+        },
+    },
+    {
+        id: 'account-kicked-two-tabs',
+        feature: 'account',
+        signedIn: true,
+        desc: '同一個瀏覽器兩個已登入的分頁，登入被踢、只有 A 發現：兩個分頁都顯示被踢提示，logout 合計一次、reason kicked',
+        async run(ctx) {
+            const { page, url, act, expect } = ctx;
+            const S = '[Scenario: 另一個分頁也顯示提示／兩個分頁同時被踢]';
+            await act(`${S} 分頁 A 以已登入的狀態開啟設定頁`, () => page.goto(url('/settings')));
+            await expect(`${S} 分頁 A 的帳號區是已登入`, signedInAccount);
+            const b = await ctx.sibling();
+            await b.act(`${S} 同一個瀏覽器開第二個分頁 B，開啟設定頁（B 變成前景，A 變 hidden）`, () => b.page.goto(b.url('/settings')));
+            await b.expect(`${S} 分頁 B 的帳號區是已登入`, signedInAccount);
+            // 先切回 A 再讓後端踢人：切分頁時的 visibilitychange 不能搶在「權杖過期」之前就發現被踢
+            await switchToTab(ctx, `${S} 切回分頁 A`);
+            await expect(`${S} 分頁 A 是前景分頁（visibilityState 是 visible）`, tabIsVisible);
+            await act(`${S} 這個登入在別的裝置被踢掉（後端之後的續期與取使用者都回「登入不存在」）`, () => { ctx.server.authSession = 'kicked'; });
+            await act(`${S} 只在分頁 A：時鐘撥到權杖過期之後（改 Date.now 往後 31 天）`, () => advanceClock(page, PAST_TOKEN_EXPIRY_MIN));
+            await act(`${S} 只在分頁 A：切回分頁（對 document 送合成的 visibilitychange 事件）`, () => fireVisibilityChange(page));
+            await expect(`${S} 分頁 A 的帳號區變成未登入卡片，並顯示被踢提示`, signedOutWithHint);
+            await b.expect(`${S} 分頁 B（沒做任何事）的帳號區也變成未登入卡片，並顯示被踢提示`, signedOutWithHint);
+            await expectLogoutOnce(ctx, `${S} 兩個分頁合起來只送一次 logout，reason 是 kicked`, [['A', page], ['B', b.page]], 'kicked');
         },
     },
 ];
