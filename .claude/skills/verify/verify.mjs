@@ -7,7 +7,7 @@
 //
 //   node .claude/skills/verify/verify.mjs doctor
 //   node .claude/skills/verify/verify.mjs list
-//   node .claude/skills/verify/verify.mjs run <journey...|all> [--lang=zh-TW] [--out=<dir>]
+//   node .claude/skills/verify/verify.mjs run <journey...|all> [--lang=zh-TW] [--out=<dir>]   （journey 可用 lang 欄位固定語言，不受 --lang 影響）
 //   node .claude/skills/verify/verify.mjs probe <route> [--lang=en] [--signedIn] [--wait=4000] [--eval="<js>"]
 //
 // 證據寫到 .claude/verify-evidence/<run-id>/（已被 .gitignore 擋掉，清理時不會刪）。
@@ -103,7 +103,14 @@ async function withStack(outDir, fn) {
     const vite = await startVite(ROOT, port);
     let browser;
     try {
-        browser = await launchChromium(outDir);
+        // launchChromium 讀 DevToolsActivePort 時偶爾撞到 Chromium 還在寫（Windows EBUSY）：整個重開一次
+        for (let attempt = 1; !browser; attempt++) {
+            try { browser = await launchChromium(outDir); } catch (e) {
+                if (attempt >= 3 || e.code !== 'EBUSY') throw e;
+                console.log(`Chromium 啟動撞到檔案鎖（${e.code}），重試 ${attempt}/2…`);
+                await sleep(1000);
+            }
+        }
         return await fn({ vite, browser });
     } finally {
         await browser?.close();
@@ -111,17 +118,40 @@ async function withStack(outDir, fn) {
     }
 }
 
-async function newPage(browser, vite, { lang, signedIn, storage, viewport, log, routeState = {} }) {
+async function newPage(browser, vite, { lang, signedIn, storage, viewport, clipboard, log, routeState = {} }) {
     const state = { lang, base: vite.base, log, ...routeState };
     const errors = [];
+    // openPage 為每個分頁建一個獨立的 browser context 卻沒回傳 id：用開頁前後的差集取得（權限是 per-context 的）
+    const contextsBefore = new Set((await browser.cdp.send('Target.getBrowserContexts')).browserContextIds);
     const page = await openPage(browser.cdp, {
         width: viewport?.width ?? 1440, height: viewport?.height ?? 900, route: createRouter(state),
         initScript: initScript({ lang, signedIn, storage }), log,
     });
+    const created = (await browser.cdp.send('Target.getBrowserContexts')).browserContextIds.filter((id) => !contextsBefore.has(id));
+    if (created.length !== 1) throw new Error(`無法判定分頁的 browser context（新增 ${created.length} 個）`);
+    page.browserContextId = created[0];
     browser.cdp.on('Runtime.exceptionThrown', (ev) => {
         errors.push(ev.exceptionDetails?.exception?.description ?? ev.exceptionDetails?.text ?? 'unknown exception');
     }, page.sessionId);
     page.errors = errors;
+
+    // 剪貼簿權限：journey 宣告 'allow' 或 'deny'，沒宣告就維持瀏覽器預設
+    if (clipboard === 'allow') {
+        await browser.cdp.send('Browser.grantPermissions', { permissions: ['clipboardReadWrite', 'clipboardSanitizedWrite'], browserContextId: page.browserContextId });
+        // headless 的分頁預設沒有焦點，navigator.clipboard 會因為「document 沒焦點」被拒：模擬焦點
+        await page.send('Emulation.setFocusEmulationEnabled', { enabled: true });
+    } else if (clipboard === 'deny') {
+        for (const name of ['clipboard-read', 'clipboard-write']) {
+            await browser.cdp.send('Browser.setPermission', { permission: { name }, setting: 'denied', browserContextId: page.browserContextId });
+        }
+        await page.send('Emulation.setFocusEmulationEnabled', { enabled: true });
+    } else if (clipboard !== undefined) {
+        throw new Error(`journey 的 clipboard 只能是 'allow' 或 'deny'：${clipboard}`);
+    }
+
+    // window.prompt／alert／confirm 會卡住整個頁面的 JS：先排進佇列，由 ctx.waitForPrompt 取走並關閉
+    page.dialogs = [];
+    browser.cdp.on('Page.javascriptDialogOpening', (ev) => { page.dialogs.push(ev); }, page.sessionId);
     return page;
 }
 
@@ -147,27 +177,23 @@ async function runJourneys() {
             const steps = [];
             const logLines = [];
             const log = (m) => logLines.push(m);
-            const page = await newPage(browser, vite, { lang, signedIn: !!journey.signedIn, storage: typeof journey.storage === 'function' ? journey.storage(lang) : journey.storage, viewport: journey.viewport, log });
+            // journey 可用 lang 固定語言（例：驗「英文網址」必須是英文，不管 --lang 是什麼）
+            const jlang = journey.lang ?? lang;
+            const pageOpts = { lang: jlang, signedIn: !!journey.signedIn, storage: typeof journey.storage === 'function' ? journey.storage(jlang) : journey.storage, viewport: journey.viewport, clipboard: journey.clipboard, log };
+            const page = await newPage(browser, vite, pageOpts);
+            const extraPages = [];
             let n = 0;
-            const shot = async (label) => {
-                const file = `${String(++n).padStart(2, '0')}-${slugify(label) || 'step'}.png`;
-                try { writeFileSync(path.join(dir, file), await page.screenshot()); } catch { return null; }
-                return file;
-            };
-            const ctx = {
-                page, lang, base: vite.base, sleep, DEMO_SLUG, DEMO_NAME,
-                url: (p) => vite.base + langPath(lang, p),
-                /** 使用者動作：執行、截圖、記錄 */
-                async act(label, fn) {
-                    await fn();
-                    steps.push({ kind: 'act', label, screenshot: await shot(label) });
-                    console.log(`    · ${label}`);
-                },
-                /** 可觀察結果：等到頁面內的 predicate 回傳真值（回傳值會寫進報告） */
-                async expect(label, fn, { args = [], timeout = 20_000 } = {}) {
+            /** 把 act／expect／check／剪貼簿／prompt 綁到某個分頁；ctx.fresh() 會再開一個全新分頁並回傳綁在它身上的 ctx */
+            const makeCtx = (pg) => {
+                const shot = async (label) => {
+                    const file = `${String(++n).padStart(2, '0')}-${slugify(label) || 'step'}.png`;
+                    try { writeFileSync(path.join(dir, file), await pg.screenshot()); } catch { return null; }
+                    return file;
+                };
+                const recordExpect = async (label, wait) => {
                     let value;
                     try {
-                        value = await page.waitFor(fn, { args, timeout, label });
+                        value = await wait();
                     } catch (e) {
                         steps.push({ kind: 'expect', label, ok: false, error: e.message, screenshot: await shot(`FAILED-${label}`) });
                         throw new Error(`預期不成立：${label} — ${e.message}`);
@@ -175,8 +201,70 @@ async function runJourneys() {
                     steps.push({ kind: 'expect', label, ok: true, observed: value, screenshot: await shot(label) });
                     console.log(`    ✓ ${label}${value === true ? '' : ` → ${JSON.stringify(value).slice(0, 140)}`}`);
                     return value;
-                },
+                };
+                const readClipboard = () => pg.eval(() => navigator.clipboard.readText());
+                const c = {
+                    page: pg, lang: jlang, base: vite.base, sleep, DEMO_SLUG, DEMO_NAME,
+                    url: (p) => vite.base + langPath(jlang, p),
+                    /** 使用者動作：執行、截圖、記錄 */
+                    async act(label, fn) {
+                        await fn();
+                        steps.push({ kind: 'act', label, screenshot: await shot(label) });
+                        console.log(`    · ${label}`);
+                    },
+                    /** 可觀察結果：等到頁面內的 predicate 回傳真值（回傳值會寫進報告） */
+                    expect: (label, fn, { args = [], timeout = 20_000 } = {}) => recordExpect(label, () => pg.waitFor(fn, { args, timeout, label })),
+                    /** 可觀察結果（Node 端版本）：反覆呼叫 fn 直到回傳真值，用在 predicate 做不到的事（讀剪貼簿、取走 prompt 對話框） */
+                    check: (label, fn, { timeout = 20_000 } = {}) => recordExpect(label, async () => {
+                        const deadline = Date.now() + timeout;
+                        let last;
+                        while (Date.now() < deadline) {
+                            try { last = await fn(); if (last) return last; } catch (e) { last = e.message; }
+                            await sleep(150);
+                        }
+                        throw new Error(`等待逾時：${label}（最後結果：${String(last).slice(0, 200)}）`);
+                    }),
+                    /** 讀剪貼簿（需要 journey 宣告 clipboard: 'allow'）；回傳文字 */
+                    readClipboard,
+                    /** 寫剪貼簿（需要 clipboard: 'allow'）：用來放哨兵值，之後確認它沒被動到 */
+                    writeClipboard: (text) => pg.eval((t) => navigator.clipboard.writeText(t).then(() => true), text),
+                    /** 等頁面跳出 window.prompt（或 alert／confirm），關掉它並回傳 { type, message, defaultPrompt }；逾時回傳 null */
+                    async waitForPrompt({ timeout = 10_000 } = {}) {
+                        const deadline = Date.now() + timeout;
+                        while (Date.now() < deadline) {
+                            const ev = pg.dialogs.shift();
+                            if (ev) {
+                                await pg.send('Page.handleJavaScriptDialog', { accept: false });
+                                return { type: ev.type, message: ev.message, defaultPrompt: ev.defaultPrompt ?? '' };
+                            }
+                            await sleep(100);
+                        }
+                        return null;
+                    },
+                    /**
+                     * 會觸發 window.prompt 的使用者動作：prompt 開著時頁面 JS 與輸入事件都被卡住，所以 fn 不能 await 到結束。
+                     * 這裡先讓 fn 跑、等 prompt 出現並關掉，再等 fn 收尾，最後截圖記錄（此時對話框已關）。回傳 prompt 內容，逾時丟錯。
+                     */
+                    async actTakingPrompt(label, fn, { timeout = 10_000 } = {}) {
+                        const running = Promise.resolve().then(fn);
+                        running.catch(() => {});
+                        const dialog = await c.waitForPrompt({ timeout });
+                        if (!dialog) throw new Error(`動作「${label}」後 ${timeout}ms 內沒有跳出 prompt 對話框`);
+                        await running;
+                        steps.push({ kind: 'act', label, observedDialog: dialog, screenshot: await shot(label) });
+                        console.log(`    · ${label} → 對話框 ${dialog.type}`);
+                        return dialog;
+                    },
+                    /** 再開一個全新的分頁（全新 browser context、同樣的起始狀態），回傳綁在它身上的 ctx */
+                    async fresh() {
+                        const p2 = await newPage(browser, vite, pageOpts);
+                        extraPages.push(p2);
+                        return makeCtx(p2);
+                    },
+                };
+                return c;
             };
+            const ctx = makeCtx(page);
             console.log(`▶ ${id} — ${journey.desc}`);
             let ok = true;
             let error = null;
@@ -191,13 +279,13 @@ async function runJourneys() {
             let title = null;
             try { finalUrl = await page.eval(() => location.href); title = await page.eval(() => document.title); } catch { /* 頁面已壞 */ }
             const report = {
-                journey: id, feature: journey.feature, desc: journey.desc, ok, error, lang,
+                journey: id, feature: journey.feature, desc: journey.desc, ok, error, lang: jlang,
                 version: pkgVersion, commit: gitHead(), dirtyFiles: gitDirty(), base: vite.base,
-                finalUrl, title, steps, pageErrors: page.errors, blockedRequests: [...new Set(page.blocked)], harnessLog: logLines,
+                finalUrl, title, steps, pageErrors: [page, ...extraPages].flatMap((p) => p.errors), blockedRequests: [...new Set([page, ...extraPages].flatMap((p) => p.blocked))], harnessLog: logLines,
                 finishedAt: new Date().toISOString(),
             };
             writeFileSync(path.join(dir, 'report.json'), JSON.stringify(report, null, 2));
-            await page.close();
+            for (const p of [page, ...extraPages]) await p.close();
             results.push({ id, ok, error });
             console.log(`${ok ? 'PASS' : 'FAIL'} ${id}`);
         }

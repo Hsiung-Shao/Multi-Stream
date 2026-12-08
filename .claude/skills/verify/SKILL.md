@@ -55,10 +55,17 @@ node .claude/skills/verify/verify.mjs probe <route> [--lang=] [--signedIn] [--wa
 ```
 
 - `run` 的結束碼：全部通過 0、有失敗 1、journey 名稱打錯 2。最後一行是 `VERIFY PASS（n/n）` 或 `VERIFY FAIL（…）`。
-- `probe` 是寫新 journey 前找選擇器用的：開一頁，印出網址、標題、`--eval` 的結果、被擋的請求，並存截圖與整頁文字。`route` **不要帶開頭斜線**（`canvas`、`schedule/mira-demo`，首頁寫 `home`）：Git Bash 會把 `/canvas` 改寫成 Windows 路徑。
+- `probe` 是寫新 journey 前找選擇器用的：開一頁，印出網址、標題、`--eval` 的結果、被擋的請求，並存截圖與整頁文字。`route` **不要帶開頭斜線**（`canvas`、`schedule/mira-demo`，首頁寫 `home`）：Git Bash 會把 `/canvas` 改寫成 Windows 路徑。`route` 可以帶查詢參數，例如 `probe "canvas?streams=yt:dQw4w9WgXcQ,tw:demo_channel&chat=1" --wait=6000`（要加引號，否則 `&` 會被 shell 吃掉）。
 - journey 裡用 `act(說明, fn)` 記使用者動作、`expect(說明, 在頁面內執行的 predicate, { args })` 等可觀察結果。predicate 與 finder 會被整段搬進頁面執行，拿不到檔案裡的其他變數，要用的值走 `args`。
+- journey 的 ctx 還有（定義在 `verify.mjs`，說明在 `journeys.mjs` 檔頭）：
+  - `check(說明, nodeFn, { timeout })`：在 Node 端反覆呼叫 `nodeFn` 到回傳真值，記成 expect 步驟。用在 predicate 做不到的事（讀剪貼簿、取走 prompt）。
+  - `readClipboard()`／`writeClipboard(text)`：讀、寫該分頁的剪貼簿，journey 要先宣告 `clipboard: 'allow'`。
+  - `waitForPrompt({ timeout })`：等 `window.prompt`（或 alert／confirm）跳出，關掉它，回傳 `{ type, message, defaultPrompt }`，逾時回 `null`。
+  - `actTakingPrompt(說明, fn)`：執行「會跳 prompt 的使用者動作」，等 prompt 出現並關掉，回傳同上。prompt 開著時頁面與滑鼠事件都會卡住，所以這種動作不要用 `act`。
+  - `fresh()`：再開一個全新的分頁（新的 browser context、同樣的起始狀態），回傳綁在它身上的 ctx，用來驗「在全新瀏覽器狀態開啟這條連結」。
+  - journey 欄位 `clipboard: 'allow' | 'deny'`：harness 對該分頁的 browser context 設定剪貼簿權限（允許用 `Browser.grantPermissions`，拒絕用 `Browser.setPermission`）；沒宣告就是瀏覽器預設。`lang`：固定這條 journey 的語言，不受 `--lang` 影響。
 - 新 Scenario 的驗證＝在 `journeys.mjs` 加一條（或在既有的加步驟），並更新對應的 feature 檔。走使用者的路（點擊、輸入、導覽），不要 `import('/src/store/…')` 去呼叫 setter。
-- 穩定的把手：`[data-island-fn="add|layout|media|fav|save|share|screen|clear|help|home|settings"]`（動態島按鈕）、`[data-tour="island-search"]`（動態島搜尋框）、`#account [data-slot=account-signed-out]`（設定頁帳號區）、`[role=dialog]`／`[role=alertdialog]`、路由路徑。文字會隨語言變，不要拿來當選擇器。
+- 穩定的把手：`[data-island-fn="add|layout|media|fav|save|share|screen|clear|help|home|settings"]`（動態島按鈕）、`[data-tour="island-search"]`（動態島搜尋框；動態島平常收在畫面下緣，要先把滑鼠移到視窗最下緣中間 x≈720、y≈897，等按鈕高度大於 0）、`[data-sonner-toast][data-type=success|error]`（提示訊息，文字隨語言變）、`#account [data-slot=account-signed-out]`（設定頁帳號區）、`[role=dialog]`／`[role=alertdialog]`、路由路徑。文字會隨語言變，不要拿來當選擇器。
 - 假資料來自 `scripts/capture-tutorial-mocks.mjs`：虛構實況主 `mira-demo`（Mira Demo）、Twitch 頻道 `demo_channel` 的假播放器與假聊天室、`--signedIn` 的假登入帳號。要新的假回應就加在那個檔案的 `apiMock`／`supabaseMock`。
 
 **第 2 層：用瀏覽器工具手動驅動** `http://localhost:8788`（Claude 的內建瀏覽器、chrome-devtools MCP 或 Playwright MCP 都可以），API 用 `curl http://localhost:8788/api/...`。需要登入時在本機 Supabase 建測試帳號（`supabase status -o env` 的 `API_URL` 加 `/auth/v1/admin/users`，用 service role），用 `/auth/v1/token?grant_type=password` 取 session，寫進 `localStorage['sb-127-auth-token']` 後重新整理；密碼只放在隔離目錄，不貼進對話或 repo。建立這個 skill 時，第 2 層實跑過的只有啟動、doctor、唯讀的 `GET /`、`GET /api/status` 與關閉；測試帳號登入那段照 vault 筆記寫的，還沒在這裡重跑。

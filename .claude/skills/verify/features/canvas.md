@@ -7,13 +7,13 @@
 - `canvas-empty` 空畫布顯示中央搜尋框與功能介紹。
 - `canvas-add-url` 在搜尋框貼 Twitch 網址後送出，畫布出現該頻道的播放器與聊天室。
 - `canvas-restore` 有直播時重新整理，跳出「恢復上次的觀看畫面？」，按恢復後直播回來。
-- `canvas-island` 動態島（下緣）提供新增、布局、媒體控制、收藏、分享、全螢幕、清空、說明、首頁、設定。尚無 journey。
+- `canvas-island` 動態島（下緣）提供新增、布局、媒體控制、收藏、分享、全螢幕、清空、說明、首頁、設定。只有分享按鈕有 journey（見 [分享畫布連結](./share-link.md)），其餘尚無。
 
 ## How to get to it (user POV)
 
 - 首頁導覽列的「前往 Canvas」。
 - 直接開 `/canvas`（繁中 `/zh-TW/canvas`）。
-- 帶 `?streams=` 的分享連結。尚無 journey。
+- 帶 `?streams=` 的分享連結：行為、Scenario 與 journey 見 [分享畫布連結](./share-link.md)。
 
 ## Driving it with verify.mjs
 

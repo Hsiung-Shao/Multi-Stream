@@ -1,6 +1,13 @@
 // 驗證 journey：每一條對應 features/ 裡的一個功能檔。
 // 規則：走使用者真的會走的路（點擊、輸入、導覽），不呼叫 store 的 setter；結果用畫面上看得到的東西判定。
-// ctx：{ page, lang, base, url(path), act(label, fn), expect(label, predicateInPage, { args, timeout }), sleep, DEMO_SLUG, DEMO_NAME }
+// ctx：{ page, lang, base, url(path), act(label, fn), expect(label, predicateInPage, { args, timeout }),
+//        check(label, nodeFn, { timeout })        在 Node 端反覆呼叫 nodeFn 直到回傳真值（讀剪貼簿、取走 prompt 這類 predicate 做不到的事）
+//        readClipboard() / writeClipboard(text)    需要 journey 宣告 clipboard: 'allow'
+//        waitForPrompt({ timeout })               取走並關閉 window.prompt，回傳 { type, message, defaultPrompt }（逾時 null）
+//        fresh()                                   再開一個全新分頁，回傳綁在它身上的 ctx
+//        sleep, DEMO_SLUG, DEMO_NAME }
+// journey 欄位：id、feature、desc、run；選用 signedIn、storage、viewport、
+//   clipboard: 'allow' | 'deny'（該分頁 browser context 的剪貼簿權限）、lang（固定語言，覆蓋 --lang）。
 // predicate 在頁面內執行，拿不到這個檔案的變數：要用的值一律經 args 傳入。
 
 const DEMO_CHANNEL = 'demo_channel';
@@ -13,6 +20,81 @@ const centerSearchSubmit = () => [...document.querySelectorAll('form')].find((f)
 
 // 「試試新版畫布」提示也是 role=dialog（aria-labelledby=room-prompt-title），要排除
 const restoreButton = () => [...(document.querySelector('[role=alertdialog], [role=dialog]:not([aria-labelledby=room-prompt-title])')?.querySelectorAll('button') ?? [])].filter((b) => b.innerText.trim()).pop();
+
+
+// ---------------------------------------------------------------------------
+// 分享連結 journey 共用的 Node 端小工具（predicate／finder 不能用它們：那些會被搬進頁面）
+// ---------------------------------------------------------------------------
+
+/** 滑鼠移到視窗最下緣中間，動態島浮出（做法同 scripts/capture-tutorial-shots.mjs 的 showIsland） */
+async function showIsland(page, sleep, fn = 'share') {
+    for (let i = 0; i < 6; i++) {
+        await page.mouseMove(720 + i * 7, 897 - (i % 2));
+        await sleep(900);
+        const ok = await page.eval((f) => {
+            const b = document.querySelector(`[data-island-fn="${f}"]`);
+            return !!b && b.getBoundingClientRect().height > 0;
+        }, fn);
+        if (ok) return;
+    }
+    throw new Error(`動態島沒有浮出（[data-island-fn="${fn}"] 高度仍是 0）`);
+}
+
+/** 空畫布：在中央搜尋框貼 Twitch 網址送出（使用者路徑），等播放器與聊天室都出現 */
+async function addChannelViaSearch(ctx, channel, label) {
+    const { page, act, expect } = ctx;
+    await act(`在搜尋框輸入 https://www.twitch.tv/${channel}`, async () => {
+        await page.clickEl(centerSearchInput);
+        await page.type(`https://www.twitch.tv/${channel}`);
+    });
+    await act('按「開始觀看」', () => page.clickEl(centerSearchSubmit));
+    await expect(`${label}：畫布出現 ${channel} 的播放器與聊天室`, (ch) => {
+        const all = [...document.querySelectorAll('iframe')].map((x) => x.src);
+        const player = all.some((u) => u.includes('player.twitch.tv') && u.includes(`channel=${ch}`));
+        const chat = all.some((u) => u.includes(`/embed/${ch}/chat`));
+        return player && chat ? true : null;
+    }, { args: [channel] });
+}
+
+/** 按動態島的「分享畫布」：先讓動態島浮出再點擊 */
+async function clickShare(ctx, label = '按動態島的「分享畫布」') {
+    await ctx.act(label, async () => {
+        await showIsland(ctx.page, ctx.sleep, 'share');
+        await ctx.page.clickEl('[data-island-fn="share"]');
+    });
+}
+
+/** 提示訊息（sonner toast）：文字隨語言變，只記下 type 與文字當觀察結果 */
+const toastObserved = (want) => {
+    const t = [...document.querySelectorAll('[data-sonner-toast]')].find((x) => x.getAttribute('data-type') === want);
+    return t ? { type: want, text: t.innerText.trim().slice(0, 80) } : null;
+};
+
+/** 網址已換回乾淨路徑 → 連結裡的直播都處理完了：之後才能放心斷言「沒有出現」 */
+const urlIsClean = () => (location.search === '' ? { pathname: location.pathname } : null);
+
+// 畫布上的 Twitch 播放器：exact=true 時頻道集合要完全相同，否則只要求 want 都在
+const playersMatch = (want, exact) => {
+    const got = [...document.querySelectorAll('iframe')].map((f) => /player\.twitch\.tv\/\?channel=([^&]+)/.exec(f.src)?.[1]).filter(Boolean);
+    const ok = want.every((c) => got.includes(c)) && (!exact || got.length === want.length);
+    return ok ? got : null;
+};
+// 已經有至少 min 個播放器、而且 unwant 裡的頻道都不在：用在「沒有出現」，先有正面條件才斷言反面
+const playersWithout = (unwant, min) => {
+    const got = [...document.querySelectorAll('iframe')].map((f) => /player\.twitch\.tv\/\?channel=([^&]+)/.exec(f.src)?.[1]).filter(Boolean);
+    return got.length >= min && unwant.every((c) => !got.includes(c)) ? { players: got.length } : null;
+};
+// 畫布上的 Twitch 聊天室頻道
+const chatsMatch = (want) => {
+    const got = [...document.querySelectorAll('iframe')].map((f) => /\/embed\/([^/]+)\/chat/.exec(f.src)?.[1]).filter(Boolean);
+    return want.every((c) => got.includes(c)) ? got : null;
+};
+// 沒有任何 Twitch 聊天室；players 一併回傳，證明頁面不是空的
+const noTwitchChats = () => {
+    const srcs = [...document.querySelectorAll('iframe')].map((f) => f.src);
+    const players = srcs.filter((u) => u.includes('player.twitch.tv')).length;
+    return players > 0 && !srcs.some((u) => /\/embed\/[^/]+\/chat/.test(u)) ? { players, chats: 0 } : null;
+};
 
 export const JOURNEYS = [
     {
@@ -86,6 +168,169 @@ export const JOURNEYS = [
             await act('按「登入」', () => page.clickEl('#account [data-slot=account-signed-out] button'));
             await expect('到登入頁且有三顆登入按鈕', () => (/\/login$/.test(location.pathname) && document.querySelectorAll('main button').length >= 3
                 ? [...document.querySelectorAll('main button')].slice(0, 3).map((b) => b.innerText.trim()) : null));
+        },
+    },
+    // ---------------------------------------------------------------------------
+    // 分享連結（openspec/changes/add-canvas-share-link-spec）：標籤 [Scenario: …] 對應 spec 的 Scenario 名稱
+    // ---------------------------------------------------------------------------
+    {
+        id: 'share-link-open',
+        feature: 'share-link',
+        desc: '開啟 /canvas?streams=…：一個頻道不帶聊天室、帶 chat=1、多個頻道、YouTube 影片',
+        async run({ page, url, act, expect, sleep }) {
+            await act('[Scenario: 一個 Twitch 頻道、不帶聊天室] 開啟 /canvas?streams=tw:demo_channel', () => page.goto(url('/canvas?streams=tw:demo_channel')));
+            await expect('[Scenario: 一個 Twitch 頻道、不帶聊天室] 畫布出現 demo_channel 的播放器', playersMatch, { args: [['demo_channel'], true] });
+            await expect('等連結處理完（網址換回乾淨路徑）', urlIsClean);
+            await sleep(1500);
+            await expect('[Scenario: 一個 Twitch 頻道、不帶聊天室] 畫布上沒有 demo_channel 的聊天室', noTwitchChats);
+
+            await act('[Scenario: 帶 chat=1 時聊天室一起出現] 開啟 /canvas?streams=tw:demo_channel&chat=1', () => page.goto(url('/canvas?streams=tw:demo_channel&chat=1')));
+            await expect('[Scenario: 帶 chat=1 時聊天室一起出現] 畫布出現 demo_channel 的播放器', playersMatch, { args: [['demo_channel'], true] });
+            await expect('[Scenario: 帶 chat=1 時聊天室一起出現] 畫布出現 demo_channel 的聊天室', chatsMatch, { args: [['demo_channel']] });
+
+            await act('[Scenario: 多個頻道] 開啟 /canvas?streams=tw:demo_channel,tw:night_radio', () => page.goto(url('/canvas?streams=tw:demo_channel,tw:night_radio')));
+            await expect('[Scenario: 多個頻道] 畫布同時出現 demo_channel 與 night_radio 兩個播放器', playersMatch, { args: [['demo_channel', 'night_radio'], true] });
+
+            await act('[Scenario: 連結含 YouTube 影片] 開啟 /canvas?streams=yt:dQw4w9WgXcQ&chat=1', () => page.goto(url('/canvas?streams=yt:dQw4w9WgXcQ&chat=1')));
+            await expect('[Scenario: 連結含 YouTube 影片] 畫布出現影片 dQw4w9WgXcQ 的聊天室', (id) => {
+                const f = [...document.querySelectorAll('iframe')].find((x) => x.src.includes('youtube.com/live_chat') && x.src.includes(`v=${id}`));
+                return f ? f.src.slice(0, 120) : null;
+            }, { args: ['dQw4w9WgXcQ'] });
+        },
+    },
+    {
+        id: 'share-link-clean-url-zh',
+        feature: 'share-link',
+        lang: 'zh-TW',
+        desc: '繁中：開啟 /zh-TW/canvas?streams=… 處理完，網址換回 /zh-TW/canvas（固定繁中，不受 --lang 影響）',
+        async run({ page, url, act, expect }) {
+            await act('[Scenario: 繁中網址保留語言前綴] 開啟 /zh-TW/canvas?streams=tw:demo_channel', () => page.goto(url('/canvas?streams=tw:demo_channel')));
+            await expect('[Scenario: 繁中網址保留語言前綴] 播放器已出現', playersMatch, { args: [['demo_channel'], true] });
+            await expect('[Scenario: 繁中網址保留語言前綴] 網址列路徑是 /zh-TW/canvas、沒有查詢參數', (want) => (location.pathname === want && location.search === '' ? { pathname: location.pathname, search: location.search } : null), { args: ['/zh-TW/canvas'] });
+        },
+    },
+    {
+        id: 'share-link-clean-url-en',
+        feature: 'share-link',
+        lang: 'en',
+        desc: '英文：開啟 /canvas?streams=… 處理完，網址換回 /canvas（固定英文，不受 --lang 影響）',
+        async run({ page, url, act, expect }) {
+            await act('[Scenario: 英文網址] 以英文語系開啟 /canvas?streams=tw:demo_channel', () => page.goto(url('/canvas?streams=tw:demo_channel')));
+            await expect('[Scenario: 英文網址] 播放器已出現', playersMatch, { args: [['demo_channel'], true] });
+            await expect('[Scenario: 英文網址] 網址列路徑是 /canvas、沒有查詢參數', (want) => (location.pathname === want && location.search === '' ? { pathname: location.pathname, search: location.search } : null), { args: ['/canvas'] });
+        },
+    },
+    {
+        id: 'share-link-replaces-existing',
+        feature: 'share-link',
+        desc: '畫布上原本有 night_radio，開啟分享連結後只剩連結裡的頻道，且不問是否恢復',
+        async run(ctx) {
+            const { page, url, act, expect, sleep } = ctx;
+            await act('[Scenario: 原本正在看別台] 開啟空畫布', () => page.goto(url('/canvas')));
+            await expect('空畫布中央有搜尋框', centerSearchForm);
+            await addChannelViaSearch(ctx, 'night_radio', '[Scenario: 原本正在看別台] 前置');
+            await act('[Scenario: 原本正在看別台] 開啟 /canvas?streams=tw:demo_channel', () => page.goto(url('/canvas?streams=tw:demo_channel')));
+            await expect('[Scenario: 原本正在看別台] 畫布出現 demo_channel 的播放器', playersMatch, { args: [['demo_channel'], false] });
+            await expect('等連結處理完（網址換回乾淨路徑）', urlIsClean);
+            await sleep(1500);
+            await expect('[Scenario: 原本正在看別台] 畫布上沒有 night_radio 的播放器', playersWithout, { args: [['night_radio'], 1] });
+            await expect('[Scenario: 原本正在看別台] 沒有出現「恢復上次的觀看畫面？」對話框', () => (document.querySelector('[role=alertdialog], [role=dialog]:not([aria-labelledby=room-prompt-title])') ? null : { restoreDialogs: 0 }));
+        },
+    },
+    {
+        id: 'share-link-tolerance',
+        feature: 'share-link',
+        desc: '清單容錯：不合法項目被忽略、重複與大小寫只出現一次',
+        async run({ page, url, act, expect }) {
+            await act('[Scenario: 不合法的項目被忽略] 開啟 /canvas?streams=bad,xx:foo,tw:demo_channel,tw:has.dot', () => page.goto(url('/canvas?streams=bad,xx:foo,tw:demo_channel,tw:has.dot')));
+            await expect('[Scenario: 不合法的項目被忽略] 網址換回乾淨路徑（處理完）', urlIsClean);
+            await expect('[Scenario: 不合法的項目被忽略] 畫布只出現 demo_channel 一個播放器', playersMatch, { args: [['demo_channel'], true] });
+
+            await act('[Scenario: 重複與大小寫不同的同一台只出現一次] 開啟 /canvas?streams=tw:demo_channel,tw:DEMO_CHANNEL,tw:demo_channel', () => page.goto(url('/canvas?streams=tw:demo_channel,tw:DEMO_CHANNEL,tw:demo_channel')));
+            await expect('[Scenario: 重複與大小寫不同的同一台只出現一次] 網址換回乾淨路徑（處理完）', urlIsClean);
+            await expect('[Scenario: 重複與大小寫不同的同一台只出現一次] 畫布只出現一個 demo_channel 的播放器', playersMatch, { args: [['demo_channel'], true] });
+        },
+    },
+    {
+        id: 'share-link-over-limit',
+        feature: 'share-link',
+        desc: '超過 16 台：連結列 17 個頻道，只收前 16 個、第 17 個不出現',
+        async run({ page, url, act, expect }) {
+            const channels = Array.from({ length: 17 }, (_, i) => `ch${String(i + 1).padStart(2, '0')}`);
+            const first16 = channels.slice(0, 16);
+            await act('[Scenario: 超過 16 台] 開啟列了 17 個不同 Twitch 頻道（ch01…ch17）的分享連結', () => page.goto(url(`/canvas?streams=${channels.map((c) => `tw:${c}`).join(',')}`)));
+            await expect('[Scenario: 超過 16 台] 網址換回乾淨路徑（處理完）', urlIsClean, { timeout: 60_000 });
+            await expect('[觀察] 畫布上實際的播放器 iframe：數量、頻道清單、不重複的頻道數', () => {
+                const got = [...document.querySelectorAll('iframe')].map((f) => /player\.twitch\.tv\/\?channel=([^&]+)/.exec(f.src)?.[1]).filter(Boolean);
+                return got.length ? { count: got.length, unique: new Set(got).size, channels: got.slice().sort().join(' ') } : null;
+            });
+            await expect('[Scenario: 超過 16 台] 畫布出現前 16 個頻道（ch01…ch16）的播放器，共 16 個', playersMatch, { args: [first16, true], timeout: 5_000 });
+            await expect('[Scenario: 超過 16 台] 第 17 個頻道 ch17 的播放器沒有出現', playersWithout, { args: [['ch17'], 16], timeout: 5_000 });
+        },
+    },
+    {
+        id: 'share-link-no-valid-items',
+        feature: 'share-link',
+        desc: '清單沒有任何合法項目：當成一般畫布網址，維持空畫布與搜尋框',
+        async run({ page, url, act, expect, sleep }) {
+            await act('[Scenario: 沒有任何合法項目] 在空的畫布狀態開啟 /canvas?streams=bad,xx:foo', () => page.goto(url('/canvas?streams=bad,xx:foo')));
+            await expect('[Scenario: 沒有任何合法項目] 畫布顯示空畫布的搜尋框', centerSearchForm);
+            await sleep(1500);
+            await expect('[Scenario: 沒有任何合法項目] 畫布維持空白（沒有任何播放器 iframe）', () => (document.querySelectorAll('iframe[src*="player.twitch.tv"]').length === 0 ? { players: 0, search: location.search } : null));
+        },
+    },
+    {
+        id: 'share-link-button',
+        feature: 'share-link',
+        clipboard: 'allow',
+        desc: '分享按鈕：複製連結與提示，複製出來的連結在全新瀏覽器狀態可還原同一個畫布',
+        async run(ctx) {
+            const { page, url, base, act, expect, check, readClipboard, fresh } = ctx;
+            await act('[Scenario: 有直播與聊天室時複製連結] 開啟空畫布', () => page.goto(url('/canvas')));
+            await expect('空畫布中央有搜尋框', centerSearchForm);
+            await addChannelViaSearch(ctx, 'demo_channel', '[Scenario: 有直播與聊天室時複製連結] 前置');
+            await clickShare(ctx, '[Scenario: 有直播與聊天室時複製連結] 按動態島的「分享畫布」');
+            const want = `${base}/canvas?streams=tw:demo_channel&chat=1`;
+            const copied = await check(`[Scenario: 有直播與聊天室時複製連結] 剪貼簿的內容是 ${want}`, async () => ((await readClipboard()) === want ? want : null));
+            await expect('[Scenario: 有直播與聊天室時複製連結] 畫面顯示已複製的提示（success toast）', toastObserved, { args: ['success'] });
+
+            const other = await fresh();
+            await other.act('[Scenario: 複製出來的連結可以還原同一個畫布] 在全新的瀏覽器狀態開啟剪貼簿裡的連結', () => other.page.goto(copied));
+            await other.expect('[Scenario: 複製出來的連結可以還原同一個畫布] 畫布出現 demo_channel 的播放器', playersMatch, { args: [['demo_channel'], true] });
+            await other.expect('[Scenario: 複製出來的連結可以還原同一個畫布] 畫布出現 demo_channel 的聊天室', chatsMatch, { args: [['demo_channel']] });
+        },
+    },
+    {
+        id: 'share-link-empty-canvas',
+        feature: 'share-link',
+        clipboard: 'allow',
+        desc: '空畫布按分享：顯示要先加入直播的提示，剪貼簿不變',
+        async run(ctx) {
+            const { page, url, act, expect, check, readClipboard, writeClipboard } = ctx;
+            await act('[Scenario: 空畫布按分享] 開啟空畫布', () => page.goto(url('/canvas')));
+            await expect('空畫布中央有搜尋框', centerSearchForm);
+            await expect('起始畫布沒有任何播放器', () => document.querySelectorAll('iframe[src*="player.twitch.tv"]').length === 0);
+            await act('[Scenario: 空畫布按分享] 把剪貼簿設成 sentinel', () => writeClipboard('sentinel'));
+            await check('[Scenario: 空畫布按分享] 剪貼簿目前是 sentinel', async () => ((await readClipboard()) === 'sentinel' ? 'sentinel' : null));
+            await clickShare(ctx, '[Scenario: 空畫布按分享] 按動態島的「分享畫布」');
+            await expect('[Scenario: 空畫布按分享] 畫面顯示要先加入直播的提示（error toast）', toastObserved, { args: ['error'] });
+            await check('[Scenario: 空畫布按分享] 剪貼簿內容仍是 sentinel', async () => ((await readClipboard()) === 'sentinel' ? 'sentinel' : null));
+        },
+    },
+    {
+        id: 'share-link-clipboard-denied',
+        feature: 'share-link',
+        clipboard: 'deny',
+        desc: '剪貼簿權限被拒：跳出 prompt 對話框，預填分享連結',
+        async run(ctx) {
+            const { page, url, base, act, expect, check, actTakingPrompt } = ctx;
+            await act('[Scenario: 剪貼簿權限被拒] 開啟空畫布（瀏覽器已拒絕寫入剪貼簿）', () => page.goto(url('/canvas')));
+            await expect('空畫布中央有搜尋框', centerSearchForm);
+            await addChannelViaSearch(ctx, 'demo_channel', '[Scenario: 剪貼簿權限被拒] 前置');
+            const want = `${base}/canvas?streams=tw:demo_channel&chat=1`;
+            await showIsland(page, ctx.sleep, 'share');
+            const dialog = await actTakingPrompt('[Scenario: 剪貼簿權限被拒] 按動態島的「分享畫布」', () => page.clickEl('[data-island-fn="share"]'));
+            await check(`[Scenario: 剪貼簿權限被拒] 跳出瀏覽器的輸入對話框（prompt），預填內容是 ${want}`, async () => (dialog.type === 'prompt' && dialog.defaultPrompt === want ? dialog : null));
         },
     },
 ];
