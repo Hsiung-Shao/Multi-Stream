@@ -137,6 +137,25 @@ describe('不送的情況', () => {
         expect(track.viewSearchResults.mock.calls).toEqual([['abc', 1, 'youtube']]);
     });
 
+    it.each(['Twitch.tv/somechannel', 'Youtu.be/dQw4w9WgXcQ', 'kick.com/xqc'])('搜尋框沒認出來的網址「%s」：照樣搜尋，但不送', async (term) => {
+        const h = setup();
+        type(h, term);
+        await flush();
+        expect(mockSearchTwitch).toHaveBeenCalledTimes(1);
+        expect(track.viewSearchResults).not.toHaveBeenCalled();
+    });
+
+    it('結果回來時搜尋框已經不在畫面上：不送', async () => {
+        let resolveSearch!: (v: unknown[]) => void;
+        mockSearchTwitch.mockImplementationOnce(() => new Promise((r) => { resolveSearch = r; }));
+        const h = setup();
+        type(h, 'abc');
+        await flush();
+        h.unmount();
+        await act(async () => { resolveSearch([twitchHit('a')]); await Promise.resolve(); });
+        expect(track.viewSearchResults).not.toHaveBeenCalled();
+    });
+
     it('搜尋丟例外：不送', async () => {
         mockSearchTwitch.mockRejectedValue(new Error('boom'));
         const h = setup();
