@@ -16,6 +16,7 @@ import { select, insert, update, remove } from '../../lib/supabase-server.js';
 import { gateAdmin } from '../../lib/auth-helper.js';
 import { logError, logWarn } from '../../lib/logger.js';
 import { buildAnnouncementWritePayload, isUuid } from '../../lib/announcements.js';
+import { invalidateActiveAnnouncements } from '../../lib/announcements-cache.js';
 
 const MAX_BODY_BYTES = 32 * 1024;
 const LIST_LIMIT = 200;
@@ -95,6 +96,8 @@ export async function onRequestPost(context) {
         return jsonResponse({ ok: false, error: 'create_failed' }, 500, request);
     }
 
+    // 前台 /api/announcements/active 的 D1 快取立刻失效（失敗就等 TTL 到期）
+    await invalidateActiveAnnouncements(env);
     const created = Array.isArray(res.data) ? res.data[0] : res.data;
     // best-effort audit log
     void logWarn(env, 'admin-announcements', 'announcement created', {
@@ -143,6 +146,7 @@ export async function onRequestPut(context) {
         return jsonResponse({ ok: false, error: 'not_found' }, 404, request);
     }
 
+    await invalidateActiveAnnouncements(env);
     void logWarn(env, 'admin-announcements', 'announcement updated', {
         metadata: { id, fields: Object.keys(built.row) },
     });
@@ -176,6 +180,7 @@ export async function onRequestDelete(context) {
         return jsonResponse({ ok: false, error: 'not_found' }, 404, request);
     }
 
+    await invalidateActiveAnnouncements(env);
     void logWarn(env, 'admin-announcements', 'announcement deleted', {
         metadata: { id },
     });

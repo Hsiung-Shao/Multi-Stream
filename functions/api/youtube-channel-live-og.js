@@ -1,6 +1,8 @@
 import { getCorsHeaders, isRequestFromAllowedSite } from '../lib/cors.js';
 import { upsert } from '../lib/supabase-server.js';
 import { readLiveOgPage } from '../lib/live-og-page.js';
+import { readShared, writeShared } from '../lib/d1-cache.js';
+import { ttlSecondsFromEnv } from '../lib/env-ttl.js';
 
 // ── Edge 快取 ──────────────────────────────────────────────────────────────
 // 2026-09 CPU 超限事件：本端點單月 1.32M 次（全站 78%），每次抓約 1.6MB 的 YouTube 頁面再解析，
@@ -12,6 +14,18 @@ const CACHE_TTL_SECONDS = 180;
 // YouTube 抓取失敗（多半是被限流）也快取，但縮短：避免「查不到」被當成「沒開播」太久，同時不在限流時猛打
 const FAILED_FETCH_CACHE_TTL_SECONDS = 60;
 const FETCH_FAILED_HEADER = 'X-Live-Og-Fetch-Failed';
+// ── D1 全球共用快取（2026-12-08）────────────────────────────────────────────
+// Cache API 只在單一機房有效：同一頻道被不同機房的使用者查，每個機房都會各抓一次 YouTube、各寫一次 Supabase。
+// 機房快取沒命中時先看 D1：有別的機房在 TTL 內抓過就直接回那份，不抓 YouTube、不寫 Supabase（抓的那次已經寫過）。
+// TTL 由環境變數 LIVE_OG_SHARED_TTL_SECONDS 設定（秒；0＝關閉這層），沒設＝跟機房快取一樣 180 秒，偵測延遲不變。
+// 設得比 180 長會讓開台偵測變慢，而且超過前端「手動重新整理只接受 3 分鐘內資料」的門檻（LIVE_STATUS_FRESH_FORCE_MS）。
+// 抓取失敗的結果不寫 D1（只留在機房快取 60 秒）。沒有 EDGE_DB binding 或 D1 出錯＝原本行為。
+export const LIVE_OG_SHARED_KEY_PREFIX = 'live-og:';
+export const LIVE_OG_SHARED_TTL_ENV = 'LIVE_OG_SHARED_TTL_SECONDS';
+export const LIVE_OG_SHARED_TTL_MAX_SECONDS = 600;
+export function liveOgSharedTtlSeconds(env) {
+    return ttlSecondsFromEnv(env, LIVE_OG_SHARED_TTL_ENV, CACHE_TTL_SECONDS, LIVE_OG_SHARED_TTL_MAX_SECONDS);
+}
 const CHANNEL_ID_RE = /^UC[a-zA-Z0-9_-]{22}$/;
 const VIDEO_ID_RE = /^[a-zA-Z0-9_-]{11}$/;
 // 排程在這之後的「即將直播」視為週表框（頻道擺一個很遠未來的排程直播放週表圖），不算真的要開播
@@ -62,12 +76,30 @@ export async function onRequestGet(context) {
         if (hit) return toClientResponse(hit, 'HIT', request);
     }
 
+    const sharedTtlSeconds = liveOgSharedTtlSeconds(context.env);
+    const sharedKey = LIVE_OG_SHARED_KEY_PREFIX + channelId;
+    if (sharedTtlSeconds > 0) {
+        const fromShared = await readLiveOgShared(context.env, sharedKey, sharedTtlSeconds);
+        if (fromShared) {
+            if (cache) {
+                const stored = new Response(fromShared.response.clone().body, fromShared.response);
+                stored.headers.set('Cache-Control', `public, max-age=${Math.min(fromShared.leftSeconds, CACHE_TTL_SECONDS)}`);
+                context.waitUntil(cache.put(cacheKey, stored));
+            }
+            return toClientResponse(fromShared.response, 'D1', request);
+        }
+    }
+
+    const startedAt = Date.now();
     const response = await detectLiveOg(context);
 
     // 寫進共享表 youtube_live_status，讓其他使用者直接讀資料庫、不必再觸發本端點。
     // 抓取失敗不寫（只留在 edge 快取 60 秒），「查不到」不能當成全站共用的「沒開播」。
     if (response.status === 200 && !response.headers.get(FETCH_FAILED_HEADER)) {
         context.waitUntil(persistLiveStatus(context.env, channelId, response.clone()));
+        if (sharedTtlSeconds > 0) {
+            context.waitUntil(writeLiveOgShared(context.env, sharedKey, response.clone(), startedAt, sharedTtlSeconds));
+        }
     }
 
     if (cache && response.status === 200) {
@@ -125,6 +157,34 @@ export function toLiveStatusRow(channelId, data, now = Date.now()) {
         scheduled_start_at: scheduledStartAt ? scheduledStartAt.toISOString() : null,
         checked_at: new Date(now).toISOString(),
     };
+}
+
+/**
+ * D1 裡別的機房抓過的結果。以「抓取開始時間＋目前設定的 TTL」判斷是否還能用，所以調短 TTL 立刻生效。
+ * 沒有、過期、內容不是 JSON 都回 null（呼叫端照常抓 YouTube）。
+ */
+export async function readLiveOgShared(env, key, ttlSeconds, now = Date.now()) {
+    const entry = (await readShared(env, [key])).get(key);
+    if (!entry) return null;
+    const expiresAt = Math.min(entry.expiresAt, entry.storedAt + ttlSeconds * 1000);
+    if (now >= expiresAt) return null;
+    try {
+        JSON.parse(entry.value);
+    } catch {
+        return null;
+    }
+    return {
+        response: new Response(entry.value, { status: 200, headers: jsonHeaders() }),
+        leftSeconds: Math.max(1, Math.ceil((expiresAt - now) / 1000)),
+    };
+}
+
+async function writeLiveOgShared(env, key, response, startedAt, ttlSeconds) {
+    try {
+        await writeShared(env, key, await response.text(), { startedAt, ttlMs: ttlSeconds * 1000 });
+    } catch {
+        // D1 寫不進去：下一個機房沒命中時自己抓
+    }
 }
 
 // 寫庫失敗不影響回應（在 waitUntil 裡跑）；沒設 service_role 的環境（本機、preview）直接略過
