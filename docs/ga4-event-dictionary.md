@@ -27,7 +27,7 @@
 | `import_json` | 匯入收藏 JSON | — | — | 同上 |
 | `toggle_mute_all` | 全體靜音切換 | `is_muted` | — | 待補 |
 | `click_donation_cta` | 點擊贊助按鈕 | `location`, `payment_method` | ✓ | **待 dev 贊助 UI 上線後接** |
-| `view_search_results` | 站內搜尋結果出現 | `search_term`, `result_count` | ✓ | [IslandSearch.tsx:78](../src/components/Navigation/IslandSearch.tsx#L78), [Navbar.tsx:115](../src/components/Navbar.tsx#L115) |
+| `view_search_results` | 「加入直播」搜尋框查到結果（沒有結果也送，`result_count` 是 0）。貼網址、查詢字像 Email、搜尋失敗不送；同一個搜尋框連續對同一組查詢字與平台只送一次 | `search_term`, `result_count`, `platform` (twitch/youtube) | ✓ | [useStreamSearch.ts](../src/components/Navigation/useStreamSearch.ts) |
 | `stream_start` | 加入新直播視窗 | `platform`, `is_first_stream` | ✓ | [useStreamStore.ts addStream](../src/store/useStreamStore.ts) |
 | `stream_milestone` | 觀看時間達到里程碑 | `milestone_minutes` (5/15/30/60) | — | [useStreamHeartbeat.ts](../src/hooks/useStreamHeartbeat.ts) |
 | `schedule_open_multi` | 開台週表勾選後按「在畫布同時觀看」 | `selected_count`, `added_count`, `tab` (live/upcoming/mixed), `scope` (all/favorites) | ✓ | [useScheduleSelection.ts](../src/features/schedule/useScheduleSelection.ts) |
@@ -37,6 +37,28 @@
 | `embed_download` | 嵌入產生器下載週表圖 PNG | `kind` (person/group), `theme`, `days`, `lang` | — | [EmbedScheduleDialog.tsx](../src/features/schedule/EmbedScheduleDialog.tsx) |
 | `canvas_shell_switch` | 換畫布外殼 | `from`, `to`, `entry_point` (prompt/settings) | — | [analytics.ts](../src/utils/analytics.ts) `track.canvasShellSwitch` |
 | `song_playlist_create` | 建立歌單 | `entry_point` (blank/queue/share/add_menu), `song_count` | — | [analytics.ts](../src/utils/analytics.ts) `track.songPlaylistCreate` |
+
+## 投稿、回報、歌回與公告
+
+定義在 `track` 物件。伺服器收下才送；被拒絕、逾時、網路錯誤、使用者取消都不送。事件不帶使用者填寫的內容（名稱、說明、備註、聯絡方式、網址、問卷回答）。
+
+| 事件名稱 | 觸發時機 | 參數 | 程式碼位置 |
+|---|---|---|---|
+| `contribute_submit` | 推薦 VTuber 或投稿週表，伺服器收下 | `kind`：`vtuber`（推薦 VTuber）、`schedule`（投稿週表） | [contribute/api.ts](../src/features/contribute/api.ts) |
+| `report_submit` | 資料回報送出成功 | `kind`：`vtuber_info`、`stream`、`roster`、`missing_vtuber` | [contribute/api.ts](../src/features/contribute/api.ts) |
+| `song_submit` | 歌回時間軸投稿成功 | `kind`：`new`（新歌回）、`revision`（修正既有歌回）；`song_count`：這次送出的片段數 | [songs/submitApi.ts](../src/features/songs/submitApi.ts) |
+| `song_play` | 歌回的一個片段被記成一次播放。規則和站上的播放次數相同：聽滿 30 秒或片段一半，同一首 30 分鐘內只算一次 | — | [usePlayReporter.ts](../src/features/songs/hooks/usePlayReporter.ts) |
+| `announcement_respond` | 公告的投票或問卷送出成功。伺服器回「已經回應過」、後台預覽不送 | `kind`：`poll`（投票）、`survey`（問卷） | [announcements/api.ts](../src/features/announcements/api.ts) |
+
+`kind` 要在 GA4 後台登錄成事件範圍的自訂維度、`result_count` 登錄成自訂指標才能在報表用（`embed_copy`、`embed_download` 的 `kind` 會一起進同一個維度）。`search_term` 是 GA4 內建維度，`platform`、`song_count` 已登錄。
+
+沒有涵蓋：
+
+- 送出失敗沒有事件，失敗原因看伺服器日誌。
+- 意見回饋（`src/features/feedback/`）沒有事件。
+- 歌回頁與週表頁自己的篩選搜尋不送 `view_search_results`。
+- `view_search_results` 在使用者打字停超過 0.5 秒時就會搜尋，所以打到一半的字也會各送一次。
+- `song_play` 不帶歌曲代碼；每首歌的播放次數看站上的統計。
 
 ## 帳號
 
@@ -55,7 +77,7 @@
 | `two_factor_disable` | 停用兩步驟驗證成功 | `entry_point`：`settings`（設定頁）、`backup_code`（用備援碼解除） |
 | `account_delete` | 刪除帳號成功，緊接著會再送 `logout`（`reason: account_deleted`） | — |
 
-`login`、`sign_up` 是 GA4 的建議事件，`method` 是內建維度。`reason` 要在 GA4 後台登錄成事件範圍的自訂維度才能在報表用。
+`login`、`sign_up` 是 GA4 的建議事件，`method` 是內建維度。`reason` 已在 GA4 後台登錄成事件範圍的自訂維度（2026-12-09）。
 
 已知的缺口：
 
@@ -124,7 +146,7 @@
 - `login_state`：`signed_in`（已登入）、`anon`（未登入，含平台登入完成但還沒輸入兩步驟驗證碼）。登入狀態改變時更新
   - 已登入的人每次載入頁面，第一個 `page_view` 可能比 `login_state` 早送出（登入資料要等 Supabase SDK 載好才知道）。這個 `page_view` 帶的是這位使用者上一次的值，不是這次設定的
 
-> 這 5 個必須在 GA4 後台「自訂定義」登錄為使用者範圍的自訂維度才能在報表用。見 [ga4-admin-todo.md #7](./ga4-admin-todo.md)。
+> 這 5 個都已在 GA4 後台「自訂定義」登錄為使用者範圍的自訂維度（`login_state` 於 2026-12-09 登錄）。
 
 ## User-ID
 
