@@ -4,7 +4,7 @@ import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import i18n from '../../src/i18n/i18n';
 
-vi.mock('../../src/utils/analytics', () => ({ logEvent: vi.fn(), track: {} }));
+vi.mock('../../src/utils/analytics', () => ({ logEvent: vi.fn(), track: { songSubmit: vi.fn() } }));
 vi.mock('../../src/utils/apiLoader', () => ({ apiLoader: { loadYouTubePlayerApi: vi.fn(async () => undefined) } }));
 // Turnstile 是外部服務：直接給 token
 vi.mock('../../src/components/turnstile/TurnstileWidget', async () => {
