@@ -63,7 +63,7 @@ describe('U10 新登入會踢掉其他裝置', () => {
         const { signIn, initAuth } = await loadStore();
 
         await signIn('google');
-        expect(window.sessionStorage.getItem('ms_oauth_fresh')).toBe('1');
+        expect(window.sessionStorage.getItem('ms_oauth_fresh')).toBe('google');
 
         // 模擬 OAuth 回來：網址帶 code，SDK 發 SIGNED_IN
         window.history.replaceState(null, '', '/?code=abc');
@@ -211,7 +211,7 @@ describe('U12 綁定不觸發踢人', () => {
         await linkProvider('discord');
 
         expect(window.sessionStorage.getItem('ms_oauth_provider')).toBe('discord');
-        expect(window.sessionStorage.getItem('ms_oauth_link')).toBe('1');
+        expect(window.sessionStorage.getItem('ms_oauth_link')).toBe('discord');
         expect(window.sessionStorage.getItem('ms_oauth_fresh')).toBeNull();
     });
 

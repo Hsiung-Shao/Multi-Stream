@@ -10,7 +10,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 let gtag: ReturnType<typeof vi.fn>;
 let now: number;
 
-async function liveAnalytics() {
+/** 已同意 Cookie、GA 還沒啟動（gtag.js 還沒載好）的正式站 */
+async function loadAnalytics() {
     vi.resetModules();
     localStorage.setItem('cookie_consent', 'accepted');
     gtag = vi.fn();
@@ -21,7 +22,11 @@ async function liveAnalytics() {
     });
     now = 1_800_000_000_000;
     vi.spyOn(Date, 'now').mockImplementation(() => now);
-    const a = await import('../../src/utils/analytics');
+    return import('../../src/utils/analytics');
+}
+
+async function liveAnalytics() {
+    const a = await loadAnalytics();
     await a.initGA();
     gtag.mockClear();
     return a;
@@ -89,6 +94,73 @@ describe('GA4 事件參數不撞保留字', () => {
         const { track } = await liveAnalytics();
         track.addFavorite('twitch');
         expect(sent()).toEqual([['add_favorite', { platform: 'twitch' }]]);
+    });
+
+    it('帳號事件：登入方式放 method（GA4 建議事件的參數）、原因放 reason、入口放 entry_point', async () => {
+        const { track } = await liveAnalytics();
+        track.signUp('google');
+        track.login('twitch');
+        track.loginError('external_failure');
+        track.logout('kicked');
+        track.accountLink('discord');
+        track.accountLinkError('identity_already_exists');
+        track.accountUnlink('google');
+        track.twoFactorEnable();
+        track.twoFactorDisable('backup_code');
+        track.accountDelete();
+        expect(sent()).toEqual([
+            ['sign_up', { method: 'google' }],
+            ['login', { method: 'twitch' }],
+            ['login_error', { reason: 'external_failure' }],
+            ['logout', { reason: 'kicked' }],
+            ['account_link', { method: 'discord' }],
+            ['account_link_error', { reason: 'identity_already_exists' }],
+            ['account_unlink', { method: 'google' }],
+            ['two_factor_enable', {}],
+            ['two_factor_disable', { entry_point: 'backup_code' }],
+            ['account_delete', {}],
+        ]);
+    });
+});
+
+describe('使用者屬性', () => {
+    beforeEach(() => localStorage.clear());
+    afterEach(() => vi.restoreAllMocks());
+
+    const calls = () => gtag.mock.calls.filter((c) => c[0] !== 'config');
+    const signedIn = ['set', 'user_properties', { login_state: 'signed_in' }];
+
+    it('GA 啟動前設定的屬性在啟動後套用，排在補送的事件之前', async () => {
+        const a = await loadAnalytics();
+        a.setUserProperties({ login_state: 'signed_in' });
+        a.track.login('twitch');
+        expect(calls()).toEqual([]);
+        await a.initGA();
+        expect(calls()).toEqual([signedIn, ['event', 'login', { method: 'twitch' }]]);
+    });
+
+    it('啟動前改過幾次：只套用最後的值，不同屬性都保留', async () => {
+        const a = await loadAnalytics();
+        a.setUserProperties({ login_state: 'anon', visitor_type: 'new' });
+        a.setUserProperties({ login_state: 'signed_in' });
+        await a.initGA();
+        expect(calls()).toEqual([['set', 'user_properties', { login_state: 'signed_in', visitor_type: 'new' }]]);
+    });
+
+    it('啟動後設定的屬性立刻套用', async () => {
+        const a = await liveAnalytics();
+        a.setUserProperties({ login_state: 'signed_in' });
+        expect(calls()).toEqual([signedIn]);
+    });
+
+    it('沒同意 Cookie 時不送；之後按接受才套用', async () => {
+        const a = await loadAnalytics();
+        localStorage.removeItem('cookie_consent');
+        await a.initGA();
+        a.setUserProperties({ login_state: 'signed_in' });
+        expect(calls()).toEqual([]);
+        a.setTrackingConsent(true);
+        await vi.waitFor(() => expect(calls()).toContainEqual(signedIn));
     });
 });
 
