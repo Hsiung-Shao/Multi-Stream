@@ -42,8 +42,11 @@ export interface StreamSearchResult {
 
 export const SEARCH_DEBOUNCE_MS = 500;
 
-/** 長得像 Email 的查詢字不送進 GA4：@ 前面有字就算（打到一半、全形 ＠ 都算；開頭是 @ 的 YouTube 代稱不算） */
-const EMAIL_LIKE = /\S[@＠]/;
+/**
+ * 長得像 Email 或網址的查詢字不送進 GA4：@ 前面有字就算 Email（打到一半、全形 ＠ 都算；開頭是 @ 的 YouTube 代稱不算），
+ * 含斜線就算網址（isStreamUrl 沒認出來、被拿去搜尋的那些，例如開頭大寫的 Twitch.tv/…）
+ */
+const NOT_A_SEARCH_TERM = /\S[@＠]|\//;
 
 export const isStreamUrl = (text: string): boolean => {
     const trimmed = text.trim();
@@ -158,7 +161,7 @@ export function useStreamSearch({ targetWindowId, onSearch, onAdded, onError, re
             }
             if (myId !== reqIdRef.current) return;
             const reportKey = `${p}\n${q}`;
-            if (!failed && !EMAIL_LIKE.test(q) && reportedSearchRef.current !== reportKey) {
+            if (!failed && !NOT_A_SEARCH_TERM.test(q) && reportedSearchRef.current !== reportKey) {
                 reportedSearchRef.current = reportKey;
                 track.viewSearchResults(q, mapped.length, p);
             }
@@ -189,6 +192,9 @@ export function useStreamSearch({ targetWindowId, onSearch, onAdded, onError, re
             if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
         };
     }, [query, platform, runSearch, resetResults]);
+
+    // 搜尋框離開畫面：作廢進行中的搜尋，晚回來的結果沒有地方顯示，也不算一次搜尋結果
+    useEffect(() => () => { reqIdRef.current++; }, []);
 
     // 點外面 → 收起結果（輸入保留）
     useEffect(() => {

@@ -9,7 +9,7 @@
 - 歌回時間軸投稿成功送 `song_submit`（`kind`：new／revision；`song_count`：這次送出的片段數）。
 - 一首歌聽滿計次門檻送 `song_play`。規則和站上的播放次數相同：聽滿 30 秒或片段一半，同一首 30 分鐘內只算一次。
 - 公告的投票或問卷送出成功送 `announcement_respond`（`kind`：poll／survey）。伺服器回「已經回應過」、後台預覽都不送。
-- 「加入直播」搜尋框出現搜尋結果時送 `view_search_results`（`search_term`、`result_count`、`platform`）。貼網址不算搜尋；查詢字長得像 Email 不送；同一個搜尋框連續對同一組查詢字與平台只送一次。
+- 「加入直播」搜尋框出現搜尋結果時送 `view_search_results`（`search_term`、`result_count`、`platform`）。貼網址不算搜尋；查詢字長得像 Email（`@` 前面有字）或含斜線不送；搜尋沒查成不送；同一個搜尋框連續對同一組查詢字與平台只送一次。
 
 送出失敗都不送事件。除了 `search_term`，事件不帶使用者填寫的任何內容（名稱、說明、聯絡方式、問卷回答、網址）。
 

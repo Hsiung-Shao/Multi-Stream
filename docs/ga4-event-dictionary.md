@@ -27,7 +27,7 @@
 | `import_json` | 匯入收藏 JSON | — | — | 同上 |
 | `toggle_mute_all` | 全體靜音切換 | `is_muted` | — | 待補 |
 | `click_donation_cta` | 點擊贊助按鈕 | `location`, `payment_method` | ✓ | **待 dev 贊助 UI 上線後接** |
-| `view_search_results` | 「加入直播」搜尋框查到結果（沒有結果也送，`result_count` 是 0）。貼網址、查詢字像 Email、搜尋失敗不送；同一個搜尋框連續對同一組查詢字與平台只送一次 | `search_term`, `result_count`, `platform` (twitch/youtube) | ✓ | [useStreamSearch.ts](../src/components/Navigation/useStreamSearch.ts) |
+| `view_search_results` | 「加入直播」搜尋框查到結果（沒有結果也送，`result_count` 是 0）。不送的情況：貼網址或查詢字含斜線、`@` 前面有字（像 Email，打到一半也算；開頭是 `@` 的 YouTube 代稱照送）、搜尋沒查成（伺服器錯誤、逾時、網路錯誤）、結果回來時搜尋框已經不在。同一個搜尋框連續對同一組查詢字與平台只送一次 | `search_term`, `result_count`, `platform` (twitch/youtube) | ✓ | [useStreamSearch.ts](../src/components/Navigation/useStreamSearch.ts) |
 | `stream_start` | 加入新直播視窗 | `platform`, `is_first_stream` | ✓ | [useStreamStore.ts addStream](../src/store/useStreamStore.ts) |
 | `stream_milestone` | 觀看時間達到里程碑 | `milestone_minutes` (5/15/30/60) | — | [useStreamHeartbeat.ts](../src/hooks/useStreamHeartbeat.ts) |
 | `schedule_open_multi` | 開台週表勾選後按「在畫布同時觀看」 | `selected_count`, `added_count`, `tab` (live/upcoming/mixed), `scope` (all/favorites) | ✓ | [useScheduleSelection.ts](../src/features/schedule/useScheduleSelection.ts) |
@@ -59,6 +59,8 @@
 - 歌回頁與週表頁自己的篩選搜尋不送 `view_search_results`。
 - `view_search_results` 在使用者打字停超過 0.5 秒時就會搜尋，所以打到一半的字也會各送一次。
 - `song_play` 不帶歌曲代碼；每首歌的播放次數看站上的統計。
+- `song_play` 的「同一首 30 分鐘內只算一次」記在瀏覽器的 localStorage。localStorage 不能用時（被停用、容量滿），同一首隔一分鐘以上再聽滿會再送一次；站上的播放次數另有伺服器端的去重，不受影響。
+- 使用者改了查詢字、新的搜尋還沒開始（停不到 0.5 秒）時，上一個查詢字的結果若剛好回來，會顯示並送出。
 
 ## 帳號
 

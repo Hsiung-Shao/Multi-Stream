@@ -9,7 +9,7 @@
 - 資料回報：`report_submit`，`kind` 是回報的種類（`vtuber_info`、`stream`、`roster`、`missing_vtuber`）。
 - 歌回時間軸：`song_submit`，`kind` 是 `new`（新歌回）或 `revision`（修正既有歌回），`song_count` 是這次送出的片段數。
 
-送出失敗（伺服器拒絕、逾時、網路錯誤、使用者取消）SHALL NOT 送出事件。事件 SHALL NOT 帶使用者填寫的內容：名稱、說明、備註、聯絡方式、網址都不帶。
+送出失敗（伺服器拒絕、逾時、網路錯誤、使用者取消，或回應不是伺服器的成功回應）SHALL NOT 送出事件。事件 SHALL NOT 帶使用者填寫的內容：名稱、說明、備註、聯絡方式、網址都不帶。
 
 #### Scenario: 回報送出成功
 
@@ -80,10 +80,11 @@
 
 「加入直播」搜尋框（動態島、首頁、空畫布、空視窗共用）查到結果時，網站 SHALL 送出 `view_search_results`：`search_term` 是查詢字，`result_count` 是結果筆數（沒有結果是 0），`platform` 是搜尋的平台（`twitch` 或 `youtube`）。
 
-- 輸入的是網址時不是搜尋，SHALL NOT 送出。
-- 查詢字長得像 Email 時 SHALL NOT 送出。
+- 輸入的是網址時不是搜尋，SHALL NOT 送出。搜尋框沒認出來而拿去搜尋的網址（含斜線的字，例如 `Twitch.tv/name`）也 SHALL NOT 送出。
+- 查詢字長得像 Email 時 SHALL NOT 送出：`@` 或全形 `＠` 前面有字就算，包含打到一半的。開頭是 `@` 的 YouTube 代稱照送。
 - 同一個搜尋框連續對同一組查詢字與平台查到結果，SHALL 只送一次。
-- 搜尋失敗，或結果回來時已經過期而沒有顯示（使用者已經換了查詢字重新搜尋、切了平台、清空了輸入），SHALL NOT 送出。
+- 搜尋沒查成（伺服器錯誤、逾時、網路錯誤）SHALL NOT 送出，即使畫面顯示成沒有結果；之後對同一個查詢字重搜成功 SHALL 送出。
+- 結果回來時已經過期而沒有顯示（使用者已經換了查詢字重新搜尋、切了平台、清空了輸入，或搜尋框已經離開畫面），SHALL NOT 送出。
 
 #### Scenario: 搜尋有結果
 
@@ -103,6 +104,21 @@
 #### Scenario: 查詢字像 Email
 
 - **WHEN** 使用者在搜尋框輸入 `someone@example.com`
+- **THEN** 不送 `view_search_results`
+
+#### Scenario: Email 打到一半
+
+- **WHEN** 使用者在搜尋框打到 `someone@exam` 就停下來
+- **THEN** 不送 `view_search_results`
+
+#### Scenario: 搜尋沒查成
+
+- **WHEN** 使用者在 YouTube 平台搜尋，伺服器回錯誤，畫面顯示沒有結果
+- **THEN** 不送 `view_search_results`
+
+#### Scenario: 結果回來時搜尋框已經不在
+
+- **WHEN** 使用者在週表的搜尋框輸入後，搜尋框在結果回來前被收起
 - **THEN** 不送 `view_search_results`
 
 #### Scenario: 同一個查詢字再按 Enter
