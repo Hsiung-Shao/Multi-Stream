@@ -171,7 +171,7 @@ async function withStack(outDir, fn) {
     }
 }
 
-async function newPage(browser, vite, { lang, signedIn, storage, viewport, clipboard, log, routeState = {} }) {
+async function newPage(browser, vite, { lang, signedIn, storage, viewport, clipboard, acceptLanguage, log, routeState = {} }) {
     const state = { lang, base: vite.base, log, ...routeState };
     const errors = [];
     // openPage 為每個分頁建一個獨立的 browser context 卻沒回傳 id：用開頁前後的差集取得（權限是 per-context 的）
@@ -187,6 +187,16 @@ async function newPage(browser, vite, { lang, signedIn, storage, viewport, clipb
         errors.push(ev.exceptionDetails?.exception?.description ?? ev.exceptionDetails?.text ?? 'unknown exception');
     }, page.sessionId);
     page.errors = errors;
+    // console 的文字輸出（mock 模式的 GA 事件會印在這裡）
+    page.consoleLines = [];
+    browser.cdp.on('Runtime.consoleAPICalled', (ev) => {
+        page.consoleLines.push(ev.args.map((a) => (a.value !== undefined ? String(a.value) : a.preview ? JSON.stringify(Object.fromEntries(a.preview.properties.map((p) => [p.name, p.value]))) : a.description ?? '')).join(' '));
+    }, page.sessionId);
+    // 瀏覽器語言：headless Chromium 預設跟著作業系統，journey 要驗「偏好」與「瀏覽器語言」不同時用 acceptLanguage 指定
+    if (acceptLanguage) {
+        const { userAgent } = await browser.cdp.send('Browser.getVersion');
+        await page.send('Emulation.setUserAgentOverride', { userAgent, acceptLanguage });
+    }
 
     // 導覽卡住（Page.navigate 一直沒回）時別無限等：底層的 goto 自己只在 load 事件沒來時有 30 秒保底
     const rawGoto = page.goto.bind(page);
@@ -274,7 +284,7 @@ async function runJourneys() {
             const log = (m) => logLines.push(m);
             // journey 可用 lang 固定語言（例：驗「英文網址」必須是英文，不管 --lang 是什麼）
             const jlang = journey.lang ?? lang;
-            const pageOpts = { lang: jlang, signedIn: !!journey.signedIn, storage: typeof journey.storage === 'function' ? journey.storage(jlang) : journey.storage, viewport: journey.viewport, clipboard: journey.clipboard, log };
+            const pageOpts = { lang: jlang, signedIn: !!journey.signedIn, storage: typeof journey.storage === 'function' ? journey.storage(jlang) : journey.storage, viewport: journey.viewport, clipboard: journey.clipboard, acceptLanguage: journey.acceptLanguage, log };
             console.log(`▶ ${id} — ${journey.desc}`);
             let ok = true;
             let error = null;

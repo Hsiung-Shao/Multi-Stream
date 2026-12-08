@@ -305,14 +305,16 @@ export const JOURNEYS = [
         feature: 'share-link',
         desc: '清單沒有任何合法項目：空畫布維持空白與搜尋框；原本有直播時照常問是否恢復',
         async run(ctx) {
-            const { page, url, act, expect, sleep } = ctx;
-            await act('[Scenario: 沒有任何合法項目] 在空的畫布狀態開啟 /canvas?streams=bad,xx:foo', () => page.goto(url('/canvas?streams=bad,xx:foo')));
+            const { page, url, act, expect, check, sleep } = ctx;
+            await act('[Scenario: 沒有任何合法項目] 在空的畫布狀態開啟 /canvas?streams=bad,xx:foo&utm_source=verify', () => page.goto(url('/canvas?streams=bad,xx:foo&utm_source=verify')));
             await expect('[Scenario: 沒有任何合法項目] 畫布顯示空畫布的搜尋框', centerSearchForm);
             await sleep(1500);
             await expect('[Scenario: 沒有任何合法項目] 畫布維持空白（沒有任何播放器 iframe）', () => (document.querySelectorAll('iframe[src*="player.twitch.tv"]').length === 0 ? { players: 0, search: location.search } : null));
 
             const cleanCanvasPath = ctx.lang === 'zh-TW' ? '/zh-TW/canvas' : '/canvas';
             await expect(`[Scenario: 沒有任何合法項目時網址換回乾淨路徑] 網址列路徑是 ${cleanCanvasPath}、沒有查詢參數`, (want) => (location.pathname === want && location.search === '' ? { pathname: location.pathname, search: location.search } : null), { args: [cleanCanvasPath] });
+
+            await check('[不變的行為] GA 的 page_view 仍帶原始網址（utm_source 還在）', () => page.consoleLines.find((l) => l.includes('page_view') && l.includes('utm_source=verify')) ?? null);
 
             // 第二個 Scenario 需要「原本的畫布上有直播」：用搜尋框加入 night_radio（使用者路徑），再開一次沒有合法項目的連結
             await addChannelViaSearch(ctx, 'night_radio', '[Scenario: 沒有任何合法項目時不影響原本的畫布] 前置');
@@ -321,6 +323,7 @@ export const JOURNEYS = [
                 const d = document.querySelector('[role=alertdialog], [role=dialog]:not([aria-labelledby=room-prompt-title])');
                 return d ? { title: d.querySelector('h1, h2, h3')?.innerText.trim() || null, players: document.querySelectorAll('iframe[src*="player.twitch.tv"]').length } : null;
             });
+            await expect(`[Scenario: 沒有任何合法項目時網址換回乾淨路徑] 原本有直播時網址列一樣是 ${cleanCanvasPath}、沒有查詢參數`, (want) => (location.pathname === want && location.search === '' ? { pathname: location.pathname, search: location.search } : null), { args: [cleanCanvasPath] });
         },
     },
     {
@@ -362,11 +365,26 @@ export const JOURNEYS = [
         },
     },
     {
+        id: 'share-link-recipient-language-en',
+        feature: 'share-link',
+        lang: 'en',
+        // 反過來：偏好英文、瀏覽器語言是繁中
+        acceptLanguage: 'zh-TW',
+        desc: '偏好英文的收件人（瀏覽器語言繁中）開無前綴的分享連結：網址維持 /canvas、頁面是英文',
+        async run({ page, base, act, expect }) {
+            await act('[Scenario: 偏好英文的收件人開啟連結] 開啟 /canvas?streams=tw:demo_channel（語言偏好英文、瀏覽器語言繁中）', () => page.goto(`${base}/canvas?streams=tw:demo_channel`));
+            await expect('[Scenario: 偏好英文的收件人開啟連結] 畫布出現 demo_channel 的播放器', playersMatch, { args: [['demo_channel'], true] });
+            await expect('[Scenario: 偏好英文的收件人開啟連結] 網址列是 /canvas、沒有查詢參數', () => (location.pathname === '/canvas' && location.search === '' ? { pathname: location.pathname } : null));
+            await expect('[Scenario: 偏好英文的收件人開啟連結] 頁面語言是英文', () => (document.documentElement.lang.toLowerCase().startsWith('en') ? { htmlLang: document.documentElement.lang } : null));
+        },
+    },
+    {
         id: 'share-link-recipient-language',
         feature: 'share-link',
         lang: 'en',
-        // 收件人的語言偏好是繁中（localStorage），開的是不帶前綴的連結
+        // 收件人的語言偏好是繁中（localStorage），瀏覽器語言是英文：偏好沒被讀到的話會變成英文，這條才擋得住
         storage: { i18nextLng: 'zh-TW' },
+        acceptLanguage: 'en-US',
         desc: '偏好繁中的收件人開無前綴的分享連結：播放器出現、網址換成 /zh-TW/canvas、頁面是繁中',
         async run({ page, base, act, expect }) {
             await act('[Scenario: 偏好繁中的收件人開啟連結] 開啟 /canvas?streams=tw:demo_channel（語言偏好繁中）', () => page.goto(`${base}/canvas?streams=tw:demo_channel`));

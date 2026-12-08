@@ -67,7 +67,7 @@ node .claude/skills/verify/verify.mjs probe <route> [--lang=] [--signedIn] [--wa
   - `waitForPrompt({ timeout })`：等 `window.prompt`（或 alert／confirm）跳出，關掉它，回傳 `{ type, message, defaultPrompt }`，逾時回 `null`。只接得到它等待期間（或 `actTakingPrompt` 執行期間）跳出的對話框，更早跳出的已被當成預期外的關掉。
   - `actTakingPrompt(說明, fn)`：執行「會跳 prompt 的使用者動作」，等 prompt 出現並關掉，回傳同上。prompt 開著時頁面與滑鼠事件都會卡住，所以預期會跳 prompt 的動作用它，不要用 `act`（用 `act` 會被當成預期外的對話框而失敗）。
   - `fresh()`：再開一個全新的分頁（新的 browser context、同樣的起始狀態），回傳綁在它身上的 ctx，用來驗「在全新瀏覽器狀態開啟這條連結」。
-  - journey 欄位 `clipboard: 'allow' | 'deny'`：harness 對該分頁的 browser context 設定剪貼簿權限（允許用 `Browser.grantPermissions`，拒絕用 `Browser.setPermission`）；沒宣告就是瀏覽器預設。`lang`：固定這條 journey 的語言，不受 `--lang` 影響。`timeout`：這條 journey 的整體毫秒上限（預設 120000）。
+  - journey 欄位 `clipboard: 'allow' | 'deny'`：harness 對該分頁的 browser context 設定剪貼簿權限（允許用 `Browser.grantPermissions`，拒絕用 `Browser.setPermission`）；沒宣告就是瀏覽器預設。`lang`：固定這條 journey 的語言，不受 `--lang` 影響。`acceptLanguage`：指定瀏覽器語言（`navigator.language`），不指定就跟著作業系統。`page.consoleLines`：該分頁 console 印出的每一行（mock 模式的 GA 事件在這裡）。`timeout`：這條 journey 的整體毫秒上限（預設 120000）。
 - 新 Scenario 的驗證＝在 `journeys.mjs` 加一條（或在既有的加步驟），並更新對應的 feature 檔。走使用者的路（點擊、輸入、導覽），不要 `import('/src/store/…')` 去呼叫 setter。
 - 穩定的把手：`[data-island-fn="add|layout|media|fav|save|share|screen|clear|help|home|settings"]`（動態島按鈕）、`[data-tour="island-search"]`（動態島搜尋框；動態島平常收在畫面下緣，要先把滑鼠移到視窗最下緣中間 x≈720、y≈897，等按鈕高度大於 0）、`[data-sonner-toast][data-type=success|error]`（提示訊息，文字隨語言變）、`#account [data-slot=account-signed-out]`（設定頁帳號區）、`[role=dialog]`／`[role=alertdialog]`、路由路徑。文字會隨語言變，不要拿來當選擇器。
 - 假資料來自 `scripts/capture-tutorial-mocks.mjs`：虛構實況主 `mira-demo`（Mira Demo）、Twitch 頻道 `demo_channel` 的假播放器與假聊天室、`--signedIn` 的假登入帳號。要新的假回應就加在那個檔案的 `apiMock`／`supabaseMock`。
