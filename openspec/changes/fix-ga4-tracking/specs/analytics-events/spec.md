@@ -22,7 +22,11 @@
 
 ### Requirement: 閒置超過 30 分鐘後的工作階段有 page_view
 
-距離上一個送出的事件超過 30 分鐘時，網站 SHALL 在下一個事件之前先送一個目前頁面的 `page_view`。只在離開分頁時才送的事件（`session_pause`、`session_end`、`web_vitals`）在這個情況下 SHALL NOT 送出，也 SHALL NOT 補 `page_view`。30 分鐘內的事件 SHALL 照常送出、不補 `page_view`。
+距離上一個送出的事件超過 30 分鐘時，網站 SHALL 在下一個事件之前先送一個目前頁面的 `page_view`。「上一個送出的事件」SHALL 以同一個瀏覽器的所有分頁計算：別的分頁在 30 分鐘內送過事件時，這個分頁的事件 SHALL 照常送出、不補 `page_view`。
+
+只在離開分頁時才送的事件（`session_pause`、`session_end`，以及分頁已經隱藏時回報的 `web_vitals`）在超過 30 分鐘的情況下 SHALL NOT 送出，也 SHALL NOT 補 `page_view`。分頁還看得到時回報的 `web_vitals`（LCP 在第一次點擊或按鍵時定案）SHALL 比照一般事件。使用者關閉追蹤時送的 `tracking_disabled` SHALL 照常送出，但 SHALL NOT 補 `page_view`。
+
+30 分鐘內的事件 SHALL 照常送出、不補 `page_view`。
 
 #### Scenario: 閒置後回來操作
 

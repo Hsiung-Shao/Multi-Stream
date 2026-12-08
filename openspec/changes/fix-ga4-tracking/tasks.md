@@ -8,6 +8,7 @@
 - [x] 2.1 `source` 改 `entry_point`、`schedule_filter_change` 的 `value` 改 `filter_value`（`src/utils/analytics.ts`）
 - [x] 2.2 `page_view` 的 `page_path` 只送路徑
 - [x] 2.3 閒置超過 30 分鐘：補 `page_view`；離開類事件不送
+- [x] 2.6 依 interrogate 的發現修正：閒置時間跨分頁計算、分頁看得到時的 `web_vitals`（LCP）照送、`tracking_disabled` 不補 `page_view`
 - [x] 2.4 INP 超過 60 秒不回報（`src/utils/webVitals.ts`；沒有 Scenario，由單元測試涵蓋：瀏覽器裡做不出休眠造成的假數值）
 - [x] 2.5 加入收藏成功送 `add_favorite`（`src/features/favorites/FavoritesService.ts`）
 
@@ -19,6 +20,7 @@
 - [x] 3.4 verify journey `analytics-add-favorite`：Scenario「把畫布上的直播加入收藏」
 - [x] 3.5 `run all` 兩種語言、`npm run build`、`npm run test -- --run`
 - [x] 3.6 `filter_value` 只有單元測試：週表總覽在第 1 層的假資料下是 404，走不到篩選器
+- [x] 3.7 跨分頁、LCP、`tracking_disabled` 只有單元測試（`tests/utils/analyticsHygiene.test.ts`）：harness 的每個分頁是獨立的 browser context，不共用 localStorage
 
 ## 4. 文件
 

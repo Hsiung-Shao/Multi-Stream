@@ -10,6 +10,7 @@
 - `analytics-add-favorite` 加入收藏送 `add_favorite`。
 - `analytics-filter-value` 週表篩選的值放 `filter_value`。尚無 journey（見 Gotchas）。
 - `analytics-inp-guard` INP 超過 60 秒不回報。尚無 journey（見 Gotchas）。
+- `analytics-multi-tab` 閒置時間跨分頁計算（別的分頁有事件就不算閒置）。尚無 journey（見 Gotchas）。
 
 ## How to get to it (user POV)
 
@@ -30,14 +31,15 @@ Preconditions:
 - **保留字。** 開 `/canvas`，按 `[role=dialog][aria-labelledby=room-prompt-title] button:last-of-type`。console 有 `canvas_shell_switch {"from":"original","to":"room","entry_point":"prompt"}`，所有事件都沒有 `"source":`。
 - **page_path。** 開 `/canvas?streams=bad&utm_source=verify`。第一個 `page_view` 的 `page_path` 是 `/zh-TW/canvas`（英文是 `/canvas`），`page_location` 帶 `utm_source=verify`。
 - **閒置後回來。** 加入 `demo_channel`，用 `advanceClock(page, 31)` 把 `Date.now` 往後撥 31 分鐘，按分享。`copy_link` 之前多一個 `page_view`。
-- **離開。** `recordLeaveLog(page)` 之後整頁換到 `/`，`leaveLog(page)` 含 `session_end`。再撥 31 分鐘、換到 `/faq`，`leaveLog` 是空的。
+- **離開。** `recordLeaveLog(page)` 之後整頁換到 `/`，`leaveLog(page)` 含 `session_end`。再撥 62 分鐘、換到 `/faq`，`leaveLog` 是空的。
 - **加入收藏。** 加入 `demo_channel`，按 `[data-island-fn="save"]`。console 有 `add_favorite {"platform":"twitch"}`。
 
 ## Gotchas
 
-- 30 分鐘是用改寫 `Date.now` 模擬的，不是真的等。換頁後改寫失效，要重撥。
+- 30 分鐘是用改寫 `Date.now` 模擬的，不是真的等。換頁後改寫失效，要重撥。上一個事件的時間記在 localStorage（`ga_last_event_at`），是撥快時記的，所以換頁後要撥得比上一次多 31 分鐘（31 → 62）。
+- `ctx.fresh()` 開的分頁是獨立的 browser context，不共用 localStorage，做不出「同一個瀏覽器的兩個分頁」；跨分頁只有單元測試（`tests/utils/analyticsHygiene.test.ts`）。
 - 離開頁面那一刻印的 console 進不了 `page.consoleLines`（CDP 來不及送），要用 `recordLeaveLog`／`leaveLog` 經 sessionStorage 讀。
 - 離開畫布時除了 `session_end` 還會有 `session_pause` 與兩個 `web_vitals`（CLS、INP 在分頁轉到背景時回報）。
 - 週表總覽（`/schedule`）在第 1 層的假資料下是 404，走不到篩選器，`filter_value` 只有單元測試（`tests/utils/analyticsHygiene.test.ts`）。
-- INP 的假數值來自電腦休眠，瀏覽器裡做不出來，只有單元測試（`tests/utils/webVitals.test.ts`）。
+- INP 的假數值來自電腦休眠，瀏覽器裡做不出來，只有單元測試（`tests/utils/webVitals.test.ts`、`tests/utils/webVitalsBeacon.test.ts`）。
 - GA4 實際怎麼歸類工作階段只能在正式站的報表看，這裡驗的是網站送出什麼。

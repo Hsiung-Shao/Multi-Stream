@@ -493,7 +493,7 @@ export const JOURNEYS = [
             });
             await check('[Scenario: 從提示切換到新版畫布] 這段操作送出的事件都沒有 source、medium、campaign 參數', () => {
                 const events = page.consoleLines.filter((l) => l.startsWith('[GA4 Mock] event '));
-                const bad = events.filter((l) => /"(source|medium|campaign)":/.test(l));
+                const bad = events.filter((l) => /"(source|medium|campaign|term|content)":/.test(l));
                 if (bad.length) throw new Error(bad.join('\n'));
                 return `${events.length} 個事件`;
             });
@@ -548,9 +548,10 @@ export const JOURNEYS = [
                 return log.includes('session_end') ? log : null;
             });
 
-            await act('[Scenario: 閒置後直接離開] 時鐘往後撥 31 分鐘，再換到 /faq（整頁載入）', async () => {
+            // 上一個事件的時間記在 localStorage，是畫布那一頁撥快 31 分鐘時記的；換頁後時鐘回到真實時間，所以這裡要撥 62 分鐘
+            await act('[Scenario: 閒置後直接離開] 時鐘再往後撥 31 分鐘，再換到 /faq（整頁載入）', async () => {
                 await sleep(1500);
-                await advanceClock(page, 31);
+                await advanceClock(page, 62);
                 await recordLeaveLog(page);
                 await page.goto(url('/faq'));
             });

@@ -34,11 +34,11 @@ const pendingEvents: Array<[string, Record<string, unknown>]> = [];
 const MAX_PENDING_EVENTS = 50;
 /** GA4 的工作階段在 30 分鐘沒有事件後結束，之後的第一個事件會開新的工作階段 */
 const SESSION_TIMEOUT_MS = 30 * 60_000;
-/**
- * 分頁轉到背景或關閉時才送的事件（web_vitals 的 CLS、INP 在轉到背景時回報）。
- * 工作階段過期後才送，只會開出一個沒有人在看的工作階段，所以不送。
- */
-const LEAVING_EVENTS = new Set(['session_pause', 'session_end', 'web_vitals']);
+/** 分頁轉到背景或關閉時才送的事件。工作階段過期後才送，只會開出一個沒有人在看的工作階段 */
+const LEAVING_EVENTS = new Set(['session_pause', 'session_end']);
+/** GA4 的工作階段是整個瀏覽器共用的，所以「上一個事件的時間」也要跨分頁共用 */
+const LAST_EVENT_AT_KEY = 'ga_last_event_at';
+/** 這個分頁上一個事件的時間；0 表示還沒送過（進站的第一個事件不補 page_view） */
 let lastEventAt = 0;
 
 // ===== Cookie 同意 =====
@@ -204,6 +204,18 @@ export const initGA = async (): Promise<void> => {
 
 // ===== 事件送出（核心） =====
 
+const lastEventInAnyTab = (): number => {
+    try {
+        return Math.max(lastEventAt, Number(localStorage.getItem(LAST_EVENT_AT_KEY)) || 0);
+    } catch {
+        return lastEventAt;
+    }
+};
+
+/** web_vitals：CLS、INP 在分頁轉到背景時回報；LCP 在第一次點擊或按鍵時就定案，那時使用者還在 */
+const isLeavingEvent = (eventName: string): boolean =>
+    LEAVING_EVENTS.has(eventName) || (eventName === 'web_vitals' && document.visibilityState === 'hidden');
+
 /**
  * 送 GA4 event。所有 helper 最終都走這裡。
  * 內部環境 → console.info；正式環境 → window.gtag
@@ -228,10 +240,16 @@ const sendEvent = (eventName: string, params?: Record<string, unknown>): void =>
     // 分頁放在背景或電腦休眠超過 30 分鐘後，GA4 會把下一個事件算成新的工作階段。
     // 新工作階段沒有 page_view 的話，到達網頁是 (not set)、瀏覽數是 0，所以先補一個。
     const now = Date.now();
-    const sessionExpired = lastEventAt > 0 && now - lastEventAt > SESSION_TIMEOUT_MS;
-    if (sessionExpired && LEAVING_EVENTS.has(eventName)) return;
+    const sessionExpired = lastEventAt > 0 && now - lastEventInAnyTab() > SESSION_TIMEOUT_MS;
+    if (sessionExpired && isLeavingEvent(eventName)) return;
     lastEventAt = now;
-    if (sessionExpired && eventName !== 'page_view') logPageView();
+    try {
+        localStorage.setItem(LAST_EVENT_AT_KEY, String(now));
+    } catch {
+        // 存不了就只看這個分頁
+    }
+    // tracking_disabled 是使用者關掉追蹤的那一下，不替它多送一個瀏覽
+    if (sessionExpired && eventName !== 'page_view' && eventName !== 'tracking_disabled') logPageView();
 
     if (mode === 'mock') {
         console.info('[GA4 Mock]', 'event', eventName, params);

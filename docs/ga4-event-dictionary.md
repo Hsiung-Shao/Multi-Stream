@@ -21,7 +21,7 @@
 | `change_chat_layout` | 切換聊天室位置 | `chat_position` | — | 待補 |
 | `add_favorite` | 收藏成功加入一筆（批次匯入每筆各送一次） | `platform` | — | [FavoritesService.ts](../src/features/favorites/FavoritesService.ts) |
 | `remove_favorite` | 移除收藏 | `platform`, `channel_name` | — | [FavoritesManagerMain.tsx remove](../src/features/favorites/components/FavoritesManagerMain.tsx) — 待從 logEvent 遷移 |
-| `batch_import` | 批量匯入收藏 | `import_count`, `entry_point` | ✓ | [BatchImportSection.tsx](../src/features/favorites/components/BatchImportSection.tsx) — 待從 logEvent 遷移 |
+| `batch_import` | 批量匯入收藏 | 現況經 `logEvent`：`event_category`, `event_label`, `value`（筆數）；遷移到 `track.batchImport` 後是 `import_count`, `entry_point` | ✓ | [BatchImportSection.tsx](../src/features/favorites/components/BatchImportSection.tsx) — 待從 logEvent 遷移 |
 | `twitch_import` | Twitch 追隨頻道匯入 | `import_count` | — | **dev only** — main 沒此功能 |
 | `export_json` | 匯出收藏 JSON | — | — | [BackupSection.tsx](../src/features/favorites/components/BackupSection.tsx) — 待從 logEvent 遷移 |
 | `import_json` | 匯入收藏 JSON | — | — | 同上 |

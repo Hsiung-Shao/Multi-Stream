@@ -13,7 +13,7 @@
 
 - 事件參數改名：`source` 改成 `entry_point`（`canvas_shell_switch`、`schedule_watch`、`song_playlist_create`、`batch_import`、`tracking_disabled`），`schedule_filter_change` 的 `value` 改成 `filter_value`。**BREAKING（報表）**：GA4 後台要另外註冊新的自訂維度，舊維度 `source` 的歷史資料不會搬過去。
 - `page_view` 的 `page_path` 只送路徑。
-- 距離上一個事件超過 30 分鐘時，先補一個 `page_view` 再送事件；只在離開分頁時才送的事件（`session_pause`、`session_end`、`web_vitals`）這時不送。
+- 距離上一個事件超過 30 分鐘時，先補一個 `page_view` 再送事件；只在離開分頁時才送的事件（`session_pause`、`session_end`、分頁隱藏時回報的 `web_vitals`）這時不送。「上一個事件」跨分頁計算（時間記在 localStorage 的 `ga_last_event_at`，只有送得出事件時才寫）。
 - INP 超過 60 秒視為假數值，GA4 與匿名回報（`/api/vitals`）都不送。
 - 加入收藏成功時送 `add_favorite`，只帶 `platform`。批次匯入與 Twitch 匯入每加入一筆也會送一次。
 
@@ -33,5 +33,6 @@
 
 - `src/utils/analytics.ts`、`src/utils/webVitals.ts`、`src/features/favorites/FavoritesService.ts`。`track.*` 的函式簽名只有 `addFavorite` 少一個參數（原本沒有呼叫端）。
 - GA4 後台：註冊 `entry_point`、`filter_value` 等自訂維度（另外處理，不在程式內）。
+- 新增 localStorage key `ga_last_event_at`（上一個 GA 事件的時間）。沒列進 `versionCheck` 的保留清單：發版時被清掉只會讓下一個事件不補 `page_view`。
 - 補 `page_view` 的判斷只看網站自己送的事件。GA4 加強型評估自己送的事件（例如背景分頁裡 YouTube 播放器的 `video_progress`）也會延長工作階段，這時使用者回來會多一個 `page_view`。
 - `docs/ga4-event-dictionary.md` 跟著改參數名稱。
