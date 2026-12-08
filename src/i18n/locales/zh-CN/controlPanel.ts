@@ -31,8 +31,6 @@ const controlPanel = {
   'masterVolume': '总音量',
   'masterVolumeValue': '总音量数值',
   'streamVolumeValue': '#{{index}} {{name}} 音量数值',
-  'actualVolume': '实际 {{value}}%',
-  'playerMinVolumeHint': '播放器最低只能设 1%，小于 1 的音量实际会播 1%；数字仍会保留，拉高总音量时按比例放大',
   'masterVolumeDoubleClickHint': '双击此处可解除所有直播的单独静音',
   'muteAll': '全部静音',
   'unmuteAll': '解除静音',

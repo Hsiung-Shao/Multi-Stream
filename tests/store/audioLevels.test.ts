@@ -112,15 +112,16 @@ describe('每路不可比總音量大聲（套用其他裝置的布局等）', (
 });
 
 describe('顯示與輸入', () => {
-    it('小於 1 顯示一位小數，有聲音至少 0.1；其餘整數', () => {
-        expect(formatLevel(0.4)).toBe('0.4');
-        expect(formatLevel(0.02)).toBe('0.1');
+    it('顯示跟播放器一樣：整數，有聲音至少 1（存的 0.4 顯示 1）', () => {
+        expect(formatLevel(0.4)).toBe('1');
+        expect(formatLevel(0.02)).toBe('1');
         expect(formatLevel(0)).toBe('0');
         expect(formatLevel(16.8)).toBe('17');
     });
 
-    it('輸入：0.43→0.4、2.6→3、150→100、abc→null', () => {
-        expect(parseLevelInput('0.43')).toBe(0.4);
+    it('輸入：0.4→1（不會變靜音）、0→0、2.6→3、150→100、abc→null', () => {
+        expect(parseLevelInput('0.4')).toBe(1);
+        expect(parseLevelInput('0')).toBe(0);
         expect(parseLevelInput('2.6')).toBe(3);
         expect(parseLevelInput('150')).toBe(100);
         expect(parseLevelInput('abc')).toBeNull();

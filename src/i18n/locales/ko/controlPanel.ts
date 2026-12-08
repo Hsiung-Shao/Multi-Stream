@@ -31,8 +31,6 @@ const controlPanel = {
   'masterVolume': '마스터 볼륨',
   'masterVolumeValue': '마스터 볼륨 값',
   'streamVolumeValue': '#{{index}} {{name}} 볼륨 값',
-  'actualVolume': '실제 {{value}}%',
-  'playerMinVolumeHint': '플레이어는 1% 미만으로 설정할 수 없어 1 미만의 볼륨은 실제로 1%로 재생됩니다. 숫자는 유지되며 마스터 볼륨을 올리면 비율대로 커집니다',
   'masterVolumeDoubleClickHint': '더블클릭하면 모든 스트림의 개별 음소거가 해제됩니다',
   'muteAll': '모두 음소거',
   'unmuteAll': '음소거 해제',

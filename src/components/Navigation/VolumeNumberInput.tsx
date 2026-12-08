@@ -1,8 +1,8 @@
 /** 音量數字輸入：跟滑桿並存，打數字按 Enter 或離開輸入框套用，Esc 還原（站上留言要求「推拉跟輸入兩種」）。
- * 小於 1 顯示並接受一位小數（0.4），其餘整數 */
+ * 顯示與輸入都是整數 %，跟播放器上的一樣（有聲音至少 1） */
 import { useEffect, useRef, useState } from 'react';
 import { cn } from '../ui/utils';
-import { formatLevel, parseLevelInput } from '../../utils/audioLevels';
+import { formatLevel, parseLevelInput, playerVolume } from '../../utils/audioLevels';
 
 export function VolumeNumberInput({ value, onCommit, label, dimmed, className }: {
     value: number;
@@ -31,7 +31,7 @@ export function VolumeNumberInput({ value, onCommit, label, dimmed, className }:
         <span className={cn('inline-flex items-center', dimmed && 'opacity-50')}>
             <input
                 type="text"
-                inputMode="decimal"
+                inputMode="numeric"
                 aria-label={label}
                 value={draft}
                 onChange={e => setDraft(e.target.value)}
@@ -50,7 +50,8 @@ export function VolumeNumberInput({ value, onCommit, label, dimmed, className }:
                     }
                     else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
                         e.preventDefault();
-                        const v = parseLevelInput(String(Math.max(0, Math.min(100, value + (e.key === 'ArrowUp' ? 1 : -1))))) ?? 0;
+                        // 以顯示的整數為準加減（存的 0.4 顯示 1，按上要變 2）
+                        const v = playerVolume(Math.max(0, Math.min(100, playerVolume(value) + (e.key === 'ArrowUp' ? 1 : -1))));
                         if (v !== value) onCommit(v);
                     }
                 }}

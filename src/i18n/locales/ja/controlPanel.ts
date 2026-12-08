@@ -31,8 +31,6 @@ const controlPanel = {
   'masterVolume': 'マスターボリューム',
   'masterVolumeValue': 'マスターボリュームの値',
   'streamVolumeValue': '#{{index}} {{name}} のボリューム値',
-  'actualVolume': '実際 {{value}}%',
-  'playerMinVolumeHint': 'プレイヤーは 1% 未満に設定できないため、1 未満の音量は実際には 1% で再生されます。数値は保持され、マスター音量を上げると比例して大きくなります',
   'masterVolumeDoubleClickHint': 'ダブルクリックで個別ミュートをすべて解除',
   'muteAll': 'すべてミュート',
   'unmuteAll': 'ミュート解除',

@@ -50,23 +50,14 @@ describe('StreamListItem 小數與 YouTube 下限', () => {
         />
     );
 
-    it('實際音量 0.4 → 數字框顯示 0.4', () => {
-        renderStream({ level: 0.4 });
-        expect(volumeInput().value).toBe('0.4');
-    });
-
-    it('舊資料推桿 2、總音量 20 → 換算顯示 0.4', () => {
-        renderStream({ volume: 2 });
-        expect(volumeInput().value).toBe('0.4');
-    });
-
-    it('小於 1（Twitch、YouTube 都一樣）：註明實際 1%', () => {
+    it('實際音量 0.4 → 數字框顯示 1（跟播放器一樣），不另外註明', () => {
         renderStream({ level: 0.4, platform: 'youtube' });
-        expect(screen.getByText('controlPanel:actualVolume:1')).toBeTruthy();
+        expect(volumeInput().value).toBe('1');
+        expect(screen.queryByText(/actualVolume/)).toBeNull();
     });
 
-    it('1 以上不註明', () => {
-        renderStream({ level: 3 });
-        expect(screen.queryByText('controlPanel:actualVolume:1')).toBeNull();
+    it('舊資料推桿 80、總音量 20 → 換算顯示 16', () => {
+        renderStream({ volume: 80 });
+        expect(volumeInput().value).toBe('16');
     });
 });
