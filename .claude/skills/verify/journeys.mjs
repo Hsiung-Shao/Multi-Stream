@@ -68,6 +68,29 @@ async function clickShare(ctx, label = '按動態島的「分享畫布」') {
     });
 }
 
+/** mock 模式印在 console 的 GA 事件（`[GA4 Mock] event <名稱> {參數}`）：回傳該事件的每一行 */
+const gaLines = (page, name) => page.consoleLines.filter((l) => l.startsWith('[GA4 Mock] event ') && l.split(' ')[3] === name);
+
+/**
+ * 記下頁面之後印出的 GA 事件，換頁後用 leaveLog 讀回來。
+ * 離開頁面那一刻（pagehide）印的 console，CDP 來不及送到 page.consoleLines，所以另外寫進 sessionStorage。
+ */
+const recordLeaveLog = (page) => page.eval(() => {
+    sessionStorage.removeItem('verify_leave_log');
+    const info = console.info.bind(console);
+    console.info = (...args) => {
+        if (args[0] === '[GA4 Mock]') sessionStorage.setItem('verify_leave_log', `${sessionStorage.getItem('verify_leave_log') ?? ''}${args[2]}\n`);
+        info(...args);
+    };
+});
+const leaveLog = async (page) => ((await page.eval(() => sessionStorage.getItem('verify_leave_log'))) ?? '').split('\n').filter(Boolean);
+
+/** 把頁面的時鐘往後撥（模擬分頁放了一段時間；只影響 Date.now，換頁後失效） */
+const advanceClock = (page, minutes) => page.eval((ms) => {
+    const real = Date.now.bind(Date);
+    Date.now = () => real() + ms;
+}, minutes * 60_000);
+
 /** check 用：剪貼簿內容要等於 want；不等時丟錯，讓逾時訊息帶出實際內容（不是只有 null） */
 const clipboardIs = (ctx, want) => async () => {
     const got = await ctx.readClipboard();
@@ -450,6 +473,114 @@ export const JOURNEYS = [
             await showIsland(page, ctx.sleep, 'share');
             const dialog = await actTakingPrompt('[Scenario: 剪貼簿權限被拒] 按動態島的「分享畫布」', () => page.clickEl('[data-island-fn="share"]'));
             await check(`[Scenario: 剪貼簿權限被拒] 跳出瀏覽器的輸入對話框（prompt），預填內容是 ${want}`, async () => (dialog.type === 'prompt' && dialog.defaultPrompt === want ? dialog : null));
+        },
+    },
+    {
+        id: 'analytics-reserved-params',
+        feature: 'analytics',
+        desc: 'GA 事件參數不撞保留字：換畫布外殼用 entry_point，整段沒有任何事件帶 source',
+        async run(ctx) {
+            const { page, url, act, expect, check } = ctx;
+            const prompt = '[role=dialog][aria-labelledby=room-prompt-title]';
+            await act('[Scenario: 從提示切換到新版畫布] 開啟 /canvas', () => page.goto(url('/canvas')));
+            await expect('[Scenario: 從提示切換到新版畫布] 出現「試試新版畫布」提示', (sel) => !!document.querySelector(sel), { args: [prompt] });
+            await act('[Scenario: 從提示切換到新版畫布] 按提示裡的切換按鈕', () => page.clickEl(`${prompt} button:last-of-type`));
+            await check('[Scenario: 從提示切換到新版畫布] canvas_shell_switch 帶 entry_point: prompt', () => {
+                const line = gaLines(page, 'canvas_shell_switch').at(-1);
+                if (!line) return null;
+                if (!line.includes('"entry_point":"prompt"') || !line.includes('"to":"room"')) throw new Error(line);
+                return line;
+            });
+            await check('[Scenario: 從提示切換到新版畫布] 這段操作送出的事件都沒有 source、medium、campaign 參數', () => {
+                const events = page.consoleLines.filter((l) => l.startsWith('[GA4 Mock] event '));
+                const bad = events.filter((l) => /"(source|medium|campaign)":/.test(l));
+                if (bad.length) throw new Error(bad.join('\n'));
+                return `${events.length} 個事件`;
+            });
+        },
+    },
+    {
+        id: 'analytics-page-path',
+        feature: 'analytics',
+        desc: 'page_view 的 page_path 不含查詢字串，page_location 保留完整網址',
+        async run(ctx) {
+            const { page, url, act, expect, check } = ctx;
+            await act('[Scenario: 帶查詢字串的網址] 開啟 /canvas?streams=bad&utm_source=verify', () => page.goto(url('/canvas?streams=bad&utm_source=verify')));
+            await expect('畫布顯示空畫布的搜尋框', centerSearchForm);
+            const path = ctx.lang === 'zh-TW' ? '/zh-TW/canvas' : '/canvas';
+            await check(`[Scenario: 帶查詢字串的網址] page_view 的 page_path 是 ${path}，page_location 還帶著 utm_source=verify`, () => {
+                const line = gaLines(page, 'page_view')[0];
+                if (!line) return null;
+                if (!line.includes(`"page_path":"${path}"`) || !/"page_location":"[^"]*utm_source=verify/.test(line)) throw new Error(line);
+                return line;
+            });
+        },
+    },
+    {
+        id: 'analytics-session-revival',
+        feature: 'analytics',
+        clipboard: 'allow',
+        desc: '閒置超過 30 分鐘：回來後的第一個事件前補 page_view；正要離開的 session_end 不送',
+        async run(ctx) {
+            const { page, url, act, expect, check, sleep } = ctx;
+            await act('[Scenario: 閒置後回來操作] 開啟空畫布', () => page.goto(url('/canvas')));
+            await expect('空畫布中央有搜尋框', centerSearchForm);
+            await addChannelViaSearch(ctx, 'demo_channel', '[Scenario: 閒置後回來操作] 前置');
+            const pageViewsBefore = gaLines(page, 'page_view').length;
+            await act('[Scenario: 閒置後回來操作] 時鐘往後撥 31 分鐘', () => advanceClock(page, 31));
+            await clickShare(ctx, '[Scenario: 閒置後回來操作] 按動態島的「分享畫布」');
+            await check('[Scenario: 閒置後回來操作] copy_link 之前多了一個 page_view', () => {
+                const lines = page.consoleLines;
+                const copy = lines.findIndex((l) => l.startsWith('[GA4 Mock] event copy_link'));
+                if (copy < 0) return null;
+                const views = gaLines(page, 'page_view');
+                if (views.length !== pageViewsBefore + 1) throw new Error(`page_view 共 ${views.length} 次，閒置前 ${pageViewsBefore} 次`);
+                if (lines.lastIndexOf(views.at(-1)) > copy) throw new Error('補的 page_view 排在 copy_link 之後');
+                return views.at(-1);
+            });
+
+            await act('[Scenario: 30 分鐘內離開] 沒有閒置，直接換到首頁（整頁載入）', async () => {
+                await recordLeaveLog(page);
+                await page.goto(url('/'));
+            });
+            await check('[Scenario: 30 分鐘內離開] 離開畫布時送出 session_end', async () => {
+                const log = await leaveLog(page);
+                return log.includes('session_end') ? log : null;
+            });
+
+            await act('[Scenario: 閒置後直接離開] 時鐘往後撥 31 分鐘，再換到 /faq（整頁載入）', async () => {
+                await sleep(1500);
+                await advanceClock(page, 31);
+                await recordLeaveLog(page);
+                await page.goto(url('/faq'));
+            });
+            await sleep(1500);
+            await check('[Scenario: 閒置後直接離開] 離開首頁時沒有送任何事件（沒有 session_end，也沒有補 page_view）', async () => {
+                const log = await leaveLog(page);
+                if (log.length) throw new Error(`離開時送了：${log.join(', ')}`);
+                return '沒有事件';
+            });
+        },
+    },
+    {
+        id: 'analytics-add-favorite',
+        feature: 'analytics',
+        desc: '加入收藏送出 add_favorite，只帶平台',
+        async run(ctx) {
+            const { page, url, act, expect, check } = ctx;
+            await act('[Scenario: 把畫布上的直播加入收藏] 開啟空畫布', () => page.goto(url('/canvas')));
+            await expect('空畫布中央有搜尋框', centerSearchForm);
+            await addChannelViaSearch(ctx, 'demo_channel', '[Scenario: 把畫布上的直播加入收藏] 前置');
+            await act('[Scenario: 把畫布上的直播加入收藏] 按動態島的一鍵收藏', async () => {
+                await showIsland(page, ctx.sleep, 'save');
+                await page.clickEl('[data-island-fn="save"]');
+            });
+            await check('[Scenario: 把畫布上的直播加入收藏] add_favorite 帶 platform: twitch，沒有頻道名稱', () => {
+                const line = gaLines(page, 'add_favorite').at(-1);
+                if (!line) return null;
+                if (!line.includes('"platform":"twitch"') || line.includes('demo_channel')) throw new Error(line);
+                return line;
+            });
         },
     },
 ];

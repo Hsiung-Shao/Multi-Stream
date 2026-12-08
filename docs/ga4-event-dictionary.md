@@ -19,9 +19,9 @@
 | `create_custom` | 新建自訂布局 | `stream_count` | — | [useStreamStore.ts createCustomLayout](../src/store/useStreamStore.ts) — 待補 |
 | `change_layout` | 切換布局類型 | `layout_type`, `stream_count` | — | 待補 |
 | `change_chat_layout` | 切換聊天室位置 | `chat_position` | — | 待補 |
-| `add_favorite` | 收藏單一頻道 | `platform`, `channel_name` | — | 待 dev 合併後接 |
+| `add_favorite` | 收藏成功加入一筆（批次匯入每筆各送一次） | `platform` | — | [FavoritesService.ts](../src/features/favorites/FavoritesService.ts) |
 | `remove_favorite` | 移除收藏 | `platform`, `channel_name` | — | [FavoritesManagerMain.tsx remove](../src/features/favorites/components/FavoritesManagerMain.tsx) — 待從 logEvent 遷移 |
-| `batch_import` | 批量匯入收藏 | `import_count`, `source` | ✓ | [BatchImportSection.tsx](../src/features/favorites/components/BatchImportSection.tsx) — 待從 logEvent 遷移 |
+| `batch_import` | 批量匯入收藏 | `import_count`, `entry_point` | ✓ | [BatchImportSection.tsx](../src/features/favorites/components/BatchImportSection.tsx) — 待從 logEvent 遷移 |
 | `twitch_import` | Twitch 追隨頻道匯入 | `import_count` | — | **dev only** — main 沒此功能 |
 | `export_json` | 匯出收藏 JSON | — | — | [BackupSection.tsx](../src/features/favorites/components/BackupSection.tsx) — 待從 logEvent 遷移 |
 | `import_json` | 匯入收藏 JSON | — | — | 同上 |
@@ -31,8 +31,8 @@
 | `stream_start` | 加入新直播視窗 | `platform`, `is_first_stream` | — | [useStreamStore.ts addStream](../src/store/useStreamStore.ts) |
 | `stream_milestone` | 觀看時間達到里程碑 | `milestone_minutes` (5/15/30/60) | — | [useStreamHeartbeat.ts](../src/hooks/useStreamHeartbeat.ts) |
 | `schedule_open_multi` | 開台週表勾選後按「在畫布同時觀看」 | `selected_count`, `added_count`, `tab` (live/upcoming/mixed), `scope` (all/favorites) | ✓ | [useScheduleSelection.ts](../src/features/schedule/useScheduleSelection.ts) |
-| `schedule_filter_change` | 開台週表切換篩選或日期 | `filter` (scope/nationality/group/platform/day), `value` | — | [ScheduleBoard.tsx](../src/features/schedule/ScheduleBoard.tsx) |
-| `schedule_watch` | 週表卡片按「觀看」單開一路 | `platform`, `status`, `source` (board/person), `result` (added/switched/full/failed) | — | [useWatchOnCanvas.ts](../src/features/schedule/useWatchOnCanvas.ts) |
+| `schedule_filter_change` | 開台週表切換篩選或日期 | `filter` (scope/nationality/group/platform/day), `filter_value` | — | [ScheduleBoard.tsx](../src/features/schedule/ScheduleBoard.tsx) |
+| `schedule_watch` | 週表卡片按「觀看」單開一路 | `platform`, `status`, `entry_point` (board/person), `result` (added/switched/full/failed) | — | [useWatchOnCanvas.ts](../src/features/schedule/useWatchOnCanvas.ts) |
 | `embed_copy` | 嵌入產生器按「複製網址」或「複製嵌入碼」 | `type` (url/code), `kind` (person/group), `theme`, `days`, `lang` | — | [EmbedScheduleDialog.tsx](../src/features/schedule/EmbedScheduleDialog.tsx) |
 | `embed_download` | 嵌入產生器下載週表圖 PNG | `kind` (person/group), `theme`, `days`, `lang` | — | [EmbedScheduleDialog.tsx](../src/features/schedule/EmbedScheduleDialog.tsx) |
 | `login` | Twitch OAuth 登入成功 | `method` (固定 `Twitch`) | ✓ | **dev only** — 經 `setUserIdFromTwitchId` 自動觸發 |
