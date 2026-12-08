@@ -25,14 +25,14 @@
 
 ## 5. 審查（/interrogate）後的修正
 
-- [ ] 5.1 harness：動作期間意外跳出 prompt／alert 時，關掉它並讓 journey 失敗（不能卡死）；每條 journey 加整體逾時；跑完強制結束行程
-- [ ] 5.2 journey：五台帶 `chat=1` 只顯示直播
-- [ ] 5.3 journey：ID 前後的空白被去掉
-- [ ] 5.4 journey：沒有任何合法項目時不影響原本的畫布（出現恢復對話框）
-- [ ] 5.5 journey：頻道名有大寫時連結裡是小寫
-- [ ] 5.6 `features/share-link.md` 更新成修正後的現況（over-limit 已通過、撞號已修、新 Scenario 的對照）
+- [x] 5.1 harness：動作期間意外跳出 prompt／alert 時，關掉它並讓 journey 失敗（不能卡死）；每條 journey 加整體逾時；跑完強制結束行程
+- [x] 5.2 journey：五台帶 `chat=1` 只顯示直播
+- [x] 5.3 journey：ID 前後的空白被去掉
+- [x] 5.4 journey：沒有任何合法項目時不影響原本的畫布（出現恢復對話框）
+- [x] 5.5 journey：頻道名有大寫時連結裡是小寫
+- [x] 5.6 `features/share-link.md` 更新成修正後的現況（over-limit 已通過、撞號已修、新 Scenario 的對照）
 
 ## 6. 收尾
 
-- [ ] 6.1 破壞對照：暫時改壞分享連結的一處行為，確認對應 journey 失敗，再還原
-- [ ] 6.2 `verify.mjs run all`（繁中與英文）、`npm run build`、`npm run test -- --run` 全過
+- [x] 6.1 破壞對照：暫時改壞分享連結的一處行為，確認對應 journey 失敗，再還原
+- [x] 6.2 `verify.mjs run all`（繁中與英文）、`npm run build`、`npm run test -- --run` 全過
