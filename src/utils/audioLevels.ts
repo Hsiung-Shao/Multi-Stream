@@ -27,21 +27,21 @@ export function defaultNewLevel(master: number): number {
     return master > 0 ? Math.min(50, master) : 50;
 }
 
-/** 顯示：小於 1 顯示一位小數（有聲音至少 0.1，不顯示成 0 看起來像靜音），其餘取整數 */
+/**
+ * 顯示：跟播放器上的一樣（整數 %，有聲音至少 1）。存的小數只用來讓等比例縮放不跑掉，不顯示出來
+ * （2026-12 使用者決定：0.4 不要顯示 0.4，顯示 1 即可）
+ */
 export function formatLevel(v: number): string {
-    if (!(v > 0)) return '0';
-    if (v < 1) return Math.max(0.1, Math.round(v * 10) / 10).toFixed(1);
-    return String(Math.round(v));
+    return String(playerVolume(v));
 }
 
-/** 使用者輸入的音量：小於 1 取到一位小數，其餘取整數；不是數字回 null */
+/** 使用者輸入的音量：取整數，有聲音至少 1（打 0.4 當成 1，不會變成靜音）；不是數字回 null */
 export function parseLevelInput(raw: string): number | null {
     const s = raw.trim().replace('%', '');
     if (s === '') return null;
     const n = Number(s);
     if (!Number.isFinite(n)) return null;
-    const v = clampLevel(n);
-    return v < 1 ? Math.round(v * 10) / 10 : Math.round(v);
+    return playerVolume(n);
 }
 
 /**
@@ -54,9 +54,6 @@ export function playerVolume(level: number): number {
     const v = clampLevel(level);
     return v > 0 ? Math.max(1, Math.round(v)) : 0;
 }
-
-/** 小於 1 的音量實際會播 1%（播放器最低 1%；面板提示用） */
-export const isBelowPlayerMinimum = (level: number) => level > 0 && level < 1;
 
 /** 轉成新格式：寫入 level、拿掉舊的 volume（舊資料用寫入當下的總音量換算） */
 export function materializeLevel<T extends { level?: number; volume?: number }>(stream: T, master: number): Omit<T, 'volume'> & { level: number } {

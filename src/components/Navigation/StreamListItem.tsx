@@ -3,7 +3,7 @@ import { Slider } from '../ui/slider';
 import { VolumeNumberInput } from './VolumeNumberInput';
 import { cn } from '../ui/utils';
 import { StreamData } from '../../utils/streamUtils';
-import { isBelowPlayerMinimum, streamLevel } from '../../utils/audioLevels';
+import { streamLevel } from '../../utils/audioLevels';
 import { TFunction } from 'i18next';
 
 /** 推桿共用樣式：灰色軌道、圓角方塊推頭；填色由各條自己給 */
@@ -60,10 +60,8 @@ export const StreamListItem = ({
 }: StreamListItemProps) => {
     const name = streamDisplayName(stream, t);
     const muted = !!stream.isMuted;
-    // 每路音量＝播放器上的實際音量（可以小於 1）
+    // 每路音量＝播放器上的實際音量（存的可以小於 1，數字框顯示成播放器的整數 %）
     const volume = streamLevel(stream, masterVolume);
-    // 播放器最低只能設 1%（Twitch、YouTube 都是）：小於 1 的音量實際會播 1%，在數字框下註明
-    const belowMin = isBelowPlayerMinimum(volume);
 
     return (
         <div
@@ -112,14 +110,6 @@ export const StreamListItem = ({
                 onCommit={(v) => onVolumeChange(stream.id, v)}
                 className={selected ? 'border-[#7c3aed]' : undefined}
             />
-            {belowMin && (
-                <span
-                    title={t('controlPanel:playerMinVolumeHint')}
-                    className={cn('-mt-1.5 whitespace-nowrap text-[10px] leading-none tabular-nums text-[#85858b]', (masterMuted || muted) && 'opacity-40')}
-                >
-                    {t('controlPanel:actualVolume', { value: 1 })}
-                </span>
-            )}
             <button
                 type="button"
                 aria-pressed={muted}

@@ -31,8 +31,6 @@ const controlPanel = {
   'masterVolume': 'Master Volume',
   'masterVolumeValue': 'Master volume value',
   'streamVolumeValue': '#{{index}} {{name}} volume value',
-  'actualVolume': 'Actual {{value}}%',
-  'playerMinVolumeHint': 'Players cannot go below 1%, so volumes under 1 actually play at 1%. The number is kept and scales up when you raise the master volume',
   'masterVolumeDoubleClickHint': 'Double-click to unmute all individually muted streams',
   'muteAll': 'Mute All',
   'unmuteAll': 'Unmute All',
