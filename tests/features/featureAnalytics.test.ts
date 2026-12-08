@@ -106,6 +106,25 @@ describe('資料回報', () => {
     });
 });
 
+describe('回應是 200 但不是伺服器的 JSON（例如被換成網頁）', () => {
+    const htmlPage = () => vi.stubGlobal('fetch', vi.fn(async () => new Response('<!doctype html><title>app</title>', { status: 200, headers: { 'content-type': 'text/html' } })));
+
+    it('推薦 VTuber、投稿週表、資料回報：都不送', async () => {
+        htmlPage();
+        await submitContribution(vtuberInput);
+        await submitScheduleEntries(scheduleInput);
+        await submitReport(reportInput);
+        expect(track.contributeSubmit).not.toHaveBeenCalled();
+        expect(track.reportSubmit).not.toHaveBeenCalled();
+    });
+
+    it('歌回時間軸：不送', async () => {
+        const fetchFn = vi.fn(async () => new Response('<!doctype html>', { status: 200 }));
+        await submitSongTimeline({ videoId: 'abcdefghijk', title: '歌回', vtuberId: null, streamedAt: null, rev: null, durationSeconds: null, segments: [], note: null, contact: null, turnstileToken: null }, undefined, fetchFn);
+        expect(track.songSubmit).not.toHaveBeenCalled();
+    });
+});
+
 describe('歌回時間軸投稿', () => {
     const seg = (start: number) => ({ start, end: start + 100, title: '曲', artist: null, versionNote: null, endEstimated: false });
     const songInput = {

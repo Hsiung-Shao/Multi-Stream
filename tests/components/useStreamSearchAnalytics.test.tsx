@@ -106,6 +106,37 @@ describe('不送的情況', () => {
         expect(track.viewSearchResults.mock.calls).toEqual([['@somehandle', 0, 'youtube']]);
     });
 
+    it.each(['jerry.chen@gmail', 'jerry.chen@', 'jerry.chen＠gmail.com', 'someone@localhost'])('打到一半或全形 @ 的 Email「%s」：不送', async (term) => {
+        const h = setup();
+        type(h, term);
+        await flush();
+        expect(mockSearchTwitch).toHaveBeenCalledTimes(1);
+        expect(track.viewSearchResults).not.toHaveBeenCalled();
+    });
+
+    it('YouTube 搜尋失敗（回 null）：不送，畫面當成沒有結果', async () => {
+        mockSearchYoutube.mockResolvedValue(null);
+        const h = setup();
+        toYoutube(h);
+        type(h, 'abc');
+        await flush();
+        expect(mockSearchYoutube).toHaveBeenCalledTimes(1);
+        expect(h.result.current.results).toEqual([]);
+        expect(h.result.current.showResults).toBe(true);
+        expect(track.viewSearchResults).not.toHaveBeenCalled();
+    });
+
+    it('YouTube 搜尋失敗後對同一個查詢字重搜成功：送真正的結果', async () => {
+        mockSearchYoutube.mockResolvedValueOnce(null).mockResolvedValueOnce([youtubeHit('UC1')]);
+        const h = setup();
+        toYoutube(h);
+        type(h, 'abc');
+        await flush();
+        await act(async () => { await h.result.current.submit(); });
+        await flush();
+        expect(track.viewSearchResults.mock.calls).toEqual([['abc', 1, 'youtube']]);
+    });
+
     it('搜尋丟例外：不送', async () => {
         mockSearchTwitch.mockRejectedValue(new Error('boom'));
         const h = setup();
