@@ -1,0 +1,13 @@
+schema: spec-driven
+
+# 給 OpenSpec 產生 proposal、specs、design、tasks 時參考的專案背景。流程規則見根目錄 CLAUDE.md。
+context: |
+  專案：MultiStream Hub（multistreaming.org），在同一個畫面同時觀看多個 Twitch、YouTube 直播與聊天室的網頁工具。
+  技術：React 18 + TypeScript + Vite、Tailwind CSS 4 + Radix/Shadcn、Zustand、TanStack Query、i18next；
+  後端是 Cloudflare Pages Functions（functions/）與 Supabase（supabase/migrations、supabase/functions）。
+  語言：文件一律繁體中文（術語與識別字保留原文）。介面有 en、zh-TW、zh-CN、ja、ko 五種語言，
+  新增文案至少要同時有 en 與 zh-TW。
+  資料：不登入時使用者資料只存瀏覽器本機；登入後才有雲端同步。
+  驗證：每個 Scenario 都要能用 .claude/skills/verify 實際驗證；寫 Scenario 時用畫面上看得到的結果描述。
+  限制：main、next、dev 共用同一個正式 Supabase 資料庫；會動到資料庫結構或資料的 change，
+  要在 proposal 寫明 migration、備份與回復方式，並在 tasks 排「先本機驗證」。

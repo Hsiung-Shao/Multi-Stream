@@ -7,7 +7,11 @@ yarn-error.log*
 # IDE
 .vscode/
 .idea/
-.claude/
+# .claude 只追蹤跟著分支走的流程檔（OpenSpec 指令與 skill、專案 verification skill）；
+# settings.local.json、agents、worktrees、verify-evidence 等本機檔維持忽略
+.claude/*
+!.claude/commands/
+!.claude/skills/
 .mcp.json
 *.swp
 *.swo
