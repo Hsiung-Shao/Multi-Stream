@@ -14,3 +14,11 @@
 - [x] 3.1 `features/share-link.md` 的 Scenario 對照表與 Gotchas 更新
 - [x] 3.2 破壞對照:拿掉 1.2 的修正、讓 `buildShareUrl` 帶語言前綴,對應的 journey 要失敗
 - [x] 3.3 `verify.mjs run all`(繁中與英文)、`npm run build`、`npm run test -- --run`
+
+## 4. 審查後的修正
+
+- [x] 4.1 換網址排到 `page_view` 之後,journey 加「page_view 仍帶原始網址」的步驟
+- [x] 4.2 harness 支援指定瀏覽器語言(`acceptLanguage`)與讀 console;收件人語言的 journey 讓偏好與瀏覽器語言不同,並補偏好英文的對照
+- [x] 4.3 「網址換回乾淨路徑」在畫布原本有直播時也驗一次
+- [x] 4.4 規格措辭:路徑依目前介面語言,不是「保留原本的前綴」
+- [x] 4.5 破壞對照:偵測順序改成瀏覽器語言優先、換網址搬回 page_view 之前,對應的 journey 要失敗

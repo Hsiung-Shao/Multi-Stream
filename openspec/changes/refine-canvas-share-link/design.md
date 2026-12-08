@@ -17,10 +17,10 @@
 
 ## Decisions
 
-- **在 App.tsx 另外快照「網址帶了 `streams` 參數但沒有合法項目」**,啟動時只做 `replaceState`,其餘走原本的 else 分支。替代方案是讓 `parseShare` 回傳空清單,但那會讓「當成一般網址」的判斷散到每個呼叫端(第一輪的破壞對照正好證明這樣會弄丟恢復對話框)。
+- **在 App.tsx 另外快照「網址帶了 `streams` 參數但沒有合法項目」**,等 `page_view` 送出後做 `replaceState`,畫布的處理照走原本的 else 分支。替代方案是讓 `parseShare` 回傳空清單,但那會讓「當成一般網址」的判斷散到每個呼叫端(第一輪的破壞對照正好證明這樣會弄丟恢復對話框)。
 - **整個 query 一起換掉**,和合法連結的做法一致(合法連結也是換成不帶 query 的乾淨路徑)。只有網址帶 `streams` 參數時才換;一般的 `/canvas?utm_…` 不受影響。
 - **語言不改程式**,只補規格與 journey。
 
 ## Risks / Trade-offs
 
-- 壞連結上若同時帶其他參數(例如 `utm_source`)會一起被清掉 → 與合法連結現有行為一致,GA 的 page_view 在這之前已用原始網址送出。
+- 壞連結上若同時帶其他參數(例如 `utm_source`)會一起被清掉 → 與合法連結現有行為一致。GA 的 `page_view` 是在 `initGA()` 完成後才讀 `location`,所以換網址要排在它後面(`.finally`),否則 `page_view` 會送出清掉後的網址、utm 從 GA 消失。第一版在同一個 effect 裡同步換網址就踩到這點,由 interrogate 的審查者量出來。
