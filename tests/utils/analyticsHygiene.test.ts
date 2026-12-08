@@ -121,11 +121,12 @@ describe('閒置超過 30 分鐘後的事件', () => {
         expect(names()).toEqual(['page_view', 'stream_heartbeat', 'stream_heartbeat', 'stream_heartbeat']);
     });
 
-    it('正要離開的事件（session_pause、session_end）不送也不補，回來後的第一個事件照樣補 page_view', async () => {
+    it('離開分頁時才送的事件（session_pause、session_end、web_vitals）不送也不補，回來後的第一個事件照樣補 page_view', async () => {
         const a = await liveAnalytics();
         a.logPageView();
         now += 31 * MINUTE;
         a.sendSessionPause(120);
+        a.sendWebVital({ name: 'CLS', value: 0.01, rating: 'good', debugTarget: '', landingPath: '/' });
         a.sendSessionEnd(120, 2);
         expect(names()).toEqual(['page_view']);
         a.sendSessionResume();

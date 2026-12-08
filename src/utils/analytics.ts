@@ -32,6 +32,14 @@ let scriptInjected = false;
 /** 已同意但 gtag.js 還沒載好時送出的事件（sendEvent 排隊、initGA 進 live 後補送）；設上限防止載入失敗時無限累積 */
 const pendingEvents: Array<[string, Record<string, unknown>]> = [];
 const MAX_PENDING_EVENTS = 50;
+/** GA4 的工作階段在 30 分鐘沒有事件後結束，之後的第一個事件會開新的工作階段 */
+const SESSION_TIMEOUT_MS = 30 * 60_000;
+/**
+ * 分頁轉到背景或關閉時才送的事件（web_vitals 的 CLS、INP 在轉到背景時回報）。
+ * 工作階段過期後才送，只會開出一個沒有人在看的工作階段，所以不送。
+ */
+const LEAVING_EVENTS = new Set(['session_pause', 'session_end', 'web_vitals']);
+let lastEventAt = 0;
 
 // ===== Cookie 同意 =====
 
@@ -80,7 +88,7 @@ export const disableTracking = (): void => {
     try {
         localStorage.setItem(CONSENT_KEY, 'rejected');
         if (mode === 'live') {
-            sendEvent('tracking_disabled', { source: 'user_action' });
+            sendEvent('tracking_disabled', { entry_point: 'user_action' });
         }
         mode = 'disabled';
         setGtagOptOut(true);
@@ -216,6 +224,15 @@ const sendEvent = (eventName: string, params?: Record<string, unknown>): void =>
         return;
     }
     if (mode === 'disabled') return;
+
+    // 分頁放在背景或電腦休眠超過 30 分鐘後，GA4 會把下一個事件算成新的工作階段。
+    // 新工作階段沒有 page_view 的話，到達網頁是 (not set)、瀏覽數是 0，所以先補一個。
+    const now = Date.now();
+    const sessionExpired = lastEventAt > 0 && now - lastEventAt > SESSION_TIMEOUT_MS;
+    if (sessionExpired && LEAVING_EVENTS.has(eventName)) return;
+    lastEventAt = now;
+    if (sessionExpired && eventName !== 'page_view') logPageView();
+
     if (mode === 'mock') {
         console.info('[GA4 Mock]', 'event', eventName, params);
         return;
@@ -234,7 +251,7 @@ const sendEvent = (eventName: string, params?: Record<string, unknown>): void =>
 export const logPageView = (): void => {
     sendEvent('page_view', {
         page_location: window.location.origin + window.location.pathname + window.location.search, // 不送 hash：舊 Twitch 回呼的 access_token 在 hash 裡
-        page_path: window.location.pathname + window.location.search,
+        page_path: window.location.pathname, // 不含查詢字串：GA4 會自己從 page_location 接上，帶了會重複
         page_title: document.title,
     });
 };
@@ -263,16 +280,16 @@ export const track = {
         sendEvent('change_chat_layout', { chat_position: chatPosition }),
 
     /** 新增收藏 */
-    addFavorite: (platform: string, channelName: string) =>
-        sendEvent('add_favorite', { platform, channel_name: channelName }),
+    addFavorite: (platform: string) =>
+        sendEvent('add_favorite', { platform }),
 
     /** 移除收藏 */
     removeFavorite: (platform: string, channelName: string) =>
         sendEvent('remove_favorite', { platform, channel_name: channelName }),
 
     /** 批量匯入 */
-    batchImport: (importCount: number, source: string) =>
-        sendEvent('batch_import', { import_count: importCount, source }),
+    batchImport: (importCount: number, entryPoint: string) =>
+        sendEvent('batch_import', { import_count: importCount, entry_point: entryPoint }),
 
     /** Twitch 匯入 */
     twitchImport: (importCount: number) =>
@@ -284,9 +301,10 @@ export const track = {
     /** 匯入 JSON 設定 */
     importJson: () => sendEvent('import_json'),
 
-    /** 換畫布外殼（source：prompt／settings） */
-    canvasShellSwitch: (from: string, to: string, source: 'prompt' | 'settings') =>
-        sendEvent('canvas_shell_switch', { from, to, source }),
+    // 來源一律放 entry_point：source、medium、campaign 是 GA4 的流量來源參數，帶了會改掉工作階段的來源
+    /** 換畫布外殼（entryPoint：prompt／settings） */
+    canvasShellSwitch: (from: string, to: string, entryPoint: 'prompt' | 'settings') =>
+        sendEvent('canvas_shell_switch', { from, to, entry_point: entryPoint }),
 
     /** 「試試新版畫布」提醒（action：shown／accept／dismiss） */
     roomPrompt: (action: 'shown' | 'accept' | 'dismiss') =>
@@ -312,9 +330,9 @@ export const track = {
     scheduleOpenMulti: (selectedCount: number, addedCount: number, tab: string, scope: string) =>
         sendEvent('schedule_open_multi', { selected_count: selectedCount, added_count: addedCount, tab, scope }),
 
-    /** 週表／個人頁點卡片在畫布觀看（result：added/switched/full/failed；source：board/person） */
-    scheduleWatch: (platform: string, status: string, source: string, result: string) =>
-        sendEvent('schedule_watch', { platform, status, source, result }),
+    /** 週表／個人頁點卡片在畫布觀看（result：added/switched/full/failed；entryPoint：board/person） */
+    scheduleWatch: (platform: string, status: string, entryPoint: string, result: string) =>
+        sendEvent('schedule_watch', { platform, status, entry_point: entryPoint, result }),
 
     /** 嵌入產生器：複製網址或嵌入碼 */
     embedCopy: (type: 'url' | 'code', o: { kind: string; theme: string; days: number; lang: string }) =>
@@ -326,16 +344,16 @@ export const track = {
 
     /** 週表篩選變更（filter：scope/nationality/group/platform/day） */
     scheduleFilterChange: (filter: string, value: string) =>
-        sendEvent('schedule_filter_change', { filter, value }),
+        sendEvent('schedule_filter_change', { filter, filter_value: value }), // value 是 GA4 的事件價值，只收數字
 
     /** 觀看里程碑（5/15/30/60 分鐘） */
     streamMilestone: (milestoneMinutes: number) =>
         sendEvent('stream_milestone', { milestone_minutes: milestoneMinutes }),
 
     // 歌單事件不送歌單名稱：名稱是使用者自填，可能含個資
-    /** 建立歌單（source：blank/queue/share/add_menu） */
-    songPlaylistCreate: (source: string, songCount: number) =>
-        sendEvent('song_playlist_create', { source, song_count: songCount }),
+    /** 建立歌單（entryPoint：blank/queue/share/add_menu） */
+    songPlaylistCreate: (entryPoint: string, songCount: number) =>
+        sendEvent('song_playlist_create', { entry_point: entryPoint, song_count: songCount }),
 
     /** 加入既有歌單 */
     songPlaylistAdd: (addedCount: number) =>
