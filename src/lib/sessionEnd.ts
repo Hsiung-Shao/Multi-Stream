@@ -73,12 +73,16 @@ export function noteKicked(sid: string): void {
     writeRecord({ sid, reason: 'kicked', reported: false });
 }
 
+// 寫完紀錄後多握住鎖的時間。localStorage 在分頁之間不是立刻同步的：剛寫完就放鎖，下一個拿到鎖的分頁有時還讀不到
+// （實測兩個分頁搶 300 次，有 36 次兩邊都以為自己是第一個；握 100 毫秒後 0 次）
+const CLAIM_HOLD_MS = 200;
+
 /**
  * 有人要回報這個 session 結束了。已經回報過就回傳紀錄上的原因與 first: false；
  * 否則原因取「明確給的」→「紀錄上的」→ expired，標成已回報、回傳 first: true。
  * 讀寫包在 navigator.locks 裡，同時發現的多個分頁只有一個拿到 first
  */
-export async function claimSessionEnd(sid: string, reason?: SessionEndReason): Promise<{ reason: SessionEndReason; first: boolean }> {
+export function claimSessionEnd(sid: string, reason?: SessionEndReason): Promise<{ reason: SessionEndReason; first: boolean }> {
     const claim = () => {
         const rec = readRecord();
         const same = rec?.sid === sid ? rec : null;
@@ -89,12 +93,17 @@ export async function claimSessionEnd(sid: string, reason?: SessionEndReason): P
     };
     const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
     // 沒有 Web Locks（jsdom、舊瀏覽器）就直接做：只是失去跨分頁互斥
-    if (!locks?.request) return claim();
-    try {
-        return await locks.request(RECORD_KEY, claim);
-    } catch {
-        return claim();
-    }
+    if (!locks?.request) return Promise.resolve(claim());
+    return new Promise(resolve => {
+        let claimed = false;
+        locks.request(RECORD_KEY, async () => {
+            claimed = true;
+            const result = claim();
+            // 呼叫的人不用等：握住鎖只是擋住下一個分頁
+            resolve(result);
+            if (result.first) await new Promise(r => setTimeout(r, CLAIM_HOLD_MS));
+        }).catch(() => { if (!claimed) resolve(claim()); });
+    });
 }
 
 const requestUrl = (input: RequestInfo | URL): string =>
