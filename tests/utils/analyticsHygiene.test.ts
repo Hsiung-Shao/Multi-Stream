@@ -121,6 +121,24 @@ describe('GA4 事件參數不撞保留字', () => {
             ['account_delete', {}],
         ]);
     });
+
+    it('功能事件：只帶種類與數量，不帶使用者填的內容、歌曲或選項', async () => {
+        const { track } = await liveAnalytics();
+        track.contributeSubmit('schedule');
+        track.reportSubmit('missing_vtuber');
+        track.songSubmit('revision', 3);
+        track.songPlay();
+        track.announcementRespond('survey');
+        track.viewSearchResults('某某', 5, 'youtube');
+        expect(sent()).toEqual([
+            ['contribute_submit', { kind: 'schedule' }],
+            ['report_submit', { kind: 'missing_vtuber' }],
+            ['song_submit', { kind: 'revision', song_count: 3 }],
+            ['song_play', {}],
+            ['announcement_respond', { kind: 'survey' }],
+            ['view_search_results', { search_term: '某某', result_count: 5, platform: 'youtube' }],
+        ]);
+    });
 });
 
 describe('使用者屬性', () => {

@@ -13,6 +13,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useStreamStore, MAX_STREAMS, MAX_STREAMS_REACHED } from '../../store/useStreamStore';
 import { useUIStore } from '../../store/useUIStore';
+import { track } from '../../utils/analytics';
 
 const loadTwitch = () => import('../../features/twitch/TwitchService').then(m => m.twitchService);
 const loadYoutubeSearch = () => import('../../features/youtube/searchYoutubeChannels').then(m => m.searchYoutubeChannels);
@@ -40,6 +41,9 @@ export interface StreamSearchResult {
 }
 
 export const SEARCH_DEBOUNCE_MS = 500;
+
+/** 長得像 Email 的查詢字不送進 GA4（@handle 這種開頭是 @ 的 YouTube 代稱不符合） */
+const EMAIL_LIKE = /\S+@\S+\.\S+/;
 
 export const isStreamUrl = (text: string): boolean => {
     const trimmed = text.trim();
@@ -89,6 +93,8 @@ export function useStreamSearch({ targetWindowId, onSearch, onAdded, onError, re
     const reqIdRef = useRef(0);
     // 目前結果屬於哪一個查詢字：Enter 只取「這次查詢」的結果，不取還沒更新的上一次結果
     const resultsForRef = useRef('');
+    // 上一次送出 view_search_results 的（查詢字, 平台）：同一組連續查到結果只送一次；清空或切平台時清掉
+    const reportedSearchRef = useRef('');
 
     const isSearchFocused = useUIStore(s => s.isSearchFocused);
     const setSearchFocused = useUIStore(s => s.setSearchFocused);
@@ -112,6 +118,7 @@ export function useStreamSearch({ targetWindowId, onSearch, onAdded, onError, re
     const resetResults = useCallback(() => {
         reqIdRef.current++;
         resultsForRef.current = '';
+        reportedSearchRef.current = '';
         setResults([]);
         setShowResults(false);
         setIsSearching(false);
@@ -148,6 +155,11 @@ export function useStreamSearch({ targetWindowId, onSearch, onAdded, onError, re
                 }));
             }
             if (myId !== reqIdRef.current) return;
+            const reportKey = `${p}\n${q}`;
+            if (!EMAIL_LIKE.test(q) && reportedSearchRef.current !== reportKey) {
+                reportedSearchRef.current = reportKey;
+                track.viewSearchResults(q, mapped.length, p);
+            }
             resultsForRef.current = q;
             setResults(mapped);
             setShowResults(true);

@@ -171,6 +171,7 @@ export function AnnouncementSurveyChip({
         const deviceId = getOrCreateDeviceId();
         const result = await submitAnnouncementResponse({
             announcement_id: announcement.id,
+            kind: 'survey',
             choices,
             device_id: deviceId,
         });
