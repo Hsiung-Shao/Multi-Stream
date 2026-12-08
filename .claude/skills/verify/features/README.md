@@ -10,6 +10,7 @@
 - 視窗 1440×900、深色主題、`prefers-reduced-motion`。
 - 預設語言繁中（網址帶 `/zh-TW`）；`--lang=en` 走無前綴網址。journey 可用 `lang` 欄位固定語言（例：驗英文網址的 `share-link-clean-url-en`），那一條不受 `--lang` 影響。
 - 剪貼簿預設維持瀏覽器預設；journey 宣告 `clipboard: 'allow'`／`'deny'` 時，harness 對該分頁的 browser context 設定權限。
+- 不會卡死：動作進行中跳出沒被預期的 `window.prompt`／`alert`／`confirm`，harness 關掉它並讓該步驟失敗（訊息含對話框類型與內容）；每條 journey 有整體逾時（預設 120 秒，journey 欄位 `timeout` 或 `--timeout=<ms>` 可覆寫），逾時記為失敗、照樣寫 `report.json`、繼續下一條。預期會跳對話框的動作用 `ctx.actTakingPrompt`。
 
 ## 驅動慣例
 
@@ -37,7 +38,7 @@
 
 - [首頁與導覽](./landing.md)：首頁載入、語言、進入畫布。journey `landing-to-canvas`。
 - [畫布](./canvas.md)：貼網址加入直播與聊天室、重新整理後恢復。journey `canvas-add-stream`。
-- [分享畫布連結](./share-link.md)：`/canvas?streams=…` 開啟與還原、網址換回乾淨路徑、清單容錯、動態島分享按鈕（剪貼簿與 prompt 退回）。journey `share-link-*`（十條，Scenario 對照表在檔內）。
+- [分享畫布連結](./share-link.md)：`/canvas?streams=…` 開啟與還原、網址換回乾淨路徑、清單容錯、動態島分享按鈕（剪貼簿與 prompt 退回）。journey `share-link-*`（十一條，19 個 Scenario 的對照表在檔內）。
 - [開台週表（個人頁）](./schedule.md)：實況主名稱、場次、嵌入對話框。journey `schedule-person`。
 - [帳號與設定](./account.md)：未登入的登入入口、登入頁。journey `settings-login-entry`。
 

@@ -7,9 +7,15 @@
 //
 //   node .claude/skills/verify/verify.mjs doctor
 //   node .claude/skills/verify/verify.mjs list
-//   node .claude/skills/verify/verify.mjs run <journey...|all> [--lang=zh-TW] [--out=<dir>]   （journey 可用 lang 欄位固定語言，不受 --lang 影響）
-//   node .claude/skills/verify/verify.mjs probe <route> [--lang=en] [--signedIn] [--wait=4000] [--eval="<js>"]
+//   node .claude/skills/verify/verify.mjs run <journey...|all> [--lang=zh-TW] [--out=<dir>] [--timeout=<每條 journey 的毫秒上限>]   （journey 可用 lang 欄位固定語言，不受 --lang 影響）
+//   node .claude/skills/verify/verify.mjs probe <route> [--lang=en] [--signedIn] [--wait=4000] [--eval="<js>"] [--timeout=<毫秒>]
 //
+// 不會卡死的保證：
+//   - 動作進行中頁面跳出沒被預期的 prompt／alert／confirm：harness 立刻關掉它，該步驟失敗並寫出對話框的類型與內容
+//     （會跳 prompt 的動作用 ctx.actTakingPrompt，那種對話框是預期的，不受影響）。
+//   - 每條 journey 有整體逾時（預設 120 秒，journey 欄位 timeout 或 --timeout 可覆寫）：逾時記為失敗、照樣寫 report.json，再跑下一條。
+//   - 收尾（含 Chromium 關不掉）都有上限；run／probe 結束後行程一定會結束，結束碼：全過 0、有失敗 1、名稱打錯 2。
+
 // 證據寫到 .claude/verify-evidence/<run-id>/（已被 .gitignore 擋掉，清理時不會刪）。
 
 import { execSync } from 'node:child_process';
@@ -19,6 +25,28 @@ import { fileURLToPath } from 'node:url';
 import { freePort, findChromium, startVite, stopProcess, launchChromium, openPage, sleep } from '../../../scripts/capture-tutorial-lib.mjs';
 import { createRouter, fakeSession, FAKE_SESSION_KEY, DEMO_SLUG, DEMO_NAME } from '../../../scripts/capture-tutorial-mocks.mjs';
 import { JOURNEYS } from './journeys.mjs';
+
+const DEFAULT_JOURNEY_TIMEOUT_MS = 120_000;
+/** 單一 CDP 收尾動作（截圖、關分頁、讀網址）的上限：頁面卡住時它們也會跟著卡 */
+const IO_TIMEOUT_MS = 10_000;
+
+/** 讓可能永遠不返回的 promise 在 ms 後以錯誤結束（原 promise 留在背景，不會變成 unhandled rejection） */
+function withTimeout(promise, ms, label) {
+    let timer;
+    const timeout = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`${label} 逾時（${ms}ms）`)), ms); });
+    return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+/** 預期外的對話框 → 錯誤訊息（類型＋內容＋預填值） */
+const describeDialog = (d) => `預期外的 JS 對話框（${d.type}）：「${d.message}」${d.defaultPrompt ? `，預填「${d.defaultPrompt}」` : ''}`;
+
+/** 把輸出送完再結束行程：開著的 handle（vite 的 pipe、taskkill、WebSocket）不能讓行程掛住 */
+function exitSoon() {
+    const code = process.exitCode ?? 0;
+    const done = () => process.exit(code);
+    setTimeout(done, 3000).unref();
+    process.stdout.write('', () => process.stderr.write('', done));
+}
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..', '..', '..');
@@ -94,27 +122,52 @@ async function doctor() {
 }
 
 // ---------------------------------------------------------------------------
-// 啟動／收尾：只關自己開的 vite 與 Chromium
+// 啟動／收尾：只關自己開的 vite 與 Chromium（每一步都有上限，卡住也會往下走）
 // ---------------------------------------------------------------------------
 async function withStack(outDir, fn) {
     mkdirSync(outDir, { recursive: true });
     const port = await freePort();
     console.log(`啟動 vite（127.0.0.1:${port}）…`);
     const vite = await startVite(ROOT, port);
-    let browser;
-    try {
+    const stack = { vite, browser: null, browserPids: [] };
+    const launch = async () => {
+        let browser;
         // launchChromium 讀 DevToolsActivePort 時偶爾撞到 Chromium 還在寫（Windows EBUSY）：整個重開一次
         for (let attempt = 1; !browser; attempt++) {
-            try { browser = await launchChromium(outDir); } catch (e) {
+            try { browser = await withTimeout(launchChromium(outDir), 60_000, 'Chromium 啟動'); } catch (e) {
                 if (attempt >= 3 || e.code !== 'EBUSY') throw e;
                 console.log(`Chromium 啟動撞到檔案鎖（${e.code}），重試 ${attempt}/2…`);
                 await sleep(1000);
             }
         }
-        return await fn({ vite, browser });
+        stack.browser = browser;
+        // 記下自己這個 Chromium 的 pid：之後 close() 卡住時只強制結束它，不碰別人的行程
+        try {
+            const info = await withTimeout(browser.cdp.send('SystemInfo.getProcessInfo'), IO_TIMEOUT_MS, '讀取 Chromium pid');
+            stack.browserPids = info.processInfo.filter((p) => p.type === 'browser').map((p) => p.id);
+        } catch { stack.browserPids = []; }
+    };
+    const shutdown = async () => {
+        const b = stack.browser;
+        stack.browser = null;
+        if (!b) return;
+        try {
+            await withTimeout(b.close(), 20_000, 'Chromium 關閉');
+        } catch (e) {
+            console.log(`${e.message}，強制結束 Chromium（pid ${stack.browserPids.join(', ') || '未知'}）`);
+            try { b.cdp.close(); } catch { /* 已關 */ }
+            for (const pid of stack.browserPids) stopProcess({ pid, exitCode: null, kill: () => { try { process.kill(pid); } catch { /* 已不在 */ } } });
+        }
+    };
+    /** 瀏覽器整個沒有回應時重開（vite 不動） */
+    stack.restart = async () => { await shutdown(); await launch(); };
+    try {
+        await launch();
+        return await fn(stack);
     } finally {
-        await browser?.close();
+        await shutdown();
         stopProcess(vite.child);
+        await sleep(300);
     }
 }
 
@@ -135,6 +188,10 @@ async function newPage(browser, vite, { lang, signedIn, storage, viewport, clipb
     }, page.sessionId);
     page.errors = errors;
 
+    // 導覽卡住（Page.navigate 一直沒回）時別無限等：底層的 goto 自己只在 load 事件沒來時有 30 秒保底
+    const rawGoto = page.goto.bind(page);
+    page.goto = (url, opts) => withTimeout(rawGoto(url, opts), 60_000, `page.goto ${url.slice(0, 100)}`);
+
     // 剪貼簿權限：journey 宣告 'allow' 或 'deny'，沒宣告就維持瀏覽器預設
     if (clipboard === 'allow') {
         await browser.cdp.send('Browser.grantPermissions', { permissions: ['clipboardReadWrite', 'clipboardSanitizedWrite'], browserContextId: page.browserContextId });
@@ -149,10 +206,39 @@ async function newPage(browser, vite, { lang, signedIn, storage, viewport, clipb
         throw new Error(`journey 的 clipboard 只能是 'allow' 或 'deny'：${clipboard}`);
     }
 
-    // window.prompt／alert／confirm 會卡住整個頁面的 JS：先排進佇列，由 ctx.waitForPrompt 取走並關閉
+    // window.prompt／alert／confirm 開著時整個頁面的 JS 與輸入事件都被卡住（連 Runtime.evaluate 都不回）。分兩種：
+    //  - 預期的（actTakingPrompt／waitForPrompt 執行期間，expectDialog > 0）：排進 page.dialogs，由它們取走並關閉。
+    //  - 預期外的：這裡立刻關掉，讓頁面解除卡住，再通知正在跑的步驟（dialogWatchers）失敗；沒有步驟在跑就先存進 strayPending，
+    //    下一個步驟開始時（或 journey 結束時）才失敗。strayLog 留全部紀錄寫進 report。
     page.dialogs = [];
-    browser.cdp.on('Page.javascriptDialogOpening', (ev) => { page.dialogs.push(ev); }, page.sessionId);
+    page.expectDialog = 0;
+    page.dialogWatchers = new Set();
+    page.strayPending = [];
+    page.strayLog = [];
+    browser.cdp.on('Page.javascriptDialogOpening', (ev) => {
+        if (ev.type === 'beforeunload') {
+            // 離開頁面的確認：使用者會按「離開」，不算預期外的 prompt
+            page.send('Page.handleJavaScriptDialog', { accept: true }).catch(() => {});
+            return;
+        }
+        if (page.expectDialog > 0) { page.dialogs.push(ev); return; }
+        const stray = { type: ev.type, message: ev.message, defaultPrompt: ev.defaultPrompt ?? '' };
+        page.strayLog.push(stray);
+        page.send('Page.handleJavaScriptDialog', { accept: false }).catch(() => {});
+        if (page.dialogWatchers.size) for (const w of [...page.dialogWatchers]) w(stray);
+        else page.strayPending.push(stray);
+    }, page.sessionId);
     return page;
+}
+
+/** 執行一個步驟的工作；期間若跳出預期外的對話框，立刻以失敗結束（不等工作自己返回，它在對話框關掉前不會返回） */
+function guarded(pg, work) {
+    return new Promise((resolve, reject) => {
+        const fail = (d) => reject(new Error(describeDialog(d)));
+        if (pg.strayPending.length) { fail(pg.strayPending.shift()); return; }
+        pg.dialogWatchers.add(fail);
+        Promise.resolve().then(work).then(resolve, reject).finally(() => pg.dialogWatchers.delete(fail));
+    });
 }
 
 // ---------------------------------------------------------------------------
@@ -167,38 +253,80 @@ async function runJourneys() {
         return;
     }
     const lang = String(flags.lang ?? 'zh-TW');
+    const timeoutOverride = flags.timeout === undefined ? null : Number(flags.timeout);
+    if (timeoutOverride !== null && !(timeoutOverride > 0)) {
+        console.error(`--timeout 要是正整數毫秒：${flags.timeout}`);
+        process.exitCode = 2;
+        return;
+    }
     const outDir = flags.out ? path.resolve(String(flags.out)) : path.join(EVIDENCE_ROOT, stamp());
     const results = [];
-    await withStack(outDir, async ({ vite, browser }) => {
+    await withStack(outDir, async (stack) => {
+        const { vite } = stack;
         for (const id of wanted) {
             const journey = JOURNEYS.find((j) => j.id === id);
+            const timeoutMs = timeoutOverride ?? journey.timeout ?? DEFAULT_JOURNEY_TIMEOUT_MS;
             const dir = path.join(outDir, id);
             mkdirSync(dir, { recursive: true });
+            const startedAt = Date.now();
             const steps = [];
             const logLines = [];
             const log = (m) => logLines.push(m);
             // journey 可用 lang 固定語言（例：驗「英文網址」必須是英文，不管 --lang 是什麼）
             const jlang = journey.lang ?? lang;
             const pageOpts = { lang: jlang, signedIn: !!journey.signedIn, storage: typeof journey.storage === 'function' ? journey.storage(jlang) : journey.storage, viewport: journey.viewport, clipboard: journey.clipboard, log };
-            const page = await newPage(browser, vite, pageOpts);
-            const extraPages = [];
+            console.log(`▶ ${id} — ${journey.desc}`);
+            let ok = true;
+            let error = null;
+            let timedOut = false;
+            let aborted = false; // 逾時之後，還在背景跑的舊步驟不准再動畫面或寫報告
+            let current = null; // 目前進行中的步驟說明（逾時訊息用）
+            let lastDone = null; // 最近完成的步驟說明（逾時時沒有進行中的步驟，例如卡在 journey 自己的 sleep）
+            const pages = [];
+            let page = null;
+            try {
+                // 上一條把瀏覽器弄到沒回應時，這一條先重開瀏覽器
+                try { await withTimeout(stack.browser.cdp.send('Browser.getVersion'), IO_TIMEOUT_MS, 'Chromium 健康檢查'); } catch (e) {
+                    console.log(`    Chromium 沒有回應（${e.message}），重開`);
+                    await stack.restart();
+                }
+                const open = () => withTimeout(newPage(stack.browser, vite, pageOpts), 30_000, '開啟分頁');
+                try { page = await open(); } catch (e) {
+                    console.log(`    開啟分頁失敗（${e.message}），重開 Chromium 再試一次`);
+                    await stack.restart();
+                    page = await open();
+                }
+                pages.push(page);
+            } catch (e) {
+                ok = false;
+                error = `無法開始 journey：${e.message}`;
+                console.log(`    ✗ ${error}`);
+            }
             let n = 0;
+            const live = () => { if (aborted) throw new Error('journey 已逾時結束，忽略後續動作'); };
             /** 把 act／expect／check／剪貼簿／prompt 綁到某個分頁；ctx.fresh() 會再開一個全新分頁並回傳綁在它身上的 ctx */
             const makeCtx = (pg) => {
                 const shot = async (label) => {
+                    if (aborted) return null;
                     const file = `${String(++n).padStart(2, '0')}-${slugify(label) || 'step'}.png`;
-                    try { writeFileSync(path.join(dir, file), await pg.screenshot()); } catch { return null; }
+                    try { writeFileSync(path.join(dir, file), await withTimeout(pg.screenshot(), IO_TIMEOUT_MS, '截圖')); } catch { return null; }
                     return file;
                 };
                 const recordExpect = async (label, wait) => {
+                    live();
+                    current = label;
                     let value;
                     try {
-                        value = await wait();
+                        value = await guarded(pg, wait);
                     } catch (e) {
+                        live();
                         steps.push({ kind: 'expect', label, ok: false, error: e.message, screenshot: await shot(`FAILED-${label}`) });
                         throw new Error(`預期不成立：${label} — ${e.message}`);
                     }
+                    live();
                     steps.push({ kind: 'expect', label, ok: true, observed: value, screenshot: await shot(label) });
+                    current = null;
+                    lastDone = label;
                     console.log(`    ✓ ${label}${value === true ? '' : ` → ${JSON.stringify(value).slice(0, 140)}`}`);
                     return value;
                 };
@@ -206,20 +334,31 @@ async function runJourneys() {
                 const c = {
                     page: pg, lang: jlang, base: vite.base, sleep, DEMO_SLUG, DEMO_NAME,
                     url: (p) => vite.base + langPath(jlang, p),
-                    /** 使用者動作：執行、截圖、記錄 */
+                    /** 使用者動作：執行、截圖、記錄。期間跳出預期外的對話框會以失敗結束 */
                     async act(label, fn) {
-                        await fn();
+                        live();
+                        current = label;
+                        try {
+                            await guarded(pg, fn);
+                        } catch (e) {
+                            live();
+                            steps.push({ kind: 'act', label, ok: false, error: e.message, screenshot: await shot(`FAILED-${label}`) });
+                            throw new Error(`動作失敗：${label} — ${e.message}`);
+                        }
+                        live();
                         steps.push({ kind: 'act', label, screenshot: await shot(label) });
+                        current = null;
+                        lastDone = label;
                         console.log(`    · ${label}`);
                     },
                     /** 可觀察結果：等到頁面內的 predicate 回傳真值（回傳值會寫進報告） */
-                    expect: (label, fn, { args = [], timeout = 20_000 } = {}) => recordExpect(label, () => pg.waitFor(fn, { args, timeout, label })),
+                    expect: (label, fn, { args = [], timeout = 20_000 } = {}) => recordExpect(label, () => withTimeout(pg.waitFor(fn, { args, timeout, label }), timeout + 5_000, `等待「${label}」`)),
                     /** 可觀察結果（Node 端版本）：反覆呼叫 fn 直到回傳真值，用在 predicate 做不到的事（讀剪貼簿、取走 prompt 對話框） */
                     check: (label, fn, { timeout = 20_000 } = {}) => recordExpect(label, async () => {
                         const deadline = Date.now() + timeout;
                         let last;
                         while (Date.now() < deadline) {
-                            try { last = await fn(); if (last) return last; } catch (e) { last = e.message; }
+                            try { last = await withTimeout(Promise.resolve().then(fn), Math.max(1_000, deadline - Date.now()), '檢查函式'); if (last) return last; } catch (e) { last = e.message; }
                             await sleep(150);
                         }
                         throw new Error(`等待逾時：${label}（最後結果：${String(last).slice(0, 200)}）`);
@@ -228,66 +367,107 @@ async function runJourneys() {
                     readClipboard,
                     /** 寫剪貼簿（需要 clipboard: 'allow'）：用來放哨兵值，之後確認它沒被動到 */
                     writeClipboard: (text) => pg.eval((t) => navigator.clipboard.writeText(t).then(() => true), text),
-                    /** 等頁面跳出 window.prompt（或 alert／confirm），關掉它並回傳 { type, message, defaultPrompt }；逾時回傳 null */
+                    /**
+                     * 等頁面跳出 window.prompt（或 alert／confirm），關掉它並回傳 { type, message, defaultPrompt }；逾時回傳 null。
+                     * 只接得到「它在等的期間」（或 actTakingPrompt 執行期間）跳出的對話框；更早跳出的已被當成預期外的對話框關掉了。
+                     */
                     async waitForPrompt({ timeout = 10_000 } = {}) {
-                        const deadline = Date.now() + timeout;
-                        while (Date.now() < deadline) {
-                            const ev = pg.dialogs.shift();
-                            if (ev) {
-                                await pg.send('Page.handleJavaScriptDialog', { accept: false });
-                                return { type: ev.type, message: ev.message, defaultPrompt: ev.defaultPrompt ?? '' };
+                        live();
+                        pg.expectDialog++;
+                        try {
+                            const deadline = Date.now() + timeout;
+                            while (Date.now() < deadline) {
+                                const ev = pg.dialogs.shift();
+                                if (ev) {
+                                    await pg.send('Page.handleJavaScriptDialog', { accept: false });
+                                    return { type: ev.type, message: ev.message, defaultPrompt: ev.defaultPrompt ?? '' };
+                                }
+                                await sleep(100);
                             }
-                            await sleep(100);
-                        }
-                        return null;
+                            return null;
+                        } finally { pg.expectDialog--; }
                     },
                     /**
                      * 會觸發 window.prompt 的使用者動作：prompt 開著時頁面 JS 與輸入事件都被卡住，所以 fn 不能 await 到結束。
                      * 這裡先讓 fn 跑、等 prompt 出現並關掉，再等 fn 收尾，最後截圖記錄（此時對話框已關）。回傳 prompt 內容，逾時丟錯。
                      */
                     async actTakingPrompt(label, fn, { timeout = 10_000 } = {}) {
-                        const running = Promise.resolve().then(fn);
-                        running.catch(() => {});
-                        const dialog = await c.waitForPrompt({ timeout });
-                        if (!dialog) throw new Error(`動作「${label}」後 ${timeout}ms 內沒有跳出 prompt 對話框`);
-                        await running;
+                        live();
+                        current = label;
+                        pg.expectDialog++;
+                        let dialog;
+                        try {
+                            const running = Promise.resolve().then(fn);
+                            running.catch(() => {});
+                            dialog = await c.waitForPrompt({ timeout });
+                            if (!dialog) throw new Error(`動作「${label}」後 ${timeout}ms 內沒有跳出 prompt 對話框`);
+                            await withTimeout(running, timeout, `動作「${label}」收尾`);
+                            if (pg.dialogs.length) {
+                                const extra = pg.dialogs.splice(0).map((d) => `${d.type}「${d.message}」`);
+                                for (let i = 0; i < extra.length; i++) await pg.send('Page.handleJavaScriptDialog', { accept: false }).catch(() => {});
+                                throw new Error(`動作「${label}」除了預期的 prompt，還多跳出：${extra.join('、')}`);
+                            }
+                        } finally { pg.expectDialog--; }
+                        live();
                         steps.push({ kind: 'act', label, observedDialog: dialog, screenshot: await shot(label) });
+                        current = null;
+                        lastDone = label;
                         console.log(`    · ${label} → 對話框 ${dialog.type}`);
                         return dialog;
                     },
                     /** 再開一個全新的分頁（全新 browser context、同樣的起始狀態），回傳綁在它身上的 ctx */
                     async fresh() {
-                        const p2 = await newPage(browser, vite, pageOpts);
-                        extraPages.push(p2);
+                        live();
+                        const p2 = await withTimeout(newPage(stack.browser, vite, pageOpts), 30_000, '開啟分頁');
+                        pages.push(p2);
                         return makeCtx(p2);
                     },
                 };
                 return c;
             };
-            const ctx = makeCtx(page);
-            console.log(`▶ ${id} — ${journey.desc}`);
-            let ok = true;
-            let error = null;
-            try {
-                await journey.run(ctx);
-            } catch (e) {
-                ok = false;
-                error = e.message;
-                console.log(`    ✗ ${e.message}`);
+
+            if (ok) {
+                const ctx = makeCtx(page);
+                let timer;
+                const running = Promise.resolve().then(() => journey.run(ctx));
+                running.catch(() => {}); // 逾時後它可能在背景才失敗：不能變成 unhandled rejection
+                const deadline = new Promise((_, reject) => { timer = setTimeout(() => reject(Object.assign(new Error(`journey 整體逾時（${timeoutMs}ms）${current ? `；最後進行中的步驟：${current}` : lastDone ? `；沒有進行中的步驟，最後完成的是：${lastDone}` : ''}`), { timedOut: true })), timeoutMs); });
+                try {
+                    await Promise.race([running, deadline]);
+                    const stray = pages.flatMap((p) => p.strayPending);
+                    if (stray.length) throw new Error(`journey 跑完時還有沒處理的對話框：${stray.map(describeDialog).join('；')}`);
+                } catch (e) {
+                    ok = false;
+                    error = e.message;
+                    timedOut = !!e.timedOut;
+                    if (timedOut) {
+                        // 先拍下卡住的畫面再封鎖背景步驟
+                        steps.push({ kind: 'timeout', ok: false, error, screenshot: await (async () => {
+                            const file = `${String(++n).padStart(2, '0')}-TIMEOUT.png`;
+                            try { writeFileSync(path.join(dir, file), await withTimeout(page.screenshot(), IO_TIMEOUT_MS, '截圖')); return file; } catch { return null; }
+                        })() });
+                        aborted = true;
+                    }
+                    console.log(`    ✗ ${e.message}`);
+                } finally { clearTimeout(timer); aborted = true; }
             }
             let finalUrl = null;
             let title = null;
-            try { finalUrl = await page.eval(() => location.href); title = await page.eval(() => document.title); } catch { /* 頁面已壞 */ }
+            if (page) {
+                try { finalUrl = await withTimeout(page.eval(() => location.href), IO_TIMEOUT_MS, '讀網址'); title = await withTimeout(page.eval(() => document.title), IO_TIMEOUT_MS, '讀標題'); } catch { /* 頁面已壞或卡住 */ }
+            }
+            const seconds = Math.round((Date.now() - startedAt) / 100) / 10;
             const report = {
-                journey: id, feature: journey.feature, desc: journey.desc, ok, error, lang: jlang,
+                journey: id, feature: journey.feature, desc: journey.desc, ok, error, timedOut, timeoutMs, seconds, lang: jlang,
                 version: pkgVersion, commit: gitHead(), dirtyFiles: gitDirty(), base: vite.base,
-                finalUrl, title, steps, pageErrors: [page, ...extraPages].flatMap((p) => p.errors), blockedRequests: [...new Set([page, ...extraPages].flatMap((p) => p.blocked))], harnessLog: logLines,
+                finalUrl, title, steps, pageErrors: pages.flatMap((p) => p.errors), blockedRequests: [...new Set(pages.flatMap((p) => p.blocked))],
+                unexpectedDialogs: pages.flatMap((p) => p.strayLog), harnessLog: logLines,
                 finishedAt: new Date().toISOString(),
             };
             writeFileSync(path.join(dir, 'report.json'), JSON.stringify(report, null, 2));
-            for (const p of [page, ...extraPages]) await p.close();
-            results.push({ id, ok, error });
-            console.log(`${ok ? 'PASS' : 'FAIL'} ${id}`);
+            await Promise.allSettled(pages.map((p) => withTimeout(p.close(), IO_TIMEOUT_MS, '關閉分頁')));
+            results.push({ id, ok, error, timedOut, seconds });
+            console.log(`${ok ? 'PASS' : 'FAIL'} ${id}（${seconds}s）`);
         }
     });
     writeFileSync(path.join(outDir, 'summary.json'), JSON.stringify({ commit: gitHead(), version: pkgVersion, lang, results }, null, 2));
@@ -304,23 +484,33 @@ async function probe() {
     // Git Bash 會把開頭的 / 改寫成 Windows 路徑：route 不帶開頭斜線（canvas、schedule/mira-demo；首頁用 home）
     const raw = positional[0];
     const route = raw === undefined ? null : (raw === 'home' ? '/' : '/' + raw.replace(/^[/]+/, ''));
-    if (!route) { console.error('用法：probe <route|home> [--lang=] [--signedIn] [--wait=ms] [--eval="<js>"]'); process.exitCode = 2; return; }
+    if (!route) { console.error('用法：probe <route|home> [--lang=] [--signedIn] [--wait=ms] [--eval="<js>"] [--timeout=ms]'); process.exitCode = 2; return; }
     const lang = String(flags.lang ?? 'zh-TW');
     const outDir = flags.out ? path.resolve(String(flags.out)) : path.join(EVIDENCE_ROOT, `probe-${stamp()}`);
-    await withStack(outDir, async ({ vite, browser }) => {
-        const page = await newPage(browser, vite, { lang, signedIn: !!flags.signedIn, log: (m) => console.log(`  · ${m}`) });
-        await page.goto(vite.base + langPath(lang, route), { waitMs: Number(flags.wait ?? 4000) });
-        console.log(`url    ${await page.eval(() => location.href)}`);
-        console.log(`title  ${await page.eval(() => document.title)}`);
-        if (flags.eval) console.log(`eval   ${JSON.stringify(await page.eval(String(flags.eval)), null, 2)}`);
-        writeFileSync(path.join(outDir, 'probe.png'), await page.screenshot());
-        writeFileSync(path.join(outDir, 'probe.txt'), await page.eval(() => document.body.innerText));
+    const timeoutMs = flags.timeout === undefined ? 90_000 : Number(flags.timeout);
+    await withStack(outDir, async (stack) => {
+        const { vite } = stack;
+        const page = await withTimeout(newPage(stack.browser, vite, { lang, signedIn: !!flags.signedIn, log: (m) => console.log(`  · ${m}`) }), 30_000, '開啟分頁');
+        try {
+            await withTimeout((async () => {
+                await page.goto(vite.base + langPath(lang, route), { waitMs: Number(flags.wait ?? 4000) });
+                console.log(`url    ${await page.eval(() => location.href)}`);
+                console.log(`title  ${await page.eval(() => document.title)}`);
+                if (flags.eval) console.log(`eval   ${JSON.stringify(await page.eval(String(flags.eval)), null, 2)}`);
+                writeFileSync(path.join(outDir, 'probe.png'), await page.screenshot());
+                writeFileSync(path.join(outDir, 'probe.txt'), await page.eval(() => document.body.innerText));
+            })(), timeoutMs, 'probe');
+        } catch (e) {
+            console.log(`probe 失敗：${e.message}`);
+            process.exitCode = 1;
+        }
         console.log(`截圖   ${path.join(outDir, 'probe.png')}`);
         console.log(`文字   ${path.join(outDir, 'probe.txt')}`);
+        if (page.strayLog.length) console.log(`頁面跳出的對話框（已自動關閉）：\n  ${page.strayLog.map(describeDialog).join('\n  ')}`);
         if (page.errors.length) console.log(`頁面例外：\n  ${page.errors.join('\n  ')}`);
         console.log(`被擋的請求（${new Set(page.blocked).size}）：`);
         [...new Set(page.blocked)].slice(0, 30).forEach((b) => console.log(`  ${b}`));
-        await page.close();
+        await withTimeout(page.close(), IO_TIMEOUT_MS, '關閉分頁').catch(() => {});
     });
 }
 
@@ -334,6 +524,8 @@ const commands = {
 if (!commands[command]) {
     console.error('用法：verify.mjs <doctor|list|run|probe> …（見 .claude/skills/verify/SKILL.md）');
     process.exitCode = 2;
+    exitSoon();
 } else {
-    commands[command]().catch((e) => { console.error(e); process.exitCode = 1; });
+    // 收尾完成後一定結束行程（vite、Chromium 的 handle 不能讓它掛住）；出錯一律結束碼 1
+    commands[command]().catch((e) => { console.error(e); process.exitCode = 1; }).finally(exitSoon);
 }
