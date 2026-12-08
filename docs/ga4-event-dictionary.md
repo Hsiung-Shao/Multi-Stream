@@ -37,7 +37,25 @@
 | `embed_download` | 嵌入產生器下載週表圖 PNG | `kind` (person/group), `theme`, `days`, `lang` | — | [EmbedScheduleDialog.tsx](../src/features/schedule/EmbedScheduleDialog.tsx) |
 | `canvas_shell_switch` | 換畫布外殼 | `from`, `to`, `entry_point` (prompt/settings) | — | [analytics.ts](../src/utils/analytics.ts) `track.canvasShellSwitch` |
 | `song_playlist_create` | 建立歌單 | `entry_point` (blank/queue/share/add_menu), `song_count` | — | [analytics.ts](../src/utils/analytics.ts) `track.songPlaylistCreate` |
-| `login` | Twitch OAuth 登入成功 | `method` (固定 `Twitch`) | ✓ | **dev only** — 經 `setUserIdFromTwitchId` 自動觸發 |
+
+## 帳號
+
+定義在 `track` 物件，從 [authStore.ts](../src/features/auth/authStore.ts) 與 [mfa.ts](../src/features/auth/mfa.ts) 送出。都不帶 user id、Email、顯示名稱。`method` 是平台：`twitch`、`google`、`discord`，不知道時是 `unknown`（部署當下正在平台那邊登入的人）。
+
+| 事件名稱 | 觸發時機 | 參數 |
+|---|---|---|
+| `sign_up` | 帳號是這次登入才建立的（建立時間與這次登入時間差不到一分鐘），緊接著會再送 `login` | `method` |
+| `login` | 從平台登入回來、登入完成（開了兩步驟驗證的帳號要等輸入驗證碼）。還原既有的登入、切回分頁、綁定回來都不送 | `method` |
+| `login_error` | 平台登入回來帶著錯誤。使用者自己在平台按取消（`access_denied`）不送 | `reason`：顯示給使用者的同一個錯誤碼，平台那端失敗是 `external_failure` |
+| `logout` | 已登入的人登出。登入還沒完成（等驗證碼）就取消不送 | `reason`：`user`（自己按）、`kicked`（被其他裝置的新登入踢掉）、`account_deleted`（刪除帳號後） |
+| `account_link` | 綁定另一種登入方式成功 | `method` |
+| `account_link_error` | 綁定失敗 | `reason`：錯誤碼，最常見是 `identity_already_exists` |
+| `account_unlink` | 解除一種登入方式成功 | `method` |
+| `two_factor_enable` | 啟用兩步驟驗證成功 | — |
+| `two_factor_disable` | 停用兩步驟驗證成功 | `entry_point`：`settings`（設定頁）、`backup_code`（用備援碼解除） |
+| `account_delete` | 刪除帳號成功，緊接著會再送 `logout`（`reason: account_deleted`） | — |
+
+`login`、`sign_up` 是 GA4 的建議事件，`method` 是內建維度。`reason` 要在 GA4 後台登錄成事件範圍的自訂維度才能在報表用。
 
 ## Heartbeat / Session（觀看時長系統）
 
@@ -84,22 +102,21 @@
 
 ## User Properties
 
-[src/utils/analytics.ts](../src/utils/analytics.ts) `setUserProperties()` 仍可用（react-ga4 兼容介面）。目前由 [src/utils/userSegmentation.ts](../src/utils/userSegmentation.ts) 設定：
+用 [src/utils/analytics.ts](../src/utils/analytics.ts) 的 `setUserProperties()` 設定。GA 還沒啟動（gtag.js 還在載入，或使用者還沒同意 Cookie）時先記著，啟動後套用，排在補送的事件之前。
+
+[src/utils/userSegmentation.ts](../src/utils/userSegmentation.ts) 設定：
 
 - `visitor_type`：`new` / `returning` / `power_user`
 - `visit_frequency`：訪問頻次分群
 - `feature_depth`：使用功能深度
 - `session_length`：本工作階段累積長度
 
-> 這 4 個必須在 GA4 後台「自訂定義」登錄為自訂維度才能在報表用。見 [ga4-admin-todo.md #7](./ga4-admin-todo.md)。
+[src/features/auth/authStore.ts](../src/features/auth/authStore.ts) 設定：
+
+- `login_state`：`signed_in`（已登入）、`anon`（未登入，含平台登入完成但還沒輸入兩步驟驗證碼）。登入狀態改變時更新
+
+> 這 5 個必須在 GA4 後台「自訂定義」登錄為使用者範圍的自訂維度才能在報表用。見 [ga4-admin-todo.md #7](./ga4-admin-todo.md)。
 
 ## User-ID
 
-`setUserIdFromTwitchId(twitchId)` 將 Twitch User ID 透過 SHA-256 + salt `multistream_hub_analytics` hash 後設為 GA4 user_id。`clearUserId()` 清除。
-
-**安全規範**：
-- 永遠不傳 email / username / 真實姓名
-- Salt 在程式碼端固定，避免外部反查
-- 登出時必須呼叫 clearUserId()
-
-> 此 helper 已在 main 分支實作完成，但**等待 dev 合併後才有真的呼叫點**（Twitch OAuth 登入流程在 dev）。
+網站不設 GA4 的 user_id，事件也不帶帳號的 id、Email 或顯示名稱。已登入與未登入只用使用者屬性 `login_state` 區分。

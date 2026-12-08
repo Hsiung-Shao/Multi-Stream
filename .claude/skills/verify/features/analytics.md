@@ -8,6 +8,10 @@
 - `analytics-page-path` `page_view` 的 `page_path` 不含查詢字串。
 - `analytics-session-revival` 閒置超過 30 分鐘後補 `page_view`；離開類事件不送。
 - `analytics-add-favorite` 加入收藏送 `add_favorite`。
+- `account-analytics-login-state` 使用者屬性 `login_state` 跟著登入狀態；按登出送 `logout`。
+- `account-analytics-login` 從平台登入回來送 `login`，失敗送 `login_error`，重新整理不再送。
+- `account-analytics-unlink-failed` 解除登入方式失敗時不送 `account_unlink`。
+- `account-analytics-other` 綁定成功與失敗、解除成功、兩步驟驗證、刪除帳號、`sign_up`、被踢掉的 `logout`。尚無 journey（見 Gotchas）。
 - `analytics-filter-value` 週表篩選的值放 `filter_value`。尚無 journey（見 Gotchas）。
 - `analytics-inp-guard` INP 超過 60 秒不回報。尚無 journey（見 Gotchas）。
 - `analytics-multi-tab` 閒置時間跨分頁計算（別的分頁有事件就不算閒置）。尚無 journey（見 Gotchas）。
@@ -19,6 +23,8 @@
 - 在畫布加入直播後按動態島的「分享畫布」（`[data-island-fn="share"]`）或一鍵收藏（`[data-island-fn="save"]`）。
 - 整頁離開（換到別的網址、關分頁）。
 - 設定頁的外觀切換畫布外殼（`entry_point: settings`）。尚無 journey。
+- 登入頁（`/login`）按「用 Twitch 登入」，從平台回來。
+- 設定頁帳號區（`#account`）的登出、登入方式清單。
 
 ## Driving it with verify.mjs
 
@@ -33,6 +39,11 @@ Preconditions:
 - **閒置後回來。** 加入 `demo_channel`，用 `advanceClock(page, 31)` 把 `Date.now` 往後撥 31 分鐘，按分享。`copy_link` 之前多一個 `page_view`。
 - **離開。** `recordLeaveLog(page)` 之後整頁換到 `/`，`leaveLog(page)` 含 `session_end`。再撥 62 分鐘、換到 `/faq`，`leaveLog` 是空的。
 - **加入收藏。** 加入 `demo_channel`，按 `[data-island-fn="save"]`。console 有 `add_favorite {"platform":"twitch"}`。
+- **帳號事件整組跑。** `node .claude/skills/verify/verify.mjs run account-analytics-login-state account-analytics-login account-analytics-unlink-failed`。最後一行 `VERIFY PASS（3/3）`。
+- **login_state。** 用 `signedIn: true` 開 `/settings`。console 有 `[GA4 Mock] set user_properties {"login_state":"signed_in"}`。按帳號區最下面那列的第一顆（登出），有 `logout {"reason":"user"}`，接著 `login_state` 變 `anon`。
+- **登入。** 未登入開 `/login`，按「用 Twitch 登入」。瀏覽器被帶到假 Supabase 的 `/auth/v1/authorize?provider=twitch`。再開 `/login?code=verify-demo-code`，SDK 用剛才存的驗證碼換到假 session。console 有 `login {"method":"twitch"}`，只有一次；之後重新整理 `/settings` 不再多。
+- **登入失敗。** 按「用 Twitch 登入」後改開 `/login?error=server_error&error_code=unexpected_failure&error_description=…`。登入頁有 `main [role=alert]`，console 有 `login_error {"reason":"unexpected_failure"}`。
+- **解除失敗。** 用 `signedIn: true` 開 `/settings`，按登入方式清單 Google 那一列的按鈕。假後端回 403，清單下方有 `#account [role=alert]`，console 沒有 `account_unlink`。
 
 ## Gotchas
 
@@ -43,3 +54,6 @@ Preconditions:
 - 週表總覽（`/schedule`）在第 1 層的假資料下是 404，走不到篩選器，`filter_value` 只有單元測試（`tests/utils/analyticsHygiene.test.ts`）。
 - INP 的假數值來自電腦休眠，瀏覽器裡做不出來，只有單元測試（`tests/utils/webVitals.test.ts`、`tests/utils/webVitalsBeacon.test.ts`）。
 - GA4 實際怎麼歸類工作階段只能在正式站的報表看，這裡驗的是網站送出什麼。
+- 登入 journey 沒有經過真的 Twitch：按下登入後 SDK 真的產生驗證碼、真的跳轉，回來時真的拿 `?code=` 去換 session，只有平台與 Supabase 是假的。假帳號建立於 2026-11-01，所以不會送 `sign_up`。
+- 假後端對寫入一律回 403，所以綁定成功、解除成功、啟用與停用兩步驟驗證、刪除帳號都做不出來；被其他裝置踢掉、新帳號的 `sign_up` 也做不出來。這些只有單元測試（`tests/features/auth/accountAnalytics.test.ts`、`tests/features/auth/mfaAnalytics.test.ts`）。
+- 帳號區的登出與解除按鈕沒有不分語言的選擇器，journey 用位置找（`signOutButton`、`googleLinkButton`）；帳號區版面改了要跟著改。

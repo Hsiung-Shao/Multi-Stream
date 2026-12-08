@@ -91,6 +91,24 @@ const advanceClock = (page, minutes) => page.eval((ms) => {
     Date.now = () => real() + ms;
 }, minutes * 60_000);
 
+/** mock 模式印在 console 的使用者屬性（`[GA4 Mock] set user_properties {…}`）：回傳目前的 login_state */
+const loginStateLines = (page) => page.consoleLines.filter((l) => l.startsWith('[GA4 Mock] set user_properties') && l.includes('"login_state"'));
+const lastLoginState = (page) => /"login_state":"(\w+)"/.exec(loginStateLines(page).at(-1) ?? '')?.[1] ?? null;
+
+// 帳號區的按鈕沒有不分語言的選擇器，用位置找（finder 會被搬進頁面執行，不能互相引用）
+/** 已登入帳號區最下面那一列（登出、刪除帳號）的第一顆 */
+const signOutButton = () => [...document.querySelectorAll('#account div')].filter((d) => d.querySelectorAll(':scope > button').length === 2).at(-1)?.querySelector('button');
+/** 登入方式清單裡 Google 那一列的按鈕（已綁定時是「解除」） */
+const googleLinkButton = () => [...document.querySelectorAll('#account li')].find((li) => li.textContent.includes('Google'))?.querySelector('button');
+/** 登入頁的「用 Twitch 登入」 */
+const twitchLoginButton = () => [...document.querySelectorAll('main button')].find((b) => b.innerText.includes('Twitch'));
+
+/** 假 Supabase 的網域：按登入後瀏覽器會被帶去這裡的 /auth/v1/authorize（真的站台是再轉到 Twitch） */
+const leftForProvider = (page) => async () => {
+    const href = await page.eval(() => location.href).catch(() => '');
+    return /\/auth\/v1\/authorize\?/.test(href) && /provider=twitch/.test(href) ? href.slice(0, 80) : null;
+};
+
 /** check 用：剪貼簿內容要等於 want；不等時丟錯，讓逾時訊息帶出實際內容（不是只有 null） */
 const clipboardIs = (ctx, want) => async () => {
     const got = await ctx.readClipboard();
@@ -581,6 +599,112 @@ export const JOURNEYS = [
                 if (!line) return null;
                 if (!line.includes('"platform":"twitch"') || line.includes('demo_channel')) throw new Error(line);
                 return line;
+            });
+        },
+    },
+    {
+        id: 'account-analytics-login-state',
+        feature: 'analytics',
+        signedIn: true,
+        desc: '使用者屬性 login_state 跟著登入狀態；按登出送 logout',
+        async run(ctx) {
+            const { page, url, act, expect, check } = ctx;
+            await act('[Scenario: 已登入的使用者] 以已登入的狀態開啟設定頁', () => page.goto(url('/settings')));
+            await expect('[Scenario: 已登入的使用者] 帳號區顯示登入方式清單', () => document.querySelectorAll('#account li').length >= 3);
+            await check('[Scenario: 已登入的使用者] 使用者屬性 login_state 是 signed_in', () => (lastLoginState(page) === 'signed_in' ? loginStateLines(page).at(-1) : null));
+
+            await act('[Scenario: 按登出] 按帳號區的「登出」', () => page.clickEl(signOutButton));
+            await check('[Scenario: 按登出] 送出一次 logout，reason 是 user', () => {
+                const lines = gaLines(page, 'logout');
+                if (!lines.length) return null;
+                if (lines.length > 1 || !lines[0].includes('"reason":"user"')) throw new Error(lines.join('\n'));
+                return lines[0];
+            });
+            await expect('[Scenario: 登出後] 帳號區變回未登入卡片', () => !!document.querySelector('#account [data-slot=account-signed-out] button'));
+            await check('[Scenario: 登出後] 使用者屬性 login_state 變成 anon，而且排在 logout 之後', () => {
+                if (lastLoginState(page) !== 'anon') return null;
+                const lines = page.consoleLines;
+                if (lines.lastIndexOf(loginStateLines(page).at(-1)) < lines.indexOf(gaLines(page, 'logout')[0])) throw new Error('login_state 在 logout 之前就改了');
+                return loginStateLines(page).at(-1);
+            });
+
+            const before = page.consoleLines.length;
+            await act('[Scenario: 未登入的訪客] 沒有登入資料了，重新開啟設定頁（整頁載入）', () => page.goto(url('/settings')));
+            await expect('[Scenario: 未登入的訪客] 帳號區顯示未登入卡片', () => !!document.querySelector('#account [data-slot=account-signed-out] button'));
+            await check('[Scenario: 未登入的訪客] 這次載入設定的 login_state 是 anon，沒有 login 或 logout 事件', () => {
+                const lines = page.consoleLines.slice(before);
+                const state = lines.filter((l) => l.startsWith('[GA4 Mock] set user_properties') && l.includes('"login_state"'));
+                if (!state.length) return null;
+                const bad = [...state.filter((l) => !l.includes('"login_state":"anon"')), ...lines.filter((l) => /^\[GA4 Mock\] event (login|logout|sign_up) /.test(l))];
+                if (bad.length) throw new Error(bad.join('\n'));
+                return state.at(-1);
+            });
+        },
+    },
+    {
+        id: 'account-analytics-login',
+        feature: 'analytics',
+        desc: '按登入、從平台回來：失敗送 login_error，成功送一次 login（帶平台、不帶帳號資料），重新整理不再送',
+        async run(ctx) {
+            const { page, url, act, expect, check, sleep } = ctx;
+            await act('[Scenario: 平台回報錯誤] 未登入，開啟登入頁', () => page.goto(url('/login')));
+            await expect('[Scenario: 平台回報錯誤] 有「用 Twitch 登入」', twitchLoginButton);
+            await act('[Scenario: 平台回報錯誤] 按「用 Twitch 登入」', () => page.clickEl(twitchLoginButton));
+            await check('[Scenario: 平台回報錯誤] 瀏覽器被帶去登入服務（provider=twitch）', leftForProvider(page));
+            await act('[Scenario: 平台回報錯誤] 平台帶著 error_code=unexpected_failure 把人送回登入頁', () => page.goto(url('/login?error=server_error&error_code=unexpected_failure&error_description=Database+error+saving+new+user')));
+            await expect('[Scenario: 平台回報錯誤] 登入頁顯示錯誤，網址上的錯誤參數已拿掉', () => (document.querySelector('main [role=alert]') && !location.search ? document.querySelector('main [role=alert]').innerText.trim() : null));
+            await check('[Scenario: 平台回報錯誤] 送出 login_error，reason 是 unexpected_failure；沒有 login', () => {
+                const line = gaLines(page, 'login_error').at(-1);
+                if (!line) return null;
+                if (!line.includes('"reason":"unexpected_failure"') || gaLines(page, 'login').length) throw new Error([line, ...gaLines(page, 'login')].join('\n'));
+                return line;
+            });
+
+            await act('[Scenario: 從平台登入回來] 再按一次「用 Twitch 登入」', () => page.clickEl(twitchLoginButton));
+            await check('[Scenario: 從平台登入回來] 瀏覽器被帶去登入服務（provider=twitch）', leftForProvider(page));
+            await act('[Scenario: 從平台登入回來] 平台登入完成，帶著 ?code= 回到登入頁', () => page.goto(url('/login?code=verify-demo-code')));
+            await check('[Scenario: 從平台登入回來] 送出一次 login，method 是 twitch，沒有帳號名稱、Email、user id', () => {
+                const lines = gaLines(page, 'login');
+                if (!lines.length) return null;
+                if (lines.length > 1 || lines[0] !== '[GA4 Mock] event login {"method":"twitch"}') throw new Error(lines.join('\n'));
+                return lines[0];
+            });
+            await check('[Scenario: 從平台登入回來] 使用者屬性 login_state 是 signed_in；舊帳號不送 sign_up', () => {
+                if (gaLines(page, 'sign_up').length) throw new Error(gaLines(page, 'sign_up').join('\n'));
+                return lastLoginState(page) === 'signed_in' ? loginStateLines(page).at(-1) : null;
+            });
+
+            await act('[Scenario: 已登入的人重新整理] 開啟設定頁（整頁載入）', () => page.goto(url('/settings')));
+            await expect('[Scenario: 已登入的人重新整理] 帳號區顯示登入方式清單', () => document.querySelectorAll('#account li').length >= 3);
+            await act('[Scenario: 已登入的人重新整理] 再重新整理一次', () => page.goto(url('/settings')));
+            await expect('[Scenario: 已登入的人重新整理] 帳號區仍是已登入', () => document.querySelectorAll('#account li').length >= 3);
+            await sleep(1500);
+            await check('[Scenario: 已登入的人重新整理] login 仍然只有登入那一次', () => {
+                const lines = gaLines(page, 'login');
+                if (lines.length !== 1) throw new Error(`login 共 ${lines.length} 次`);
+                return 'login 1 次';
+            });
+        },
+    },
+    {
+        id: 'account-analytics-unlink-failed',
+        feature: 'analytics',
+        signedIn: true,
+        desc: '解除登入方式被伺服器拒絕：畫面顯示失敗，不送 account_unlink',
+        async run(ctx) {
+            const { page, url, act, expect, check, sleep } = ctx;
+            await act('[Scenario: 解除綁定失敗] 以已登入的狀態開啟設定頁', () => page.goto(url('/settings')));
+            await expect('[Scenario: 解除綁定失敗] 登入方式清單有 Google，而且可以解除', () => {
+                const b = [...document.querySelectorAll('#account li')].find((li) => li.textContent.includes('Google'))?.querySelector('button');
+                return b && !b.disabled ? b.getAttribute('aria-label') : null;
+            });
+            await act('[Scenario: 解除綁定失敗] 按 Google 那一列的「解除」（假後端對寫入一律回 403）', () => page.clickEl(googleLinkButton));
+            await expect('[Scenario: 解除綁定失敗] 清單下方顯示失敗訊息', () => document.querySelector('#account [role=alert]')?.innerText.trim() || null);
+            await sleep(1000);
+            await check('[Scenario: 解除綁定失敗] 沒有送 account_unlink', () => {
+                const lines = gaLines(page, 'account_unlink');
+                if (lines.length) throw new Error(lines.join('\n'));
+                return '沒有 account_unlink';
             });
         },
     },
