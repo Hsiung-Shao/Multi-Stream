@@ -18,8 +18,17 @@ import { jsonResponse, handleOptions } from '../../lib/cors.js';
 import { getSignedInUserId } from '../../lib/auth-helper.js';
 import { select } from '../../lib/supabase-server.js';
 import { logError } from '../../lib/logger.js';
+import {
+    ANNOUNCEMENTS_CACHE_KEYS,
+    announcementsCacheTtlSeconds,
+    isWithinWindow,
+    readCachedAnnouncements,
+    writeCachedAnnouncements,
+} from '../../lib/announcements-cache.js';
 
 const HARD_LIMIT = 20;
+// 快取時多抓 TTL 內就會開始的公告，所以多留一些名額，讀出時過濾後再截到 HARD_LIMIT
+const CACHED_FETCH_LIMIT = HARD_LIMIT * 2;
 
 export async function onRequestGet(context) {
     const { request, env } = context;
@@ -32,23 +41,40 @@ export async function onRequestGet(context) {
     const userId = await getSignedInUserId(request, env);
     const isAuthed = !!userId;
 
+    const now = Date.now();
+    const ttlSeconds = announcementsCacheTtlSeconds(env);
+    const cacheKey = isAuthed ? ANNOUNCEMENTS_CACHE_KEYS.authenticated : ANNOUNCEMENTS_CACHE_KEYS.all;
+    const respond = (rows) => jsonResponse(
+        { success: true, announcements: rows.filter((r) => isWithinWindow(r, now)).slice(0, HARD_LIMIT) },
+        200,
+        request,
+        // 短 TTL 讓瀏覽器快取吸收高頻 polling,但不至於拖延 publish 生效
+        { 'Cache-Control': 'public, max-age=30' },
+    );
+
+    if (ttlSeconds > 0) {
+        const cached = await readCachedAnnouncements(env, cacheKey, ttlSeconds, now);
+        if (cached) return respond(cached);
+    }
+
     // PostgREST 過濾:
     //   status=eq.published
-    //   starts_at=lte.<now>
+    //   starts_at=lte.<now＋快取 TTL>（讀出時再依當下時間過濾）
     //   or=(ends_at.is.null,ends_at.gt.<now>)
     //   target_segment=in.(...)
     // 排序:priority desc, starts_at desc
-    const nowIso = new Date().toISOString();
+    const nowIso = new Date(now).toISOString();
+    const startsBeforeIso = new Date(now + ttlSeconds * 1000).toISOString();
     const segments = isAuthed ? 'all,authenticated' : 'all';
     const segmentFilter = `target_segment=in.(${segments})`;
     const query = [
         'select=id,type,title,body,payload,target_segment,priority,starts_at,ends_at',
         'status=eq.published',
-        `starts_at=lte.${encodeURIComponent(nowIso)}`,
+        `starts_at=lte.${encodeURIComponent(startsBeforeIso)}`,
         `or=(ends_at.is.null,ends_at.gt.${encodeURIComponent(nowIso)})`,
         segmentFilter,
         'order=priority.desc,starts_at.desc',
-        `limit=${HARD_LIMIT}`,
+        `limit=${ttlSeconds > 0 ? CACHED_FETCH_LIMIT : HARD_LIMIT}`,
     ].join('&');
 
     const result = await select(env, `announcements?${query}`);
@@ -59,13 +85,11 @@ export async function onRequestGet(context) {
         return jsonResponse({ success: false, error: 'fetch_failed' }, 500, request);
     }
 
-    return jsonResponse(
-        { success: true, announcements: result.data || [] },
-        200,
-        request,
-        // 短 TTL 讓 CDN/瀏覽器快取吸收高頻 polling,但不至於拖延 publish 生效
-        { 'Cache-Control': 'public, max-age=30' },
-    );
+    const rows = Array.isArray(result.data) ? result.data : [];
+    if (ttlSeconds > 0) {
+        context.waitUntil?.(writeCachedAnnouncements(env, cacheKey, rows, now, ttlSeconds));
+    }
+    return respond(rows);
 }
 
 export async function onRequestOptions(context) {
