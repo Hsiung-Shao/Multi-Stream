@@ -147,6 +147,17 @@ describe('使用者屬性', () => {
         expect(calls()).toEqual([['set', 'user_properties', { login_state: 'signed_in', visitor_type: 'new' }]]);
     });
 
+    it('本機與預覽站（mock 模式）：啟動前設定的屬性在啟動時印出來', async () => {
+        const a = await loadAnalytics();
+        localStorage.setItem('ms_internal_user', '1');
+        const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+        a.setUserProperties({ login_state: 'anon' });
+        expect(info).not.toHaveBeenCalled();
+        await a.initGA();
+        expect(info).toHaveBeenCalledWith('[GA4 Mock]', 'set user_properties', { login_state: 'anon' });
+        expect(calls()).toEqual([]);
+    });
+
     it('啟動後設定的屬性立刻套用', async () => {
         const a = await liveAnalytics();
         a.setUserProperties({ login_state: 'signed_in' });

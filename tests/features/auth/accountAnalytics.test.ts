@@ -24,7 +24,6 @@ const session = ({ providers = ['twitch'], aal = 'aal1', factors = [], createdAt
     },
 });
 type Cb = (event: string, s: unknown) => void;
-type Client = ReturnType<typeof makeClient>;
 function makeClient(initial: unknown) {
     return {
         auth: {
@@ -122,6 +121,34 @@ describe('登入完成送 login', () => {
         await comeBackFromProvider(session());
         expect(track.login.mock.calls).toEqual([['unknown']]);
     });
+
+    it('等驗證碼時重新整理，輸入驗證碼後仍然送', async () => {
+        const { store } = await openPage(null, { stored: false });
+        await store.signIn('discord');
+        const pending = session({ providers: ['discord'], factors: [{ status: 'verified' }] });
+        await comeBackFromProvider(pending);
+        const { emit } = await openPage(pending);
+        emit('MFA_CHALLENGE_VERIFIED', { ...pending, access_token: token('aal2') });
+        await tick();
+        expect(track.login.mock.calls).toEqual([['discord']]);
+    });
+
+    it('按了登入又在平台按上一頁，之後這個分頁還原別處完成的登入：不送', async () => {
+        const { store } = await openPage(null, { stored: false });
+        await store.signIn('twitch');
+        const { emit } = await openPage(session());
+        emit('SIGNED_IN', session());
+        await tick();
+        expect(track.login).not.toHaveBeenCalled();
+    });
+
+    it('已登入的人重新授權 Twitch（匯入追蹤清單要多一個權限）回來：本來就登入著，不送', async () => {
+        const { store } = await openPage(session());
+        await store.signIn('twitch');
+        await comeBackFromProvider(session());
+        expect(track.login).not.toHaveBeenCalled();
+        expect(track.signUp).not.toHaveBeenCalled();
+    });
 });
 
 describe('登入失敗送 login_error', () => {
@@ -160,6 +187,12 @@ describe('登出送 logout', () => {
         expect(store.useAuthStore.getState().status).toBe('mfa');
         await store.signOut();
         expect(track.logout).not.toHaveBeenCalled();
+    });
+
+    it('登出按鈕連點：只送一次', async () => {
+        const { store } = await openPage(session());
+        await Promise.all([store.signOut(), store.signOut()]);
+        expect(track.logout.mock.calls).toEqual([['user']]);
     });
 
     it('被其他裝置踢掉：reason 是 kicked', async () => {
@@ -204,6 +237,25 @@ describe('綁定與解除登入方式', () => {
         await store.linkProvider('discord');
         await comeBackFromProvider(session(), '/?error=server_error&error_code=identity_already_exists');
         expect(track.accountLinkError.mock.calls).toEqual([['identity_already_exists']]);
+        expect(track.accountLink).not.toHaveBeenCalled();
+    });
+
+    it('綁定時在平台按取消：和登入一樣不算失敗（畫面照舊顯示沒綁成）', async () => {
+        const { store } = await openPage(session());
+        stubFetch(200);
+        await store.linkProvider('discord');
+        const back = await comeBackFromProvider(session(), '/?error=access_denied&error_description=The+user+denied+your+request');
+        expect(track.accountLinkError).not.toHaveBeenCalled();
+        expect(back.store.useAuthStore.getState().linkError).toBe('access_denied');
+    });
+
+    it('按了綁定又在平台按上一頁回來：帳號上沒有多這個平台，不送 account_link', async () => {
+        const { store } = await openPage(session());
+        stubFetch(200);
+        await store.linkProvider('discord');
+        const { emit } = await openPage(session());
+        emit('SIGNED_IN', session());
+        await tick();
         expect(track.accountLink).not.toHaveBeenCalled();
     });
 
