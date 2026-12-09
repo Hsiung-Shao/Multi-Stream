@@ -6,13 +6,13 @@
  * 原因只能在 fetch 邊界從伺服器的錯誤碼讀到（見 sessionEndFetch），或由自己按登出的分頁在呼叫 SDK 之前寫下。
  * 不 import Supabase SDK：SDK 只能經 getSupabase 動態載入。
  */
-export type SessionEndReason = 'user' | 'kicked' | 'expired' | 'account_deleted';
+const REASONS = ['user', 'kicked', 'expired', 'account_deleted'] as const;
+export type SessionEndReason = (typeof REASONS)[number];
 type SessionEndRecord = { sid: string; reason: SessionEndReason; reported: boolean };
 
 const RECORD_KEY = 'ms_session_end';
 // 伺服器說「這個登入已不存在」：被其他裝置的新登入踢掉（帳號被刪、管理者刪 session 也是同樣回應，分不出來）
 const KICKED_CODES = new Set(['refresh_token_not_found', 'session_not_found']);
-const REASONS: readonly SessionEndReason[] = ['user', 'kicked', 'expired', 'account_deleted'];
 
 /** 存取權杖 JWT 的內容；讀不懂回 null */
 export function jwtClaims(token: string): Record<string, unknown> | null {
@@ -56,8 +56,9 @@ function readRecord(): SessionEndRecord | null {
         const raw = localStorage.getItem(RECORD_KEY);
         if (!raw) return null;
         const r = JSON.parse(raw) as Partial<SessionEndRecord> | null;
-        if (!r || typeof r.sid !== 'string' || !REASONS.includes(r.reason as SessionEndReason)) return null;
-        return { sid: r.sid, reason: r.reason as SessionEndReason, reported: r.reported === true };
+        const reason = REASONS.find(x => x === r?.reason);
+        if (!r || typeof r.sid !== 'string' || !reason) return null;
+        return { sid: r.sid, reason, reported: r.reported === true };
     } catch {
         return null;
     }
