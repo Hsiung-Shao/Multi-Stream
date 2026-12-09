@@ -335,3 +335,81 @@ describe('多個分頁同時被踢', () => {
         expect(track.logout.mock.calls).toEqual([['kicked']]);
     });
 });
+
+describe('切回分頁時查到登入不能用了，但伺服器沒說它不存在：不是被踢', () => {
+    const MIN_MS = 60_000;
+    const openSignedIn = async () => {
+        storeSession();
+        const tab = await openTab();
+        await settle();
+        return tab;
+    };
+    const returnAfter = (ms: number) => { passTime(ms); comeBackToTab(); };
+
+    it.each([
+        ['401 bad_jwt（權杖無效）', authError(401, 'bad_jwt')],
+        ['403 user_banned（帳號停用）', authError(403, 'user_banned')],
+    ])('伺服器回 %s：登出、沒有被踢提示，logout {expired}', async (_name, userResponse) => {
+        const tab = await openSignedIn();
+        backend = { refresh: authError(400, 'session_expired'), user: userResponse };
+
+        returnAfter(2 * MIN_MS);
+
+        await vi.waitFor(() => expect(state(tab).status).toBe('anon'));
+        await settle();
+        expect(state(tab).kicked).toBeFalsy();
+        expect(track.logout.mock.calls).toEqual([['expired']]);
+    });
+
+    it('本機的登入資料被清掉（沒有 SIGNED_OUT）：登出、沒有被踢提示，logout {expired}', async () => {
+        const tab = await openSignedIn();
+        localStorage.removeItem(storedKey);
+
+        returnAfter(2 * MIN_MS);
+
+        await vi.waitFor(() => expect(state(tab).status).toBe('anon'));
+        await settle();
+        expect(state(tab).kicked).toBeFalsy();
+        expect(track.logout.mock.calls).toEqual([['expired']]);
+    });
+
+    it('另一個分頁已經按登出、這個分頁還沒處理到廣播就被切回來：沒有被踢提示，不再送 logout', async () => {
+        const tab = await openSignedIn();
+        // 另一個分頁登出後留下的樣子：登入資料沒了，紀錄寫著 user、已回報。背景分頁的計時器會被瀏覽器延後，廣播可能還排著沒處理
+        localStorage.removeItem(storedKey);
+        localStorage.setItem('ms_session_end', JSON.stringify({ sid: 'session-1', reason: 'user', reported: true }));
+
+        returnAfter(2 * MIN_MS);
+
+        await vi.waitFor(() => expect(state(tab).status).toBe('anon'));
+        await settle();
+        expect(state(tab).kicked).toBeFalsy();
+        expect(track.logout).not.toHaveBeenCalled();
+    });
+});
+
+describe('被踢的提示不留到下一次登入之後', () => {
+    it('被踢的分頁跟著別的分頁的新登入變成已登入，之後自己登出：沒有被踢提示', async () => {
+        storeSession();
+        const tabA = await openTab();
+        await settle();
+        backend = kickedBackend;
+        passTime(2 * HOUR_MS);
+        comeBackToTab();
+        await vi.waitFor(() => expect(state(tabA)).toMatchObject({ status: 'anon', kicked: true }));
+        await settle(300);
+
+        backend = alive;
+        storeSession(makeSession({ sessionId: 'session-2' }));
+        const tabB = await openTab();
+        expect(state(tabB).status).toBe('authed');
+        await vi.waitFor(() => expect(state(tabA).status).toBe('authed'));
+        expect(state(tabA).kicked).toBeFalsy();
+
+        await tabA.signOut();
+        await settle(300);
+        expect(state(tabA).status).toBe('anon');
+        expect(state(tabA).kicked).toBeFalsy();
+        expect(track.logout.mock.calls).toEqual([['kicked'], ['user']]);
+    });
+});
