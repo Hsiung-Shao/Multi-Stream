@@ -6,7 +6,7 @@
 
 - 先跑 `node .claude/skills/verify/verify.mjs doctor`，要看到 `DOCTOR OK`。
 - 每條 journey 開一個全新的瀏覽器 context：`localStorage` 清空後只放 `app_version`、`cookie_consent=rejected`、`canvas_tour_done`、`canvas_tour_intro_done`（沒有收藏、沒有登入）。
-- 後端是假資料：虛構實況主 `mira-demo`（Mira Demo）、Twitch 頻道 `demo_channel`。其他第三方請求全部被擋。
+- 後端是假資料：虛構實況主 `mira-demo`（Mira Demo）、Twitch 頻道 `demo_channel`。其他第三方請求全部被擋。寫入類的 API 預設回 403；journey 要驗「寫入成功」的畫面與事件時，用 journey 欄位 `routeState.apiResponses` 指定回應（見 `../SKILL.md`）。
 - 視窗 1440×900、深色主題、`prefers-reduced-motion`。
 - 預設語言繁中（網址帶 `/zh-TW`）；`--lang=en` 走無前綴網址。journey 可用 `lang` 欄位固定語言（例：驗英文網址的 `share-link-clean-url-en`），那一條不受 `--lang` 影響。
 - 剪貼簿預設維持瀏覽器預設；journey 宣告 `clipboard: 'allow'`／`'deny'` 時，harness 對該分頁的 browser context 設定權限。
@@ -40,7 +40,7 @@
 - [畫布](./canvas.md)：貼網址加入直播與聊天室、重新整理後恢復。journey `canvas-add-stream`。
 - [分享畫布連結](./share-link.md)：`/canvas?streams=…` 開啟與還原、網址換回乾淨路徑、清單容錯、動態島分享按鈕（剪貼簿與 prompt 退回）。journey `share-link-*`（十四條，23 個 Scenario 的對照表在檔內）。
 - [開台週表（個人頁）](./schedule.md)：實況主名稱、場次、嵌入對話框。journey `schedule-person`。
-- [GA4 事件](./analytics.md)：參數保留字、`page_path`、閒置後補 `page_view`、加入收藏事件、帳號事件與 `login_state`。journey `analytics-reserved-params`、`analytics-page-path`、`analytics-session-revival`、`analytics-add-favorite`、`account-analytics-login-state`、`account-analytics-login`、`account-analytics-abandoned-login`、`account-analytics-unlink-failed`。
+- [GA4 事件](./analytics.md)：參數保留字、`page_path`、閒置後補 `page_view`、加入收藏事件、帳號事件與 `login_state`，以及第二批功能事件（搜尋結果、回報、投稿週表與推薦 VTuber、公告回應、歌回投稿）。journey `analytics-reserved-params`、`analytics-page-path`、`analytics-session-revival`、`analytics-add-favorite`、`account-analytics-login-state`、`account-analytics-login`、`account-analytics-abandoned-login`、`account-analytics-unlink-failed`、`feature-analytics-search`、`feature-analytics-report`、`feature-analytics-contribute`、`feature-analytics-announcement`、`feature-analytics-song-submit`。
 - [帳號與設定](./account.md)：未登入的登入入口、登入頁。journey `settings-login-entry`。
 
 還沒有功能檔、也沒有 journey 的主要功能：收藏管理、布局與自訂布局、媒體控制（音量）、合併聊天室、歌回播放清單（`/songs`）、資料報告（`/reports`）、投稿與回報、後台（`/admin`）、手機版版面。碰到這些功能的 change 要先補功能檔與 journey。
