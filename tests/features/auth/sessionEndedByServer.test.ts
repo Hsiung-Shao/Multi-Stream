@@ -413,3 +413,47 @@ describe('被踢的提示不留到下一次登入之後', () => {
         expect(track.logout.mock.calls).toEqual([['kicked'], ['user']]);
     });
 });
+
+describe('開頁時權杖已過期，但伺服器只是暫時連不上：登入還在，不算登出', () => {
+    // 每次失敗時鐘前進 10 秒：SDK 的重試在 30 秒內就停，不用真的等
+    const down = () => { passTime(10_000); return json(503, { message: 'Service Unavailable' }); };
+    const offline = async (): Promise<Response> => { passTime(10_000); throw new TypeError('Failed to fetch'); };
+
+    it.each([
+        ['伺服器回 503', { refresh: down, user: down }],
+        ['網路斷線', { refresh: offline, user: offline }],
+    ])('%s：不送 logout、登入資料還在；恢復後自己登出照樣送 logout {user}', async (_name, failing) => {
+        storeSession(makeSession({ expiresInSec: -60 }));
+        backend = failing;
+
+        const tab = await openTab();
+        await settle(500);
+        expect(localStorage.getItem(storedKey)).not.toBeNull();
+        expect(track.logout).not.toHaveBeenCalled();
+        expect(state(tab).kicked).toBeFalsy();
+
+        backend = alive;
+        passTime(2 * 60_000);
+        comeBackToTab();
+        await vi.waitFor(() => expect(state(tab).status).toBe('authed'));
+        await tab.signOut();
+        await settle(300);
+        expect(track.logout.mock.calls).toEqual([['user']]);
+    });
+});
+
+describe('登出完成之後狀態不再變回已登入', () => {
+    it('開頁後馬上按登出：signOut 完成後就是未登入，之後也不會閃回已登入', async () => {
+        storeSession();
+        const tab = await openTab();
+
+        await tab.signOut();
+        const after: string[] = [state(tab).status];
+        const stop = tab.useAuthStore.subscribe(st => after.push(st.status));
+        await settle(400);
+        stop();
+
+        expect(new Set(after)).toEqual(new Set(['anon']));
+        expect(track.logout.mock.calls).toEqual([['user']]);
+    });
+});
