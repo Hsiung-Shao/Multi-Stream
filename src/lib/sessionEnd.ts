@@ -97,6 +97,17 @@ function noteSignedOutHere(sid: string): void {
     writeRecord({ sid, reason: 'user', reported: true });
 }
 
+const SYNC_WAIT_MS = 2000;
+
+/**
+ * 等這個分頁讀得到「sid 的登入資料已經刪掉」。別的分頁結束登入時先寫紀錄、再刪登入資料，同一個分頁的寫入照順序同步過來，
+ * 所以讀到刪除時紀錄一定也到了。最多等 SYNC_WAIT_MS
+ */
+export async function storedSessionRemoved(sid: string): Promise<void> {
+    const deadline = performance.now() + SYNC_WAIT_MS;
+    while (sessionIdOf(readStoredSession()) === sid && performance.now() < deadline) await new Promise(r => setTimeout(r, 20));
+}
+
 /** 這個 session 已經結束而且處理過了（有人回報過，或是不經 authStore 的登出） */
 export function hasEnded(sid: string): boolean {
     const rec = readRecord();

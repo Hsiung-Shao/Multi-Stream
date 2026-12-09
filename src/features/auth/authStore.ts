@@ -6,7 +6,7 @@ import { create } from 'zustand';
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import { getSupabase } from '../../lib/supabase';
 import { hasStoredSession } from '../../lib/hasStoredSession';
-import { claimSessionEnd, dropStoredSession, hasEnded, jwtClaims, readStoredSession, sessionIdOf } from '../../lib/sessionEnd';
+import { claimSessionEnd, dropStoredSession, hasEnded, jwtClaims, readStoredSession, sessionIdOf, storedSessionRemoved } from '../../lib/sessionEnd';
 import { track, setUserProperties } from '../../utils/analytics';
 
 export interface AuthUser { id: string; email?: string; displayName: string; avatarUrl?: string; providers: string[] }
@@ -80,14 +80,17 @@ const tabSessionOf = (session: Session | null) => {
  * 這個分頁發現自己沒有 session 了（SDK 清掉、或開頁時就沒了）。原因讀跨分頁的紀錄：
  * 伺服器說被踢的在 fetch 邊界記好、自己按登出的在呼叫 SDK 前記好，都早於 SIGNED_OUT。
  *
- * unlessStored：SDK 交出 null 但沒有發 SIGNED_OUT 時（開頁）才給 true，登入資料還在就不算登出：權杖過期、續期又遇到
- * 伺服器故障或斷線，SDK 只是暫時拿不出 session。SIGNED_OUT 不能這樣看：別的分頁剛刪掉登入資料時，這個分頁可能還讀得到舊的
- * （瀏覽器在分頁之間同步 localStorage 比廣播慢）
+ * 這個分頁還讀得到登入資料時，看 SDK 有沒有發 SIGNED_OUT（signedOut）：
+ * - 沒發（開頁時交出 null）：不算登出。權杖過期、續期又遇到伺服器故障或斷線，SDK 只是暫時拿不出 session。
+ * - 有發：是別的分頁結束了登入，它的寫入還沒同步過來（瀏覽器在分頁之間同步 localStorage 比廣播慢）。等同步到了才讀得到原因
  */
-async function sessionGone(unlessStored = false): Promise<void> {
+async function sessionGone(signedOut: boolean): Promise<void> {
     const ended = current;
-    if (!ended || (unlessStored && sessionIdOf(readStoredSession()) === ended.sid)) return;
+    if (!ended) return;
+    const stillStored = sessionIdOf(readStoredSession()) === ended.sid;
+    if (stillStored && !signedOut) return;
     current = null;
+    if (stillStored) await storedSessionRemoved(ended.sid);
     const { reason, first } = await claimSessionEnd(ended.sid);
     // 同一次登出所有分頁合起來只送一次；等驗證碼的登入還不算登入，不算登出
     if (first && ended.signedIn) track.logout(reason);
@@ -178,7 +181,7 @@ let initPromise: Promise<SupabaseClient | null> | null = null;
 
 async function onAuthEvent(sb: SupabaseClient, event: string, session: Session | null) {
     // 先回報登入結束再改成未登入：logout 要算在還登入著的使用者身上，排在 login_state 變 anon 之前
-    if (!session) await sessionGone(event !== 'SIGNED_OUT');
+    if (!session) await sessionGone(event === 'SIGNED_OUT');
     // 已經結束的登入又冒出來：別的分頁切回前景時，SDK 讀到還沒同步刪除的登入資料、發出 SIGNED_IN 並廣播給每個分頁。不理它
     else if (hasEnded(sessionIdOf(session) ?? '')) return;
     apply(session);
@@ -233,7 +236,7 @@ export async function initAuth(): Promise<void> {
     const res = await withTimeout(sb.auth.getSession(), SESSION_TIMEOUT_MS);
     if (res) {
         const session = res.data.session;
-        if (!session) await sessionGone(true);
+        if (!session) await sessionGone(false);
         apply(session);
         captureChatToken(session);
         // 被踢之後權杖還沒過期時 SDK 不連伺服器就還原登入：問一次才知道。從平台剛登入回來的這次不用問

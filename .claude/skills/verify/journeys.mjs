@@ -962,4 +962,28 @@ export const JOURNEYS = [
             await expectLogoutOnce(ctx, `${S} 兩個分頁合起來只送一次 logout，reason 是 kicked`, [['A', page], ['B', b.page]], 'kicked');
         },
     },
+    {
+        id: 'account-kicked-two-windows',
+        feature: 'account',
+        signedIn: true,
+        desc: '同一個瀏覽器兩個視窗都看得到，登入被踢、只有 A 發現：B 也顯示被踢提示，logout 合計一次、reason kicked',
+        async run(ctx) {
+            const { page, url, act, expect } = ctx;
+            const S = '[Scenario: 另一個分頁也顯示提示／兩個分頁同時被踢]';
+            await act(`${S} 視窗 A 以已登入的狀態開啟設定頁`, () => page.goto(url('/settings')));
+            await expect(`${S} 視窗 A 的帳號區是已登入`, signedInAccount);
+            // 另一個視窗：B 是前景（計時器不被延後），A 的 SIGNED_OUT 廣播一到就處理，比 localStorage 的同步還早
+            const b = await ctx.sibling({ newWindow: true });
+            await b.act(`${S} 同一個瀏覽器開第二個視窗 B，開啟設定頁`, () => b.page.goto(b.url('/settings')));
+            await b.expect(`${S} 視窗 B 的帳號區是已登入`, signedInAccount);
+            await expect(`${S} 視窗 A 看得到（visibilityState 是 visible）`, tabIsVisible);
+            await b.expect(`${S} 視窗 B 也看得到（visibilityState 是 visible）`, tabIsVisible);
+            await act(`${S} 這個登入在別的裝置被踢掉（後端之後的續期與取使用者都回「登入不存在」）`, () => { ctx.server.authSession = 'kicked'; });
+            await act(`${S} 只在視窗 A：時鐘撥到權杖過期之後（改 Date.now 往後 31 天）`, () => advanceClock(page, PAST_TOKEN_EXPIRY_MIN));
+            await act(`${S} 只在視窗 A：對 document 送合成的 visibilitychange 事件`, () => fireVisibilityChange(page));
+            await expect(`${S} 視窗 A 的帳號區變成未登入卡片，並顯示被踢提示`, signedOutWithHint);
+            await b.expect(`${S} 視窗 B（沒做任何事）的帳號區也變成未登入卡片，並顯示被踢提示`, signedOutWithHint);
+            await expectLogoutOnce(ctx, `${S} 兩個視窗合起來只送一次 logout，reason 是 kicked`, [['A', page], ['B', b.page]], 'kicked');
+        },
+    },
 ];

@@ -175,7 +175,7 @@ async function withStack(outDir, fn) {
  * 開一個分頁。routeState 是假後端的狀態物件（一條 journey 的所有分頁共用同一個，journey 改它就等於改後端的行為）。
  * siblingOf：給另一個已開的分頁，就在同一個 browser context 開（同一個瀏覽器的第二個分頁）：不再清空、重種 localStorage
  */
-async function newPage(browser, vite, { lang, signedIn, storage, viewport, clipboard, acceptLanguage, log, routeState = {}, siblingOf = null }) {
+async function newPage(browser, vite, { lang, signedIn, storage, viewport, clipboard, acceptLanguage, log, routeState = {}, siblingOf = null, newWindow = false }) {
     const state = Object.assign(routeState, { lang, base: vite.base, log });
     const errors = [];
     // openPage 為每個分頁建一個獨立的 browser context 卻沒回傳 id：用開頁前後的差集取得（權限是 per-context 的）
@@ -184,7 +184,7 @@ async function newPage(browser, vite, { lang, signedIn, storage, viewport, clipb
         width: viewport?.width ?? 1440, height: viewport?.height ?? 900, route: createRouter(state),
         // 第二個分頁不放起始狀態：localStorage 是第一個分頁已經種好、而且之後被頁面改過的
         initScript: siblingOf ? null : initScript({ lang, signedIn, storage }), log,
-        browserContextId: siblingOf?.browserContextId,
+        browserContextId: siblingOf?.browserContextId, newWindow,
     });
     if (siblingOf) page.browserContextId = siblingOf.browserContextId;
     else {
@@ -450,10 +450,13 @@ async function runJourneys() {
                         pages.push(p2);
                         return makeCtx(p2);
                     },
-                    /** 在同一個 browser context 再開一個分頁（同一個瀏覽器的第二個分頁：共用 localStorage、BroadcastChannel、Web Locks、同一個假後端），回傳綁在它身上的 ctx */
-                    async sibling() {
+                    /**
+                     * 在同一個 browser context 再開一個分頁（同一個瀏覽器的第二個分頁：共用 localStorage、BroadcastChannel、Web Locks、同一個假後端），回傳綁在它身上的 ctx。
+                     * newWindow：開成另一個視窗，兩邊同時是 visible（預設是同一個視窗的分頁，只有最前面的是 visible）
+                     */
+                    async sibling({ newWindow = false } = {}) {
                         live();
-                        const p2 = await withTimeout(newPage(stack.browser, vite, { ...pageOpts, siblingOf: pg }), 30_000, '開啟分頁');
+                        const p2 = await withTimeout(newPage(stack.browser, vite, { ...pageOpts, siblingOf: pg, newWindow }), 30_000, '開啟分頁');
                         pg.sharesContext = p2.sharesContext = true;
                         pages.push(p2);
                         return makeCtx(p2);

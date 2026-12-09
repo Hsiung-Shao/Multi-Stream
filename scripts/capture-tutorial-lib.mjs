@@ -220,12 +220,13 @@ const b64 = (s) => Buffer.from(s, 'utf8').toString('base64');
  *   { status, headers?, body }（就地回應，不連外）
  *   null（擋掉）
  */
-export async function openPage(cdp, { width, height, dpr = 1, route, initScript, log, browserContextId: sharedContextId }) {
+export async function openPage(cdp, { width, height, dpr = 1, route, initScript, log, browserContextId: sharedContextId, newWindow = false }) {
     // 每個分頁一個獨立的 browser context（類似無痕）：localStorage／IndexedDB 不會從上一張圖帶過來。
     // 給 browserContextId 就沿用既有的（同一個瀏覽器的第二個分頁：共用 localStorage、BroadcastChannel、Web Locks），關閉時不連 context 一起丟掉
     const ownsContext = !sharedContextId;
     const browserContextId = sharedContextId ?? (await cdp.send('Target.createBrowserContext', { disposeOnDetach: true })).browserContextId;
-    const { targetId } = await cdp.send('Target.createTarget', { url: 'about:blank', browserContextId });
+    // newWindow：開成另一個視窗而不是同一個視窗的分頁，兩邊同時是 visible（兩個視窗並排）
+    const { targetId } = await cdp.send('Target.createTarget', { url: 'about:blank', browserContextId, ...(newWindow && { newWindow: true }) });
     const { sessionId } = await cdp.send('Target.attachToTarget', { targetId, flatten: true });
     const s = (m, p) => cdp.send(m, p, sessionId);
     const blocked = [];
