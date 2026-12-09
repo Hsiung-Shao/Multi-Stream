@@ -491,3 +491,44 @@ describe('權杖過期又連不上伺服器時按登出', () => {
         expect(track.logout.mock.calls).toEqual([['user']]);
     });
 });
+
+// 瀏覽器在分頁之間同步 localStorage 比 BroadcastChannel 的廣播慢：廣播到的時候，這個分頁讀到的登入資料可能還是舊的。
+// jsdom 的 localStorage 是同步的，所以直接擺出「廣播已到、登入資料看起來還在」的樣子
+describe('另一個分頁的廣播比 localStorage 的同步早到', () => {
+    /** 另一個分頁的 SDK 發的廣播（SDK 用 storage key 當頻道名稱） */
+    const broadcastFromOtherTab = (event: string, session: unknown) => {
+        const channel = new BroadcastChannel(storedKey);
+        channel.postMessage({ event, session });
+        channel.close();
+    };
+
+    it('另一個分頁發現被踢，SIGNED_OUT 到的時候這個分頁還讀得到登入資料：照樣登出並顯示被踢提示', async () => {
+        storeSession();
+        const tab = await openTab();
+        await settle();
+        // 另一個分頁已經回報過（紀錄寫著 kicked、已回報），但它刪掉登入資料的寫入還沒同步到這個分頁
+        localStorage.setItem('ms_session_end', JSON.stringify({ sid: 'session-1', reason: 'kicked', reported: true }));
+
+        broadcastFromOtherTab('SIGNED_OUT', null);
+
+        await vi.waitFor(() => expect(state(tab)).toMatchObject({ status: 'anon', user: null, kicked: true }));
+        await settle();
+        expect(track.logout).not.toHaveBeenCalled();
+    });
+
+    it('登出之後，別的分頁用舊的登入資料發出的 SIGNED_IN 才到：不會變回已登入', async () => {
+        const session = makeSession();
+        storeSession(session);
+        const tab = await openTab();
+        await settle();
+        await tab.signOut();
+        expect(state(tab).status).toBe('anon');
+
+        // 另一個分頁切回前景時，SDK 讀到還沒同步刪除的登入資料，發出 SIGNED_IN 並廣播給所有分頁
+        broadcastFromOtherTab('SIGNED_IN', session);
+        await settle(300);
+
+        expect(state(tab).status).toBe('anon');
+        expect(track.logout.mock.calls).toEqual([['user']]);
+    });
+});
