@@ -31,7 +31,7 @@ export function isOnCanvas(stream: Pick<ScheduleStream, 'platform' | 'external_i
 
 export type WatchResult = 'switched' | 'added' | 'full' | 'failed' | 'unavailable' | 'busy';
 
-export function useWatchOnCanvas(source: 'board' | 'person') {
+export function useWatchOnCanvas(source: 'board' | 'person' | 'canvas_home') {
     const { t } = useTranslation('schedule');
     const [busyKey, setBusyKey] = useState<string | null>(null);
     const busyRef = useRef(false);

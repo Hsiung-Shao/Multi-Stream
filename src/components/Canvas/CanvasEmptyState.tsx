@@ -3,14 +3,12 @@ import { useTranslation } from 'react-i18next';
 import { useEffect, useState } from 'react';
 import { cn } from '../ui/utils';
 import { StreamSearchBox } from '../StreamSearchBox';
-import { useFavorites } from '../../hooks/useFavorites';
-import { EmptyStateFavorites, isLiveFavorite } from './EmptyStateFavorites';
+import { ScrollArea } from '../ui/scroll-area';
+import { CanvasWatchHome } from './CanvasWatchHome';
 
 export const CanvasEmptyState = () => {
     const { t } = useTranslation(['common', 'favorites']);
     const [isVisible, setIsVisible] = useState(false);
-    // 有收藏正在直播：輸入框下方改顯示「你的收藏」（只列直播中的）取代功能介紹；沒有就維持新手畫面
-    const hasFavorites = useFavorites().favorites.some(isLiveFavorite);
 
     useEffect(() => {
         setIsVisible(true);
@@ -60,15 +58,18 @@ export const CanvasEmptyState = () => {
     ];
 
     return (
-        <div className="absolute inset-0 flex items-center justify-center pointer-events-none select-none z-10 transition-opacity duration-700 ease-in-out">
+        // 觀看首頁內容會超過一屏：整塊用 ScrollArea 捲動（畫布空的時候背景沒有可操作的東西，不必讓滑鼠穿透）。
+        // 底部留空給動態島。定位要下在外層：Radix ScrollArea 的 Root 帶 inline position:relative，class 的 absolute 會被蓋掉。
+        <div className="absolute inset-0 z-10">
+        <ScrollArea className="h-full">
             <div
                 className={cn(
-                    "max-w-5xl w-full p-8 transform transition-all duration-700 ease-out",
+                    "mx-auto max-w-6xl w-full px-8 pt-12 pb-40 transform transition-all duration-700 ease-out",
                     isVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"
                 )}
             >
-                {/* 主要入口：H1 + 產品說明 + 快速新增輸入框（外層 pointer-events-none，此區要可互動） */}
-                <div className="pointer-events-auto text-center mb-12">
+                {/* 主要入口：H1 + 產品說明 + 快速新增輸入框 */}
+                <div className="text-center mb-10">
                     <h1 className="text-3xl md:text-4xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-white to-white/60 mb-3 drop-shadow-sm">
                         {t('empty_state.headline') || "同時觀看多個直播"}
                     </h1>
@@ -81,7 +82,8 @@ export const CanvasEmptyState = () => {
                     </div>
                 </div>
 
-                {hasFavorites ? <EmptyStateFavorites /> : (<>
+                {/* 觀看首頁：收藏在開、週表在開、即將開台；都沒有（或週表載入失敗）才顯示功能介紹 */}
+                <CanvasWatchHome fallback={<div className="select-none">
 
                 <div className="text-center mb-12">
                     <h2 className="text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-white to-white/60 mb-2 drop-shadow-sm">
@@ -122,8 +124,9 @@ export const CanvasEmptyState = () => {
                         {t('empty_state.click_menu_hint') || "點擊下方動態島按鈕以開始使用"}
                     </p>
                 </div>
-                </>)}
+                </div>} />
             </div>
+        </ScrollArea>
         </div>
     );
 };
