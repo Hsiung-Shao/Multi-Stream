@@ -62,7 +62,7 @@ Preconditions:
 - **假後端的回應。** journey 欄位 `routeState.apiResponses` 指定這條 journey 的 API 回應（用法見 `../SKILL.md`）；沒指定的寫入一律 403。下面幾條都靠它：回報第一次 403、第二次 `{ ok: true }`；公告用 `GET /api/announcements/active` 回一則投票一則問卷；歌回用 `GET /api/songs/timeline` 回既有時間軸、`POST /api/songs/submissions` 慢 3 秒才回。
 - **搜尋有結果／沒結果。** 開 `/canvas`，按搜尋框的平台鈕切到 YouTube，輸入 `Mira`（假後端對 Mira Demo 的子字串回一筆）。清單出現一列，console 有 `view_search_results {"search_term":"Mira","result_count":"1","platform":"youtube"}`。換成 `NoSuchVtuber`：`result_count` 是 `0`，沒有清單。
 - **重搜、貼網址、Email。** 查不到時按 Enter：假後端收到第二次同一個查詢字的搜尋（journey 用 `routeState.onApiRequest` 記下），事件數不變。貼 `https://www.twitch.tv/demo_channel` 等 1.5 秒：沒有搜尋請求，也沒有事件。輸入 `someone@example.com`：搜尋有打出去，沒有事件。
-- **Email 打到一半、搜尋沒查成。** 搜尋 journey 自己指定 `GET /api/youtube/search-channels` 的回應：查詢字 `ServerDown` 回 500、`SlowQuery` 3 秒後才回一筆，其餘同預設。輸入 `someone@exam`：搜尋有打出去，沒有事件。輸入 `ServerDown`：搜尋有打出去，畫面沒有結果清單，沒有事件。
+- **Email 打到一半、搜尋沒查成。** 搜尋 journey 自己指定 `GET /api/youtube/search-channels` 的回應：查詢字 `ServerDown` 回 500、`SlowQuery` 3 秒後才回（查無結果），其餘回 `undefined`＝照預設。輸入 `someone@exam`：搜尋有打出去，沒有事件。輸入 `ServerDown`：搜尋有打出去，畫面沒有結果清單，沒有事件。
 - **結果回來時搜尋框已經不在。** 輸入 `SlowQuery`，等搜尋打出去（還沒回來），叫出動態島按「首頁」離開畫布。這一步要是站內換頁：journey 先在 `window` 放一個記號，換頁後記號還在才算（整頁重新載入會讓瀏覽器自己中斷請求，驗不到東西）。再等 3.5 秒，事件數不變。
 - **回報。** 開 `/schedule/mira-demo`，按旗子鈕，勾第一個原因，說明欄填 `verify-secret-note`、聯絡方式填 `verify-secret-contact`，按送出。第一次假後端回 403：表單顯示錯誤、對話框仍開著、沒有事件。再按一次送出：成功提示、對話框關閉、`report_submit {"kind":"vtuber_info"}` 剛好一行，那一行沒有上面兩段字。
 - **投稿週表。** 同一頁按日曆加號鈕。時間欄的鍵盤輸入跟著瀏覽器語言（作業系統，不是網站語言）的格式：journey 用 `Intl` 查出欄位順序，時、分打 `1 0 3 0`，上午／下午用上鍵選，值變成 `10:30`。標題與備註各填一段字，送出。成功提示、對話框關閉，`contribute_submit {"kind":"schedule"}` 一行。

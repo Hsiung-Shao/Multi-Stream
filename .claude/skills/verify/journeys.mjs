@@ -133,7 +133,6 @@ const SONG_NEW_VIDEO = 'aqz-KE-bpKQ';
  * finder 可以是選擇器、函式，或 [選擇器, 第幾個] 這種「同一個選擇器的第 k 個」。
  */
 const scrollThenClick = async (page, finder) => {
-    const find = Array.isArray(finder) ? () => null : finder;
     if (Array.isArray(finder)) {
         const [selector, k] = finder;
         const c = await page.eval((s, i) => {
@@ -147,8 +146,8 @@ const scrollThenClick = async (page, finder) => {
         await page.click(c.x, c.y);
         return;
     }
-    await page.eval(`(() => { const el = ${typeof find === 'function' ? `(${find.toString()})()` : `document.querySelector(${JSON.stringify(find)})`}; el?.scrollIntoView({ block: 'center' }); })()`);
-    await page.clickEl(find);
+    await page.eval(`(() => { const el = ${typeof finder === 'function' ? `(${finder.toString()})()` : `document.querySelector(${JSON.stringify(finder)})`}; el?.scrollIntoView({ block: 'center' }); })()`);
+    await page.clickEl(finder);
 };
 /** 頁面打過的 YouTube 頻道搜尋（查詢字）：假後端的 routeState.onApiRequest 記進來；用來證明「真的有搜尋、只是沒送事件」 */
 const searchRequests = [];
@@ -798,13 +797,11 @@ export const JOURNEYS = [
         routeState: {
             onApiRequest: (method, u) => { if (u.pathname === '/api/youtube/search-channels') searchRequests.push(u.searchParams.get('q')); },
             apiResponses: {
-                // ServerDown：伺服器錯誤；SlowQuery：3 秒後才回一筆；其餘同假後端的預設（Mira Demo 的子字串才有結果）
+                // ServerDown：伺服器錯誤；SlowQuery：3 秒後才回（查無結果）；其餘照假後端的預設
                 'GET /api/youtube/search-channels': (u) => {
-                    const q = (u.searchParams.get('q') ?? '').trim();
-                    const hit = { channels: [{ channelId: 'UCdemoTutorialChannel00', title: 'Mira Demo', thumbnail: null, subscriber: 12000, isVtuber: true, nationality: 'TW' }] };
+                    const q = u.searchParams.get('q');
                     if (q === 'ServerDown') return { status: 500, body: { error: 'internal' } };
-                    if (q === 'SlowQuery') return new Promise((resolve) => setTimeout(() => resolve({ body: hit }), 3000));
-                    return { body: 'mira demo'.includes(q.toLowerCase()) ? hit : { channels: [] } };
+                    if (q === 'SlowQuery') return new Promise((resolve) => setTimeout(() => resolve({ body: { channels: [] } }), 3000));
                 },
             },
         },
