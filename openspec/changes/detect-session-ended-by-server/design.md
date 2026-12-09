@@ -57,6 +57,7 @@ Supabase 用戶端改用包一層的 `fetch`。`/auth/v1/` 的回應失敗、錯
 兩個動作（`src/lib/sessionEnd.ts`）：
 
 - `noteKicked(sid)`：伺服器說這個 session 不存在。這個 `sid` 還沒有紀錄才寫。
+- 送出登出請求（`/auth/v1/logout`，`scope` 不是 `others`）時，這個 `sid` 還沒有紀錄就寫成 `user`、已回報。`authStore` 的登出在呼叫 SDK 前已經寫好紀錄，所以這只會碰到不經 `authStore` 的登出：管理後台直接呼叫 SDK 的 `signOut`。不這樣做的話它會被當成登入過期、送出 `logout {expired}`；管理後台的登出本來就不送事件。記在 fetch 那層而不是改管理後台的兩個呼叫點：以後別處直接呼叫 SDK 登出也不會漏。
 - `claimSessionEnd(sid, reason?)`：有人要回報這個 session 結束了。已經 `reported` 就回傳紀錄上的原因與 `first: false`。否則原因取「明確給的」→「紀錄上的」→ `expired`，寫回 `reported: true`，回傳 `first: true`。讀與寫包在 `navigator.locks` 裡（沒有這個 API 的瀏覽器直接做）。第一個回報的分頁馬上拿到結果，但寫完後多握住鎖 200 毫秒才放：localStorage 的寫入傳到別的分頁行程要時間，剛寫完就放鎖，下一個拿到鎖的分頁有時還讀不到。
 
 用 `sid` 當鍵而不是時間窗（「最近 N 秒內有人按過登出」）：背景分頁的計時器會被瀏覽器延後到一秒甚至一分鐘，時間窗會漏。
@@ -73,7 +74,7 @@ Supabase 用戶端改用包一層的 `fetch`。`/auth/v1/` 的回應失敗、錯
 - `checkSessionAlive()` 什麼時候登出不改（401／403、或 SDK 說本機沒有登入資料），但原因不再由它認定：改成不帶原因的本機登出，原因讀紀錄。伺服器回 `session_not_found` 時 fetch 那層已經記下 `kicked`；其他情況（權杖無效、帳號停用、登入資料被清掉、別的分頁已經登出而這個分頁的廣播還排著沒處理）是紀錄上的原因或 `expired`，不顯示被踢提示。原本一律當被踢，審查時重現出四種誤判。SDK 清掉登入後的 `SIGNED_OUT` 與這裡的登出誰先取走 `current` 誰回報，另一個不做事。
 - `kicked` 旗標只在紀錄上的原因是 `kicked` 時設，`apply()` 收到任何有效的 session 就清掉：被踢的分頁跟著別的分頁的新登入變成已登入後，不會把舊提示留到下一次登出。
 
-`signOut` 在呼叫 SDK 之後、把狀態定成未登入之前，先等佇列裡的事件處理完：開頁時排進來、還帶著 session 的事件不會晚一步把狀態改回已登入。
+`signOut` 在呼叫 SDK 之後，如果 localStorage 裡還留著這個 session 就自己刪掉：權杖過期又連不上伺服器時，SDK 拿不到 session 就直接回錯誤、不清登入資料，畫面是未登入、重新整理後卻又變回已登入，而紀錄已經標成回報過（之後真的被踢就沒有提示也沒有 `logout`）。接著在把狀態定成未登入之前，先等佇列裡的事件處理完：開頁時排進來、還帶著 session 的事件不會晚一步把狀態改回已登入。
 
 SDK 事件的處理改成一條依序執行的佇列：`sessionGone()` 要等鎖，是非同步的；不排隊的話 `SIGNED_OUT` 之後緊接的 `SIGNED_IN` 可能先套用。
 

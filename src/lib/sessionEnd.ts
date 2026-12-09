@@ -38,17 +38,31 @@ export function sessionIdOf(session: unknown): string | null {
     return u && typeof u.id === 'string' && u.id ? `${u.id}@${typeof u.last_sign_in_at === 'string' ? u.last_sign_in_at : ''}` : null;
 }
 
-/** localStorage 裡 SDK 存的 session（預設鍵 sb-<ref>-auth-token，與 hasStoredSession 同一個依賴）；沒有或讀不懂回 null */
-export function readStoredSession(): unknown {
+/** localStorage 裡 SDK 存 session 的那一筆（預設鍵 sb-<ref>-auth-token，與 hasStoredSession 同一個依賴）；沒有或讀不懂回 null */
+function storedEntry(): { key: string; session: unknown } | null {
     try {
         for (let i = 0; i < window.localStorage.length; i++) {
             const key = window.localStorage.key(i);
             if (!key || !key.startsWith('sb-') || !key.endsWith('-auth-token')) continue;
             const raw = window.localStorage.getItem(key);
-            return raw ? (JSON.parse(raw) as unknown) : null;
+            return raw ? { key, session: JSON.parse(raw) as unknown } : null;
         }
     } catch { /* localStorage 不可用或內容壞掉：當成沒有 */ }
     return null;
+}
+
+export function readStoredSession(): unknown {
+    return storedEntry()?.session ?? null;
+}
+
+/**
+ * 登出之後 SDK 還留著這個 session 就自己刪：權杖過期又連不上伺服器時，SDK 拿不到 session 就直接回錯誤、不清登入資料，
+ * 畫面是未登入、重新整理後卻又變回已登入。使用者按了登出，這個瀏覽器就不該還留著
+ */
+export function dropStoredSession(sid: string): void {
+    const entry = storedEntry();
+    if (!entry || sessionIdOf(entry.session) !== sid) return;
+    try { localStorage.removeItem(entry.key); } catch { /* localStorage 不可用 */ }
 }
 
 function readRecord(): SessionEndRecord | null {
@@ -72,6 +86,15 @@ function writeRecord(r: SessionEndRecord) {
 export function noteKicked(sid: string): void {
     if (readRecord()?.sid === sid) return;
     writeRecord({ sid, reason: 'kicked', reported: false });
+}
+
+/**
+ * 這個瀏覽器自己送出登出請求。authStore 的登出在呼叫 SDK 前已經寫好紀錄；還沒有紀錄的是不經 authStore 的登出（管理後台直接呼叫 SDK），
+ * 標成已處理：之後的 SIGNED_OUT 不會被當成登入過期，也不補送 logout（管理後台的登出本來就不送事件）
+ */
+function noteSignedOutHere(sid: string): void {
+    if (readRecord()?.sid === sid) return;
+    writeRecord({ sid, reason: 'user', reported: true });
 }
 
 // 寫完紀錄後多握住鎖的時間。localStorage 在分頁之間不是立刻同步的：剛寫完就放鎖，下一個拿到鎖的分頁有時還讀不到
@@ -111,15 +134,25 @@ const requestUrl = (input: RequestInfo | URL): string =>
     typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
 
 /**
- * 給 Supabase 用戶端的 fetch：/auth/v1/ 回應失敗、錯誤碼表示這個 session 不存在時，記下「目前存的那個 session 被踢了」。
- * 要在把回應交還 SDK 之前記好：SDK 處理錯誤時就會清掉登入、發 SIGNED_OUT，到那時 localStorage 已經沒有 session 可以對。
- * 全域 fetch 每次呼叫才取（測試與 polyfill 會換掉它）；任何例外都不影響原本的回應
+ * 給 Supabase 用戶端的 fetch，在這裡記下登入是怎麼結束的（SDK 清掉登入時不給原因）：
+ * - 送出登出請求（scope 不是 others）：這個瀏覽器自己要登出。
+ * - /auth/v1/ 回應失敗、錯誤碼表示這個 session 不存在：目前存的那個 session 被踢了。
+ * 都要趕在 SDK 清掉登入之前記好：SDK 一清就發 SIGNED_OUT，到那時 localStorage 已經沒有 session 可以對。
+ * 全域 fetch 每次呼叫才取（測試與 polyfill 會換掉它）；任何例外都不影響原本的請求與回應
  */
 export const sessionEndFetch: typeof fetch = async (input, init) => {
+    let url = '';
+    try {
+        url = requestUrl(input);
+        if (url.includes('/auth/v1/logout') && !url.includes('scope=others')) {
+            const sid = sessionIdOf(readStoredSession());
+            if (sid) noteSignedOutHere(sid);
+        }
+    } catch { /* 不記，請求照送 */ }
     const res = await fetch(input, init);
     if (res.ok) return res;
     try {
-        if (requestUrl(input).includes('/auth/v1/')) {
+        if (url.includes('/auth/v1/')) {
             const body = (await res.clone().json()) as { code?: unknown; error_code?: unknown } | null;
             // 新版 API 的錯誤碼在 code；舊版 code 是 HTTP 狀態（數字），錯誤碼在 error_code
             const code = [body?.code, body?.error_code].find(c => typeof c === 'string');

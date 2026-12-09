@@ -6,7 +6,7 @@ import { create } from 'zustand';
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import { getSupabase } from '../../lib/supabase';
 import { hasStoredSession } from '../../lib/hasStoredSession';
-import { claimSessionEnd, jwtClaims, readStoredSession, sessionIdOf, type SessionEndReason } from '../../lib/sessionEnd';
+import { claimSessionEnd, dropStoredSession, jwtClaims, readStoredSession, sessionIdOf } from '../../lib/sessionEnd';
 import { track, setUserProperties } from '../../utils/analytics';
 
 export interface AuthUser { id: string; email?: string; displayName: string; avatarUrl?: string; providers: string[] }
@@ -437,6 +437,7 @@ async function signOutOnce(reason?: SignOutReason): Promise<void> {
     void import('../chat/chatToken').then(m => m.resetChatCredentials()).catch(() => {});
     // 只登出這台；預設 global 會連其他裝置（與同瀏覽器的管理後台）一起登出
     await sb?.auth.signOut({ scope: 'local' });
+    if (ended) dropStoredSession(ended.sid);
     // 等排在前面的 SDK 事件都處理完再定成未登入：不然開頁時排進來、還帶著 session 的事件會晚一步把狀態改回已登入
     await authEvents;
     takeFlag(FRESH_KEY);
