@@ -44,6 +44,15 @@ describe('liveFavoritesForEmptyState', () => {
         ]);
         expect(out.map((f) => f.id)).toEqual(['big', 'small']);
     });
+
+    it('同一個頻道收藏了兩筆（舊資料）只留一張，頻道名大小寫不同也算同一個', () => {
+        const out = liveFavoritesForEmptyState([
+            fav('a1', { channelId: 'yuzumi_neon', viewerCount: 5 }),
+            fav('a2', { channelId: 'Yuzumi_Neon', viewerCount: 5 }),
+            fav('b', { channelId: 'other', viewerCount: 1 }),
+        ]);
+        expect(out.map((f) => f.id)).toEqual(['a1', 'b']);
+    });
 });
 
 describe('favoriteThumbnail', () => {

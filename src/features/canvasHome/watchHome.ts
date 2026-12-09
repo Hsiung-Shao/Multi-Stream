@@ -60,9 +60,17 @@ export interface WatchHome {
 /** 空畫布是否顯示收藏區、導覽是否介紹收藏區，都用這個判斷 */
 export const isLiveFavorite = (f: FavoriteStream) => f.isLive === true;
 
-/** 正在直播的收藏，觀眾多的在前 */
+/** 正在直播的收藏，觀眾多的在前；同一個頻道收藏了好幾筆（舊資料會有）只留一張 */
 export function liveFavoritesForEmptyState(favs: readonly FavoriteStream[]): FavoriteStream[] {
-    return favs.filter(isLiveFavorite).sort((a, b) => (b.viewerCount ?? 0) - (a.viewerCount ?? 0));
+    const seen = new Set<string>();
+    return favs
+        .filter(isLiveFavorite)
+        .sort((a, b) => (b.viewerCount ?? 0) - (a.viewerCount ?? 0))
+        .filter((f) => {
+            const key = favoriteChannelKey(f);
+            const id = key ? `${key.platform}:${key.id}` : `fav:${f.id}`;
+            return seen.has(id) ? false : (seen.add(id), true);
+        });
 }
 
 /** 收藏的縮圖：YouTube 用直播影片 ID，Twitch 用 login 的直播預覽圖；拿不到就 null（卡片退回色塊） */
