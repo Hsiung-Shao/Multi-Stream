@@ -457,3 +457,37 @@ describe('登出完成之後狀態不再變回已登入', () => {
         expect(track.logout.mock.calls).toEqual([['user']]);
     });
 });
+
+describe('不經 authStore 的登出（管理後台直接呼叫 SDK）', () => {
+    it('不是登入過期：沒有被踢提示，也不送 logout（管理後台的登出本來就不送）', async () => {
+        storeSession();
+        const tab = await openTab();
+        await settle();
+        const { getSupabase } = await import('../../../src/lib/supabase');
+
+        await (await getSupabase())!.auth.signOut();
+
+        await vi.waitFor(() => expect(state(tab).status).toBe('anon'));
+        await settle(300);
+        expect(state(tab).kicked).toBeFalsy();
+        expect(track.logout).not.toHaveBeenCalled();
+    });
+});
+
+describe('權杖過期又連不上伺服器時按登出', () => {
+    it('這個瀏覽器的登入資料真的清掉：重新整理後不會又變回已登入', async () => {
+        storeSession();
+        const tab = await openTab();
+        await settle();
+        // 每次失敗時鐘前進 10 秒：SDK 的重試在 30 秒內就停，不用真的等
+        const offline = async (): Promise<Response> => { passTime(10_000); throw new TypeError('Failed to fetch'); };
+        backend = { refresh: offline, user: offline };
+        passTime(2 * HOUR_MS);
+
+        await tab.signOut();
+
+        expect(state(tab).status).toBe('anon');
+        expect(localStorage.getItem(storedKey)).toBeNull();
+        expect(track.logout.mock.calls).toEqual([['user']]);
+    });
+});
