@@ -16,6 +16,12 @@
 - `analytics-filter-value` 週表篩選的值放 `filter_value`。尚無 journey（見 Gotchas）。
 - `analytics-inp-guard` INP 超過 60 秒不回報。尚無 journey（見 Gotchas）。
 - `analytics-multi-tab` 閒置時間跨分頁計算（別的分頁有事件就不算閒置）。尚無 journey（見 Gotchas）。
+- `feature-analytics-search` 空畫布搜尋框（YouTube）查到結果或查不到都送 `view_search_results`；同一個查詢字按 Enter 重搜、貼網址、查詢字像 Email 都不送。
+- `feature-analytics-report` 個人頁回報：伺服器拒絕不送 `report_submit`；成功送一次（`kind: vtuber_info`），不帶使用者填的說明與聯絡方式。
+- `feature-analytics-contribute` 提供週表成功送 `contribute_submit`（`schedule`），推薦 VTuber 成功送 `contribute_submit`（`vtuber`）。
+- `feature-analytics-announcement` 公告投票、問卷送出成功各送一次 `announcement_respond`（`poll`／`survey`），不帶選項與回答；伺服器回「已回應過」不送。
+- `feature-analytics-song-submit` 歌回投稿：修正既有歌回送 `song_submit`（`revision`、`song_count`）；送出後在回應前按取消不送；新歌回送 `song_submit`（`new`）。
+- `analytics-song-play` 聽滿計次門檻送 `song_play`；30 分鐘內重聽同一首不送。尚無 journey（見 Gotchas）。
 
 ## How to get to it (user POV)
 
@@ -26,6 +32,11 @@
 - 設定頁的外觀切換畫布外殼（`entry_point: settings`）。尚無 journey。
 - 登入頁（`/login`）按「用 Twitch 登入」，從平台回來。
 - 設定頁帳號區（`#account`）的登出、登入方式清單。
+- 空畫布（`/canvas`）中央的搜尋框：按左邊的平台鈕切到 YouTube（圖示 `lucide-youtube`），輸入名字，結果清單（`[data-search-results]`）在框下方展開。
+- 實況主個人頁（`/schedule/mira-demo`）資料卡的「回報錯誤」（旗子圖示）與「提供週表」（日曆加號圖示）兩顆按鈕，各開一個對話框（`#report-form`、`#schedule-entries-form`）。
+- 推薦 VTuber 表單（`/schedule/submit`）：貼 YouTube 頻道網址，自動帶入名稱後送出。
+- 公告：進站約 1.5 秒後自動彈出投票視窗；問卷是右下角的小按鈕，點開問卷視窗。
+- 歌回投稿頁（`/songs/submit`）：貼影片網址，修正既有時間軸或投新歌回，按送出（送出中有「取消」）。
 
 ## Driving it with verify.mjs
 
@@ -47,6 +58,18 @@ Preconditions:
 - **放棄登入。** 按「用 Twitch 登入」後直接再開 `/login`（等於在平台按上一頁），把 `fakeSession(lang)` 寫進 `localStorage` 的 `FAKE_SESSION_KEY`（等於在另一個分頁登入完成），再開 `/settings`。帳號區是已登入，console 沒有 `login`。
 - **解除失敗。** 用 `signedIn: true` 開 `/settings`，按登入方式清單 Google 那一列的按鈕。假後端回 403，清單下方有 `#account [role=alert]`，console 沒有 `account_unlink`。
 
+- **第二批功能事件整組跑。** `node .claude/skills/verify/verify.mjs run feature-analytics-search feature-analytics-report feature-analytics-contribute feature-analytics-announcement feature-analytics-song-submit`（繁中與 `--lang=en` 各一次）。最後一行 `VERIFY PASS（5/5）`。事件的程式要先在這個分支（實作分支已合併才有）。
+- **假後端的回應。** journey 欄位 `routeState.apiResponses` 指定這條 journey 的 API 回應（用法見 `../SKILL.md`）；沒指定的寫入一律 403。下面幾條都靠它：回報第一次 403、第二次 `{ ok: true }`；公告用 `GET /api/announcements/active` 回一則投票一則問卷；歌回用 `GET /api/songs/timeline` 回既有時間軸、`POST /api/songs/submissions` 慢 3 秒才回。
+- **搜尋有結果／沒結果。** 開 `/canvas`，按搜尋框的平台鈕切到 YouTube，輸入 `Mira`（假後端對 Mira Demo 的子字串回一筆）。清單出現一列，console 有 `view_search_results {"search_term":"Mira","result_count":"1","platform":"youtube"}`。換成 `NoSuchVtuber`：`result_count` 是 `0`，沒有清單。
+- **重搜、貼網址、Email。** 查不到時按 Enter：假後端收到第二次同一個查詢字的搜尋（journey 用 `routeState.onApiRequest` 記下），事件數不變。貼 `https://www.twitch.tv/demo_channel` 等 1.5 秒：沒有搜尋請求，也沒有事件。輸入 `someone@example.com`：搜尋有打出去，沒有事件。
+- **回報。** 開 `/schedule/mira-demo`，按旗子鈕，勾第一個原因，說明欄填 `verify-secret-note`、聯絡方式填 `verify-secret-contact`，按送出。第一次假後端回 403：表單顯示錯誤、對話框仍開著、沒有事件。再按一次送出：成功提示、對話框關閉、`report_submit {"kind":"vtuber_info"}` 剛好一行，那一行沒有上面兩段字。
+- **投稿週表。** 同一頁按日曆加號鈕。時間欄的鍵盤輸入跟著瀏覽器語言（作業系統，不是網站語言）的格式：journey 用 `Intl` 查出欄位順序，時、分打 `1 0 3 0`，上午／下午用上鍵選，值變成 `10:30`。標題與備註各填一段字，送出。成功提示、對話框關閉，`contribute_submit {"kind":"schedule"}` 一行。
+- **推薦 VTuber。** 開 `/schedule/submit`，在 YouTube 網址欄貼 `https://www.youtube.com/@verifydemo`。假後端的 `channel-lookup` 回一個查得到、不在週表、沒人在審的頻道，名稱欄自動帶入 `Verify Demo`。捲到最下面按送出：畫面變成「已收到」，多一行 `contribute_submit {"kind":"vtuber"}`。
+- **公告。** 開 `/faq` 等投票視窗彈出，選第一個選項、按送出：視窗變成結果畫面，`announcement_respond {"kind":"poll"}` 一行。關掉視窗、按右下角問卷小按鈕、單選題選第一個、文字題填 `verify-secret-answer`、送出：視窗變成「謝謝填寫」，多一行 `{"kind":"survey"}`。事件都沒有選項 id、選項文字、回答。
+- **已經投過。** 假後端改回 `{ ok: false, reason: 'already_responded' }`，用 `ctx.fresh()` 開全新分頁（沒有「投過」的記號）再投一次：視窗照樣變成結果畫面，這個分頁沒有 `announcement_respond`。
+- **歌回修正。** 開 `/songs/submit`，貼 `https://www.youtube.com/watch?v=dQw4w9WgXcQ`（假後端回有 3 個片段的既有時間軸）。切到修正模式，表格預填 3 列。按送出（假後端 3 秒後才回）、出現「取消」鈕時按取消：回到可送出的狀態，等過 3.5 秒仍沒有 `song_submit`。假後端改回馬上回應，再按送出：成功畫面，`song_submit {"kind":"revision","song_count":"3"}` 一行，沒有歌名與影片 id。
+- **新歌回。** 同一頁按成功畫面的「再投一支」，貼 `https://www.youtube.com/watch?v=aqz-KE-bpKQ`（假後端回 404＝新歌回），填標題、在 VTuber 欄貼 uuid、新增一列填開始 `0:10`、結束 `3:20`、歌名，送出。多一行 `song_submit {"kind":"new","song_count":"1"}`。
+
 ## Gotchas
 
 - 30 分鐘是用改寫 `Date.now` 模擬的，不是真的等。換頁後改寫失效，要重撥。上一個事件的時間記在 localStorage（`ga_last_event_at`），是撥快時記的，所以換頁後要撥得比上一次多 31 分鐘（31 → 62）。
@@ -59,3 +82,12 @@ Preconditions:
 - 登入 journey 沒有經過真的 Twitch：按下登入後 SDK 真的產生驗證碼、真的跳轉，回來時真的拿 `?code=` 去換 session，只有平台與 Supabase 是假的。假帳號建立於 2026-11-01，所以不會送 `sign_up`。
 - 假後端對寫入一律回 403，所以綁定成功、解除成功、啟用與停用兩步驟驗證、刪除帳號都做不出來；被其他裝置踢掉、新帳號的 `sign_up`、已登入的人重新授權 Twitch（按鈕在匯入追蹤清單的面板裡，要先有伺服器保管的權杖）也做不出來。這些只有單元測試（`tests/features/auth/accountAnalytics.test.ts`、`tests/features/auth/mfaAnalytics.test.ts`）。
 - 帳號區的登出與解除按鈕沒有不分語言的選擇器，journey 用位置找（`signOutButton`、`googleLinkButton`）；帳號區版面改了要跟著改。
+- mock 模式印出的 console 把所有參數值都轉成字串，所以 `result_count`、`song_count` 看起來是 `"1"`、`"3"`；數字型別是否正確只有單元測試能驗（`tests/features/featureAnalytics.test.ts`、`tests/components/useStreamSearchAnalytics.test.tsx`）。journey 比對時兩邊都轉成字串。
+- 第 1 層看不到「聽滿門檻的 `song_play`」與「30 分鐘內重聽同一首不送」：播放計次要 YouTube 播放器真的在播（`useSegmentPlayer` 靠 IFrame API 的播放狀態與時間），而假環境擋掉 `https://www.youtube.com/iframe_api`，歌回頁的播放器載入失敗（投稿頁會顯示「播放器載入失敗」）。不寫假的 YouTube 播放器去湊。只有單元測試：`tests/features/songs/playReporter.test.ts`（`record` 的回傳值、30 分鐘內同首不再記、重新整理後仍記得）、`tests/features/songs/usePlayReporter.test.tsx`（記成播放才送 `song_play`；10 分鐘後重聽不送、超過 30 分鐘才再送）。
+- 投稿的「成功」只看到前端行為：假後端對寫入的回應是 journey 自己指定的，所以「伺服器真的收下並存進資料庫」要用第 2 層（`../SKILL.md`）。這幾條證明的是：前端在收到成功回應時送事件、收到失敗或已回應時不送、事件不帶使用者填的內容。
+- 時間欄（`<input type="time">`）的欄位順序與有沒有上午／下午跟瀏覽器語言，不跟網站語言：這台機器的 headless Chromium 是繁中，欄位是「上午／下午 時:分」，英文網址下也一樣。journey 用 `Intl.DateTimeFormat(navigator.language)` 查出順序再輸入，換一台機器也能跑；輸入只能用鍵盤事件（`Input.insertText` 對它無效）。
+- 按鈕在第一屏之外時，CDP 的點擊座標會落在視窗外而沒效果：長頁面（推薦 VTuber 表單、歌回投稿頁）的送出鈕要先捲進視窗再點（journey 的 `scrollThenClick`）。
+- 歌回投稿頁在假環境缺的東西：播放器（見上）、oEmbed 影片標題（被擋，標題欄靠週表假資料的 `Weekend chat` 或手填）、影片長度（取不到，不檢查片段是否超出長度）。
+- 歌回新歌回是用貼 uuid 選 VTuber（`VtuberPicker` 吃 uuid，用的是假資料的 `00000000-0000-4000-8000-00000000d3e0`），不經過搜尋下拉。
+- 公告問卷的小按鈕靠 `aria-label`（＝公告標題，是 journey 自己給的資料，不隨語言變）找；對話框最後一顆按鈕是「送出」，回應後變「關閉」。
+- Twitch 搜尋在假環境會失敗（沒有假的 Twitch API），所以搜尋 journey 只走 YouTube 平台；Twitch 平台的 `platform: twitch` 只有單元測試。

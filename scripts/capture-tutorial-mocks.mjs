@@ -250,7 +250,7 @@ async function responseToMock(res) {
 
 /**
  * 建立路由函式。
- * state：{ lang, base, signedIn, embedUsageSites, apiResponses, log }
+ * state：{ lang, base, signedIn, embedUsageSites, apiResponses, onApiRequest, log }
  */
 export function createRouter(state) {
     const { base } = state;
@@ -299,11 +299,15 @@ export function createRouter(state) {
 
 function apiMock(url, method, state) {
     const p = url.pathname;
-    // 驗證 journey 指定的回應（verify.mjs 的 routeState.apiResponses）：鍵是「方法 路徑」，值是 { status, body } 或回傳它的函式
+    // 驗證 journey 想知道「頁面打了哪些 API」時用（verify.mjs 的 routeState.onApiRequest）：每個 /api 請求先通知它，不影響回應
+    state.onApiRequest?.(method, url);
+    // 驗證 journey 指定的回應（verify.mjs 的 routeState.apiResponses）：鍵是「方法 路徑」，值是 { status, body }、
+    // 或回傳它的函式；函式也可以回傳 Promise（用來模擬伺服器慢，例如驗「回應前按取消」）
     const override = state.apiResponses?.[`${method} ${p}`];
     if (override) {
+        const toResponse = (r) => json(r.body, r.status ?? 200);
         const r = typeof override === 'function' ? override(url) : override;
-        return json(r.body, r.status ?? 200);
+        return typeof r?.then === 'function' ? r.then(toResponse) : toResponse(r);
     }
     if (p === '/api/supabase-config') return json({ url: FAKE_SUPABASE_URL, anonKey: 'demo-anon-key' });
     if (p === '/api/account/mfa' && method === 'GET') return json({ enabled: false, codesLeft: 0 });
