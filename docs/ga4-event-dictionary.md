@@ -50,7 +50,7 @@
 | `song_play` | 歌回的一個片段被記成一次播放。規則和站上的播放次數相同：聽滿 30 秒或片段一半，同一首 30 分鐘內只算一次 | — | [usePlayReporter.ts](../src/features/songs/hooks/usePlayReporter.ts) |
 | `announcement_respond` | 公告的投票或問卷送出成功。伺服器回「已經回應過」、後台預覽不送 | `kind`：`poll`（投票）、`survey`（問卷） | [announcements/api.ts](../src/features/announcements/api.ts) |
 
-`kind` 要在 GA4 後台登錄成事件範圍的自訂維度、`result_count` 登錄成自訂指標才能在報表用（`embed_copy`、`embed_download` 的 `kind` 會一起進同一個維度）。`search_term` 是 GA4 內建維度，`platform`、`song_count` 已登錄。
+`kind` 已在 GA4 後台登錄成事件範圍的自訂維度、`result_count` 登錄成自訂指標「搜尋結果數」（2026-12-09；登錄前送出的事件不會補進報表）。`embed_copy`、`embed_download` 的 `kind` 會一起進同一個維度。`search_term` 是 GA4 內建維度，`platform`、`song_count` 已登錄。
 
 沒有涵蓋：
 
