@@ -911,6 +911,34 @@ export const JOURNEYS = [
         },
     },
     {
+        id: 'account-other-tab-signout-switch',
+        feature: 'account',
+        signedIn: true,
+        desc: '在 A 按登出後馬上切到 B（B 距上次向伺服器確認已超過一分鐘）：B 是未登入卡片、沒有被踢提示，logout 合計一次、reason user',
+        async run(ctx) {
+            const { page, url, act, expect } = ctx;
+            const S = '[Scenario: 另一個分頁按登出]';
+            await act(`${S} 分頁 A 以已登入的狀態開啟設定頁`, () => page.goto(url('/settings')));
+            await expect(`${S} 分頁 A 的帳號區是已登入`, signedInAccount);
+            const b = await ctx.sibling();
+            await b.act(`${S} 同一個瀏覽器開第二個分頁 B，開啟設定頁`, () => b.page.goto(b.url('/settings')));
+            await b.expect(`${S} 分頁 B 的帳號區是已登入`, signedInAccount);
+            // 切回分頁時每分鐘最多向伺服器確認一次：撥過這個間隔，等一下切到 B 才會真的去查
+            await b.act(`${S} 分頁 B 已經開了兩分鐘（時鐘撥 2 分鐘，權杖沒過期）`, () => advanceClock(b.page, 2));
+            await switchToTab(ctx, `${S} 切回分頁 A`);
+            await expect(`${S} 分頁 A 是前景分頁（visibilityState 是 visible）`, tabIsVisible);
+            // 120 毫秒：A 寫完紀錄後還握著鎖、B 還沒處理完廣播的那段時間。這時切到 B，B 會自己發現登入資料不見了
+            await b.act(`${S} 在分頁 A 按「登出」，120 毫秒後切到分頁 B（真的切分頁）`, async () => {
+                await page.clickEl(signOutButton);
+                await ctx.sleep(120);
+                await b.page.send('Page.bringToFront');
+            });
+            await b.expect(`${S} 分頁 B 的帳號區變成未登入卡片，沒有被踢提示`, signedOutNoHint);
+            await expectLogoutOnce(ctx, `${S} 兩個分頁合起來只送一次 logout：在 A、reason 是 user`, [['A', page], ['B', b.page]], 'user', 'A');
+            await b.expect(`${S} 分頁 B 仍然沒有被踢提示`, signedOutNoHint);
+        },
+    },
+    {
         id: 'account-kicked-two-tabs',
         feature: 'account',
         signedIn: true,

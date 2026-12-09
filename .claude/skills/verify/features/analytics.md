@@ -13,7 +13,7 @@
 - `account-analytics-abandoned-login` 按了登入又在平台按上一頁，之後還原別處完成的登入不送 `login`。
 - `account-analytics-unlink-failed` 解除登入方式失敗時不送 `account_unlink`。
 - `account-analytics-other` 綁定成功與失敗、解除成功、兩步驟驗證、刪除帳號、`sign_up`。尚無 journey（見 Gotchas）。
-- `account-analytics-logout-ended` 登入被伺服器結束時的 `logout`：`reason` 是 `kicked`（被踢，開頁、切回分頁、前景續期被拒三種發現方式）或 `expired`（session 過期），另一個分頁登出或同時被踢時兩個分頁合計只送一次。journey `account-kicked-reload-expired`、`account-kicked-reload`、`account-kicked-return`、`account-kicked-foreground`、`account-session-expired`、`account-session-rejected-reload`、`account-other-tab-signout`、`account-kicked-two-tabs`（畫面與步驟見 [帳號與設定](./account.md)）。
+- `account-analytics-logout-ended` 登入被伺服器結束時的 `logout`：`reason` 是 `kicked`（被踢，開頁、切回分頁、前景續期被拒三種發現方式）或 `expired`（session 過期），另一個分頁登出或同時被踢時兩個分頁合計只送一次。journey `account-kicked-reload-expired`、`account-kicked-reload`、`account-kicked-return`、`account-kicked-foreground`、`account-session-expired`、`account-session-rejected-reload`、`account-other-tab-signout`、`account-other-tab-signout-switch`、`account-kicked-two-tabs`（畫面與步驟見 [帳號與設定](./account.md)）。
 - `analytics-filter-value` 週表篩選的值放 `filter_value`。尚無 journey（見 Gotchas）。
 - `analytics-inp-guard` INP 超過 60 秒不回報。尚無 journey（見 Gotchas）。
 - `analytics-multi-tab` 閒置時間跨分頁計算（別的分頁有事件就不算閒置）。尚無 journey（見 Gotchas）。
@@ -47,7 +47,7 @@ Preconditions:
 - **登入。** 未登入開 `/login`，按「用 Twitch 登入」。瀏覽器被帶到假 Supabase 的 `/auth/v1/authorize?provider=twitch`。再開 `/login?code=verify-demo-code`，SDK 用剛才存的驗證碼換到假 session。console 有 `login {"method":"twitch"}`，只有一次；之後重新整理 `/settings` 不再多。
 - **登入失敗。** 按「用 Twitch 登入」後改開 `/login?error=server_error&error_code=unexpected_failure&error_description=…`。登入頁有 `main [role=alert]`，console 有 `login_error {"reason":"unexpected_failure"}`。
 - **放棄登入。** 按「用 Twitch 登入」後直接再開 `/login`（等於在平台按上一頁），把 `fakeSession(lang)` 寫進 `localStorage` 的 `FAKE_SESSION_KEY`（等於在另一個分頁登入完成），再開 `/settings`。帳號區是已登入，console 沒有 `login`。
-- **被踢與過期的 logout。** 整組跑 `node .claude/skills/verify/verify.mjs run account-kicked-reload-expired account-kicked-reload account-kicked-return account-kicked-foreground account-session-expired account-session-rejected-reload account-other-tab-signout account-kicked-two-tabs`，最後一行 `VERIFY PASS（8/8）`。console 的 `logout` 前五條各恰好一次、`"reason":"kicked"`（`account-session-expired` 是 `"reason":"expired"`）；`account-other-tab-signout` 兩個分頁合計一次、在 A、`"reason":"user"`；`account-kicked-two-tabs` 兩個分頁合計一次、`"reason":"kicked"`。斷言在畫面穩定後再等 1.5 秒，多送時錯誤訊息印出每個分頁實際的行。
+- **被踢與過期的 logout。** 整組跑 `node .claude/skills/verify/verify.mjs run account-kicked-reload-expired account-kicked-reload account-kicked-return account-kicked-foreground account-session-expired account-session-rejected-reload account-other-tab-signout account-other-tab-signout-switch account-kicked-two-tabs`，最後一行 `VERIFY PASS（9/9）`。console 的 `logout` 前五條各恰好一次、`"reason":"kicked"`（`account-session-expired` 是 `"reason":"expired"`）；`account-other-tab-signout` 兩個分頁合計一次、在 A、`"reason":"user"`；`account-kicked-two-tabs` 兩個分頁合計一次、`"reason":"kicked"`。斷言在畫面穩定後再等 1.5 秒，多送時錯誤訊息印出每個分頁實際的行。
 - **解除失敗。** 用 `signedIn: true` 開 `/settings`，按登入方式清單 Google 那一列的按鈕。假後端回 403，清單下方有 `#account [role=alert]`，console 沒有 `account_unlink`。
 
 ## Gotchas
