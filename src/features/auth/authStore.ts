@@ -82,8 +82,9 @@ const tabSessionOf = (session: Session | null) => {
  */
 async function sessionGone(): Promise<void> {
     const ended = current;
+    // 登入資料還在：SDK 只是暫時拿不出 session（開頁時權杖過期、續期又遇到伺服器故障或斷線），不是登出。SDK 真的結束登入時會先刪掉它
+    if (!ended || sessionIdOf(readStoredSession()) === ended.sid) return;
     current = null;
-    if (!ended) return;
     const { reason, first } = await claimSessionEnd(ended.sid);
     // 同一次登出所有分頁合起來只送一次；等驗證碼的登入還不算登入，不算登出
     if (first && ended.signedIn) track.logout(reason);
@@ -436,6 +437,8 @@ async function signOutOnce(reason?: SignOutReason): Promise<void> {
     void import('../chat/chatToken').then(m => m.resetChatCredentials()).catch(() => {});
     // 只登出這台；預設 global 會連其他裝置（與同瀏覽器的管理後台）一起登出
     await sb?.auth.signOut({ scope: 'local' });
+    // 等排在前面的 SDK 事件都處理完再定成未登入：不然開頁時排進來、還帶著 session 的事件會晚一步把狀態改回已登入
+    await authEvents;
     takeFlag(FRESH_KEY);
     takeFlag(LINK_KEY);
     useAuthStore.setState({ status: 'anon', user: null, ...(claim?.reason === 'kicked' && { kicked: true }) });
