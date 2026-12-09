@@ -8,6 +8,7 @@
 - `account-login-page` 登入頁列出三種登入方式。
 - `account-signed-in` 登入後的帳號區（名稱、收藏同步、登入方式、兩步驟驗證、我的投稿）。登出、解除失敗、從平台登入回來由 [GA4 事件](./analytics.md) 的 `account-analytics-*` journey 走過，其餘尚無 journey。
 - `account-kicked` 登入被其他裝置的新登入踢掉：帳號區變成未登入卡片並顯示「已在其他裝置登入」提示（`[role=status]`），事件 `logout {reason: kicked}`；各種發現方式（開頁時權杖已過期、開頁時沒過期、切回分頁、一直開著等續期被拒、兩個分頁）都有 journey。
+- `account-session-rejected` 權杖還沒過期、伺服器不認這個登入但沒說它不存在（假後端的 `expired`：取使用者回 401 `bad_jwt`）：未登入卡片、沒有提示，事件 `logout {reason: expired}`。journey `account-session-rejected-reload`。「別的分頁已登出、這個分頁還沒處理到廣播就被切回來」與「登入資料被清掉」只有單元測試（`tests/features/auth/sessionEndedByServer.test.ts`）。
 - `account-session-expired` 登入過期（不是被踢）：未登入卡片、沒有提示，事件 `logout {reason: expired}`。
 - `account-other-tab-signout` 同一個瀏覽器的另一個分頁按登出：這個分頁跟著登出，沒有提示，`logout` 合計一次。
 - `account-2fa` 兩步驟驗證的啟用與登入驗證。尚無 journey，要用第 2 層。
@@ -31,7 +32,7 @@ Preconditions:
 - **未登入卡片。** 開 `/settings`。有 `#account [data-slot=account-signed-out] button`。
 - **到登入頁。** 點那顆按鈕。網址以 `/login` 結尾，`main` 裡至少三顆按鈕（繁中是「用 Twitch 登入」「用 Google 登入」「用 Discord 登入」）。
 - **看登入後的畫面。** `node .claude/skills/verify/verify.mjs probe settings --signedIn`。帳號區顯示假帳號。
-- **被踢與另一個分頁登出整組跑。** `node .claude/skills/verify/verify.mjs run account-kicked-reload-expired account-kicked-reload account-kicked-return account-kicked-foreground account-session-expired account-other-tab-signout account-kicked-two-tabs`（加 `--lang=en` 再跑一次）。最後一行 `VERIFY PASS（7/7）`。這七條同時驗 `account-session` 與 `analytics-events` 兩份規格裡同名的 Scenario：畫面看帳號區，事件看 console 的 `[GA4 Mock] event logout {…}`。
+- **被踢與另一個分頁登出整組跑。** `node .claude/skills/verify/verify.mjs run account-kicked-reload-expired account-kicked-reload account-kicked-return account-kicked-foreground account-session-expired account-session-rejected-reload account-other-tab-signout account-kicked-two-tabs`（加 `--lang=en` 再跑一次）。最後一行 `VERIFY PASS（8/8）`。這八條同時驗 `account-session` 與 `analytics-events` 兩份規格裡同名的 Scenario：畫面看帳號區，事件看 console 的 `[GA4 Mock] event logout {…}`。
 - **讓假後端回「登入被踢」。** journey 欄位 `authSession: 'kicked'` 宣告起始值，途中用 `ctx.server.authSession = 'kicked'` 切換（改的是假 Supabase 讀的同一個物件，下一個請求就照新的回）。`kicked`：續期（`grant_type=refresh_token`）回 400 `refresh_token_not_found`，`GET /auth/v1/user` 回 403 `session_not_found`。`expired`：續期回 400 `session_expired`，`/auth/v1/user` 回 401 `bad_jwt`（回 `session_not_found` 會被當成被踢）。登入換 code（`grant_type=pkce`）不受影響。
 - **開頁時權杖已過期。** journey 的 `storage` 欄位種 `{ [FAKE_SESSION_KEY]: { ...fakeSession(lang), expires_at: <過去>, expires_in: 3600 } }`（見 `expiredSessionStorage`）搭配 `authSession`，開 `/settings`。SDK 初始化時續期被拒，在第一個事件之前就清掉登入；journey `account-kicked-reload-expired`（`kicked`）、`account-session-expired`（`expired`）。
 - **開頁時權杖沒過期。** `signedIn: true`、`authSession: 'kicked'`，開 `/settings`。SDK 不連伺服器就還原登入，站上多問一次 `/auth/v1/user` 才發現；journey `account-kicked-reload`。

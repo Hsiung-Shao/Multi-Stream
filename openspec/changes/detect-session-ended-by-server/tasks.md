@@ -7,6 +7,7 @@
 - [ ] 2.1 `src/lib/sessionEnd.ts`：session 識別碼、讀 localStorage 裡的 session、`noteKicked`、`claimSessionEnd`、包 `fetch` 記下 `refresh_token_not_found`／`session_not_found`
 - [ ] 2.2 `src/lib/supabase.ts`：`createClient` 用包過的 `fetch`
 - [ ] 2.3 `src/features/auth/authStore.ts`：`current`、`sessionGone()`、SDK 事件依序處理、`signOut` 先寫紀錄、開頁還原後查一次
+- [ ] 2.3a `checkSessionAlive()` 不再自己認定被踢：改成不帶原因的本機登出，原因讀紀錄；`kicked` 旗標在有新 session 時清掉（審查的發現，失敗測試先 commit）
 - [ ] 2.4 `src/utils/analytics.ts`：`track.logout` 的 `reason` 加 `expired`
 
 ## 3. 驗證
@@ -16,6 +17,7 @@
 - [ ] 3.3 journey `account-kicked-return`、`account-kicked-foreground`：Scenario「分頁放到權杖過期才切回來」「分頁一直開著等到續期被拒」（兩份規格）
 - [ ] 3.4 journey `account-session-expired`：Scenario「登入過期而不是被踢」（兩份規格）
 - [ ] 3.5 journey `account-other-tab-signout`、`account-kicked-two-tabs`：Scenario「另一個分頁按登出」（兩份規格）、「另一個分頁也顯示提示」「兩個分頁同時被踢」
+- [ ] 3.5a journey `account-session-rejected-reload`：Scenario「權杖還沒過期，伺服器不認這個登入但沒說它不存在」（兩份規格）
 - [ ] 3.6 `/interrogate` 的發現處理完；`/deslop`
 - [ ] 3.7 `npm run test -- --run --maxWorkers=4`、`node .claude/skills/verify/verify.mjs run all`（繁中與 `--lang=en`）、`npm run build`
 

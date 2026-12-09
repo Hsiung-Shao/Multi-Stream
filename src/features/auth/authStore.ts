@@ -92,7 +92,8 @@ async function sessionGone(): Promise<void> {
 }
 
 function apply(session: Session | null) {
-    if (session) current = tabSessionOf(session);
+    // 有登入了：上一次被踢的提示不再適用（別的分頁重新登入、這個分頁跟著登入時也要清）
+    if (session) { current = tabSessionOf(session); useAuthStore.setState({ kicked: false }); }
     const user = toAuthUser(session);
     if (user && pendingMfa(session)) useAuthStore.setState({ status: 'mfa', user: null });
     else useAuthStore.setState({ status: user ? 'authed' : 'anon', user });
@@ -388,7 +389,9 @@ export async function requireMfa(): Promise<void> {
 
 /**
  * 被其他裝置的新登入踢掉時，存取權杖仍可能有效到過期（最長 1 小時）；切回頁面時問一次伺服器。
- * session 已不存在（401／403／session_not_found）→ 本機登出並標記 kicked；網路錯誤不動。
+ * 伺服器不認這個登入（401／403），或本機的登入資料已經不在 → 本機登出；網路錯誤不動。
+ * 是不是被踢由跨分頁的紀錄決定：伺服器回 session_not_found 時 fetch 那層已經記下 kicked，其他情況（權杖無效、帳號停用、
+ * 別的分頁已經登出而這個分頁還沒處理到）都不顯示被踢提示。
  */
 export async function checkSessionAlive(): Promise<void> {
     const { status } = useAuthStore.getState();
@@ -403,20 +406,24 @@ export async function checkSessionAlive(): Promise<void> {
     // SDK 收到 session_not_found 會轉成 AuthSessionMissingError（status 400、沒有 code），要另外認；
     // 用名稱比對，不從 SDK 靜態匯入（SDK 只能經 getSupabase 動態載入）
     if (err.name === 'AuthSessionMissingError' || err.status === 401 || err.status === 403 || err.code === 'session_not_found') {
-        await signOut('kicked');
-        useAuthStore.setState({ kicked: true });
+        await endSession();
     }
 }
 
-type SignOutReason = Exclude<SessionEndReason, 'expired'>;
+type SignOutReason = 'user' | 'account_deleted';
 let signingOut: Promise<void> | null = null;
-/** reason 只給 GA4 的 logout 事件用。連點登出時第二次併進第一次，事件才不會送兩次 */
+/** reason 只給 GA4 的 logout 事件用 */
 export function signOut(reason: SignOutReason = 'user'): Promise<void> {
+    return endSession(reason);
+}
+
+/** 本機登出。不給 reason：不是使用者要登出的（伺服器不認這個登入、登入資料不見了），原因讀跨分頁的紀錄。同時呼叫的併成一次，事件才不會送兩次 */
+function endSession(reason?: SignOutReason): Promise<void> {
     signingOut ??= signOutOnce(reason).finally(() => { signingOut = null; });
     return signingOut;
 }
 
-async function signOutOnce(reason: SignOutReason): Promise<void> {
+async function signOutOnce(reason?: SignOutReason): Promise<void> {
     // 在呼叫 SDK 之前記下原因：SDK 的 SIGNED_OUT 會轉播到其他分頁，它們讀紀錄才知道不是被踢、也不再送 logout。
     // 自己按的原因蓋過紀錄上的 kicked（續期被拒後權杖還有效的那段時間按登出，算自己登出）
     const ended = current;
@@ -431,7 +438,7 @@ async function signOutOnce(reason: SignOutReason): Promise<void> {
     await sb?.auth.signOut({ scope: 'local' });
     takeFlag(FRESH_KEY);
     takeFlag(LINK_KEY);
-    useAuthStore.setState({ status: 'anon', user: null });
+    useAuthStore.setState({ status: 'anon', user: null, ...(claim?.reason === 'kicked' && { kicked: true }) });
 }
 
 /** beforeMfa：登入未完成也拿（只有兩步驟驗證自己的端點要用） */

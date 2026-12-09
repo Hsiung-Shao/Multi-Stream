@@ -131,7 +131,7 @@ describe('輸入驗證碼前不算登入完成', () => {
         const { client, store, state } = await load(session('aal1'));
         client.auth.getUser.mockResolvedValue({ data: { user: null }, error: { status: 403 } });
         await store.checkSessionAlive();
-        expect(state()).toMatchObject({ status: 'anon', kicked: true });
+        expect(state()).toMatchObject({ status: 'anon', user: null });
     });
 });
 

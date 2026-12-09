@@ -872,6 +872,21 @@ export const JOURNEYS = [
         },
     },
     {
+        id: 'account-session-rejected-reload',
+        feature: 'account',
+        signedIn: true,
+        authSession: 'expired',
+        desc: '權杖還沒過期、伺服器不認這個登入但沒說它不存在（取使用者回 401 bad_jwt）：未登入卡片、沒有被踢提示，logout 一次、reason expired',
+        async run(ctx) {
+            const { page, url, act, expect } = ctx;
+            const S = '[Scenario: 權杖還沒過期，伺服器不認這個登入但沒說它不存在]';
+            await act(`${S} 瀏覽器裡存著還沒過期的登入、後端取使用者回 401 bad_jwt，開啟設定頁`, () => page.goto(url('/settings')));
+            await expect(`${S} 帳號區是未登入卡片，沒有被踢提示`, signedOutNoHint);
+            await expectLogoutOnce(ctx, `${S} 送出一次 logout，reason 是 expired`, [['A', page]], 'expired');
+            await expect(`${S} 過了一陣子仍然沒有被踢提示`, signedOutNoHint);
+        },
+    },
+    {
         id: 'account-other-tab-signout',
         feature: 'account',
         signedIn: true,

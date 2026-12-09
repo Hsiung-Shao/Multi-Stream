@@ -70,7 +70,8 @@ Supabase 用戶端改用包一層的 `fetch`。`/auth/v1/` 的回應失敗、錯
 - `sessionGone()`：取走 `current`（沒有就什麼都不做），`claimSessionEnd(sid)`。`first` 而且 `signedIn` 才送 `logout`；原因是 `kicked` 就設 `kicked: true`。
 - SDK 事件的 session 是 `null`、或 `initAuth()` 的 `getSession()` 回 `null` 時，先 `await sessionGone()` 再 `apply(null)`。`logout` 因此排在 `login_state` 變成 `anon` 之前。
 - `signOut(reason)`：取走 `current`，在呼叫 SDK 的 `signOut` 之前 `claimSessionEnd(sid, reason)`。自己按的原因蓋過紀錄上的 `kicked`（續期被拒後權杖還有效的那 90 秒內按登出，算自己登出）。
-- `checkSessionAlive()` 的判斷不改。伺服器回 `session_not_found` 時 SDK 會先清掉登入，之後的 `signOut('kicked')` 與 `SIGNED_OUT` 誰先取走 `current` 誰回報，另一個不做事。
+- `checkSessionAlive()` 什麼時候登出不改（401／403、或 SDK 說本機沒有登入資料），但原因不再由它認定：改成不帶原因的本機登出，原因讀紀錄。伺服器回 `session_not_found` 時 fetch 那層已經記下 `kicked`；其他情況（權杖無效、帳號停用、登入資料被清掉、別的分頁已經登出而這個分頁的廣播還排著沒處理）是紀錄上的原因或 `expired`，不顯示被踢提示。原本一律當被踢，審查時重現出四種誤判。SDK 清掉登入後的 `SIGNED_OUT` 與這裡的登出誰先取走 `current` 誰回報，另一個不做事。
+- `kicked` 旗標只在紀錄上的原因是 `kicked` 時設，`apply()` 收到任何有效的 session 就清掉：被踢的分頁跟著別的分頁的新登入變成已登入後，不會把舊提示留到下一次登出。
 
 SDK 事件的處理改成一條依序執行的佇列：`sessionGone()` 要等鎖，是非同步的；不排隊的話 `SIGNED_OUT` 之後緊接的 `SIGNED_IN` 可能先套用。
 
@@ -84,7 +85,7 @@ SDK 事件的處理改成一條依序執行的佇列：`sessionGone()` 要等鎖
 
 ## Risks / Trade-offs
 
-- 帳號在別的瀏覽器被刪除、或管理者刪掉 session，伺服器的回應和被踢一樣 → 會顯示被踢提示、`reason` 是 `kicked`。文件寫明。
+- 帳號在別的瀏覽器被刪除、或管理者刪掉 session，續期時伺服器的回應和被踢一樣 → 會顯示被踢提示、`reason` 是 `kicked`。文件寫明。
 - `reported` 的搶先靠 `navigator.locks` 互斥，但 localStorage 在不同分頁行程之間不是立刻同步的。在 verify 的無頭 Chromium 裡量過：兩個分頁同時搶 300 次，寫完就放鎖時有 36 次兩邊都以為自己是第一個；寫完多握 100 毫秒是 0 次。實作握 200 毫秒。代價是同一個瀏覽器的第二個分頁晚 200 毫秒才知道「已經有人回報」，這段時間它的畫面還停在已登入；回報的那個分頁不受影響。握的時間是量出來的經驗值，不是瀏覽器保證的上限，極慢的機器上仍可能各送一次。
 - 被踢的證據（`noteKicked`）是在收到伺服器回應時寫的，沒有包在鎖裡。另一個分頁如果在這筆寫入傳到之前就處理 `SIGNED_OUT`，會把原因記成 `expired`、不顯示提示。量測時沒有重現（讀到舊資料 0 次，但背景分頁的計時器被延後，有不少次沒量到），沒有為它加修正。
 - 包 `fetch` 讓每個 Supabase 請求多一次字串比對；失敗的 auth 回應多一次 `clone().json()`。量很小。
