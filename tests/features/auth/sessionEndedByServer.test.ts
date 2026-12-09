@@ -502,18 +502,34 @@ describe('另一個分頁的廣播比 localStorage 的同步早到', () => {
         channel.close();
     };
 
-    it('另一個分頁發現被踢，SIGNED_OUT 到的時候這個分頁還讀得到登入資料：照樣登出並顯示被踢提示', async () => {
+    /** 另一個分頁的寫入同步到這個分頁：它先記下原因並回報，再刪掉登入資料（同一個分頁的寫入照順序到） */
+    const otherTabWritesArrive = (reason: string) => {
+        localStorage.setItem('ms_session_end', JSON.stringify({ sid: 'session-1', reason, reported: true }));
+        localStorage.removeItem(storedKey);
+    };
+
+    it('另一個分頁發現被踢，SIGNED_OUT 到的時候它的寫入都還沒同步過來：等同步到了再判斷，顯示被踢提示、不重送 logout', async () => {
         storeSession();
         const tab = await openTab();
         await settle();
-        // 另一個分頁已經回報過（紀錄寫著 kicked、已回報），但它刪掉登入資料的寫入還沒同步到這個分頁
-        localStorage.setItem('ms_session_end', JSON.stringify({ sid: 'session-1', reason: 'kicked', reported: true }));
 
         broadcastFromOtherTab('SIGNED_OUT', null);
+        await settle(150);
+        otherTabWritesArrive('kicked');
 
         await vi.waitFor(() => expect(state(tab)).toMatchObject({ status: 'anon', user: null, kicked: true }));
         await settle();
         expect(track.logout).not.toHaveBeenCalled();
+    });
+
+    it('SIGNED_OUT 到了但另一個分頁的寫入一直沒同步過來：等一下之後照樣登出，不會卡住', async () => {
+        storeSession();
+        const tab = await openTab();
+        await settle();
+
+        broadcastFromOtherTab('SIGNED_OUT', null);
+
+        await vi.waitFor(() => expect(state(tab)).toMatchObject({ status: 'anon', user: null }), { timeout: 4000 });
     });
 
     it('登出之後，別的分頁用舊的登入資料發出的 SIGNED_IN 才到：不會變回已登入', async () => {
