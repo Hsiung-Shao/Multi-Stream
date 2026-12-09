@@ -12,7 +12,8 @@
 - `account-analytics-login` 從平台登入回來送 `login`，失敗送 `login_error`，重新整理不再送。
 - `account-analytics-abandoned-login` 按了登入又在平台按上一頁，之後還原別處完成的登入不送 `login`。
 - `account-analytics-unlink-failed` 解除登入方式失敗時不送 `account_unlink`。
-- `account-analytics-other` 綁定成功與失敗、解除成功、兩步驟驗證、刪除帳號、`sign_up`、被踢掉的 `logout`。尚無 journey（見 Gotchas）。
+- `account-analytics-other` 綁定成功與失敗、解除成功、兩步驟驗證、刪除帳號、`sign_up`。尚無 journey（見 Gotchas）。
+- `account-analytics-logout-ended` 登入被伺服器結束時的 `logout`：`reason` 是 `kicked`（被踢，開頁、切回分頁、前景續期被拒三種發現方式）或 `expired`（session 過期），另一個分頁登出或同時被踢時兩個分頁合計只送一次。journey `account-kicked-reload-expired`、`account-kicked-reload`、`account-kicked-return`、`account-kicked-foreground`、`account-session-expired`、`account-session-rejected-reload`、`account-other-tab-signout`、`account-other-tab-signout-switch`、`account-kicked-two-tabs`（畫面與步驟見 [帳號與設定](./account.md)）。
 - `analytics-filter-value` 週表篩選的值放 `filter_value`。尚無 journey（見 Gotchas）。
 - `analytics-inp-guard` INP 超過 60 秒不回報。尚無 journey（見 Gotchas）。
 - `analytics-multi-tab` 閒置時間跨分頁計算（別的分頁有事件就不算閒置）。尚無 journey（見 Gotchas）。
@@ -32,6 +33,7 @@
 - 設定頁的外觀切換畫布外殼（`entry_point: settings`）。尚無 journey。
 - 登入頁（`/login`）按「用 Twitch 登入」，從平台回來。
 - 設定頁帳號區（`#account`）的登出、登入方式清單。
+- 登入被其他裝置踢掉或過期：開 `/settings` 時、切回分頁時、分頁一直開著時；另一個分頁登出（入口與 journey 見 [帳號與設定](./account.md)）。
 - 空畫布（`/canvas`）中央的搜尋框：按左邊的平台鈕切到 YouTube（圖示 `lucide-youtube`），輸入名字，結果清單（`[data-search-results]`）在框下方展開。
 - 實況主個人頁（`/schedule/mira-demo`）資料卡的「回報錯誤」（旗子圖示）與「提供週表」（日曆加號圖示）兩顆按鈕，各開一個對話框（`#report-form`、`#schedule-entries-form`）。
 - 推薦 VTuber 表單（`/schedule/submit`）：貼 YouTube 頻道網址，自動帶入名稱後送出。
@@ -56,6 +58,7 @@ Preconditions:
 - **登入。** 未登入開 `/login`，按「用 Twitch 登入」。瀏覽器被帶到假 Supabase 的 `/auth/v1/authorize?provider=twitch`。再開 `/login?code=verify-demo-code`，SDK 用剛才存的驗證碼換到假 session。console 有 `login {"method":"twitch"}`，只有一次；之後重新整理 `/settings` 不再多。
 - **登入失敗。** 按「用 Twitch 登入」後改開 `/login?error=server_error&error_code=unexpected_failure&error_description=…`。登入頁有 `main [role=alert]`，console 有 `login_error {"reason":"unexpected_failure"}`。
 - **放棄登入。** 按「用 Twitch 登入」後直接再開 `/login`（等於在平台按上一頁），把 `fakeSession(lang)` 寫進 `localStorage` 的 `FAKE_SESSION_KEY`（等於在另一個分頁登入完成），再開 `/settings`。帳號區是已登入，console 沒有 `login`。
+- **被踢與過期的 logout。** 整組跑 `node .claude/skills/verify/verify.mjs run account-kicked-reload-expired account-kicked-reload account-kicked-return account-kicked-foreground account-session-expired account-session-rejected-reload account-other-tab-signout account-other-tab-signout-switch account-kicked-two-tabs account-kicked-two-windows`，最後一行 `VERIFY PASS（10/10）`。console 的 `logout` 前五條各恰好一次、`"reason":"kicked"`（`account-session-expired` 是 `"reason":"expired"`）；`account-other-tab-signout` 兩個分頁合計一次、在 A、`"reason":"user"`；`account-kicked-two-tabs`、`account-kicked-two-windows` 兩個分頁合計一次、`"reason":"kicked"`。斷言在畫面穩定後再等 1.5 秒，多送時錯誤訊息印出每個分頁實際的行。
 - **解除失敗。** 用 `signedIn: true` 開 `/settings`，按登入方式清單 Google 那一列的按鈕。假後端回 403，清單下方有 `#account [role=alert]`，console 沒有 `account_unlink`。
 
 - **第二批功能事件整組跑。** `node .claude/skills/verify/verify.mjs run feature-analytics-search feature-analytics-report feature-analytics-contribute feature-analytics-announcement feature-analytics-song-submit`（繁中與 `--lang=en` 各一次）。最後一行 `VERIFY PASS（5/5）`。
@@ -75,14 +78,15 @@ Preconditions:
 ## Gotchas
 
 - 30 分鐘是用改寫 `Date.now` 模擬的，不是真的等。換頁後改寫失效，要重撥。上一個事件的時間記在 localStorage（`ga_last_event_at`），是撥快時記的，所以換頁後要撥得比上一次多 31 分鐘（31 → 62）。
-- `ctx.fresh()` 開的分頁是獨立的 browser context，不共用 localStorage，做不出「同一個瀏覽器的兩個分頁」；跨分頁只有單元測試（`tests/utils/analyticsHygiene.test.ts`）。
+- `ctx.fresh()` 開的分頁是獨立的 browser context，不共用 localStorage；要「同一個瀏覽器的兩個分頁」用 `ctx.sibling()`（同一個 context，共用 localStorage、BroadcastChannel、Web Locks）。閒置時間跨分頁計算（`analytics-multi-tab`）還沒用它寫 journey，目前只有單元測試（`tests/utils/analyticsHygiene.test.ts`）。
 - 離開頁面那一刻印的 console 進不了 `page.consoleLines`（CDP 來不及送），要用 `recordLeaveLog`／`leaveLog` 經 sessionStorage 讀。
 - 離開畫布時除了 `session_end` 還會有 `session_pause` 與兩個 `web_vitals`（CLS、INP 在分頁轉到背景時回報）。
 - 週表總覽（`/schedule`）在第 1 層的假資料下是 404，走不到篩選器，`filter_value` 只有單元測試（`tests/utils/analyticsHygiene.test.ts`）。
 - INP 的假數值來自電腦休眠，瀏覽器裡做不出來，只有單元測試（`tests/utils/webVitals.test.ts`、`tests/utils/webVitalsBeacon.test.ts`）。
 - GA4 實際怎麼歸類工作階段只能在正式站的報表看，這裡驗的是網站送出什麼。
 - 登入 journey 沒有經過真的 Twitch：按下登入後 SDK 真的產生驗證碼、真的跳轉，回來時真的拿 `?code=` 去換 session，只有平台與 Supabase 是假的。假帳號建立於 2026-11-01，所以不會送 `sign_up`。
-- 假後端對寫入一律回 403，所以綁定成功、解除成功、啟用與停用兩步驟驗證、刪除帳號都做不出來；被其他裝置踢掉、新帳號的 `sign_up`、已登入的人重新授權 Twitch（按鈕在匯入追蹤清單的面板裡，要先有伺服器保管的權杖）也做不出來。這些只有單元測試（`tests/features/auth/accountAnalytics.test.ts`、`tests/features/auth/mfaAnalytics.test.ts`）。
+- 假後端對寫入一律回 403，所以綁定成功、解除成功、啟用與停用兩步驟驗證、刪除帳號都做不出來；新帳號的 `sign_up`、已登入的人重新授權 Twitch（按鈕在匯入追蹤清單的面板裡，要先有伺服器保管的權杖）也做不出來。這些只有單元測試（`tests/features/auth/accountAnalytics.test.ts`、`tests/features/auth/mfaAnalytics.test.ts`）。
+- 被其他裝置踢掉的 `logout` 靠假後端的 `authSession`（`kicked`／`expired`）做得出來，做法與限制（合成 `visibilitychange`、改 `Date.now` 的時鐘、「兩個分頁同一瞬間發現」只有 `tests/features/auth/sessionEndedByServer.test.ts`）見 [帳號與設定](./account.md) 的 Gotchas。
 - 帳號區的登出與解除按鈕沒有不分語言的選擇器，journey 用位置找（`signOutButton`、`googleLinkButton`）；帳號區版面改了要跟著改。
 - mock 模式印出的 console 把所有參數值都轉成字串，所以 `result_count`、`song_count` 看起來是 `"1"`、`"3"`；數字型別是否正確只有單元測試能驗（`tests/features/featureAnalytics.test.ts`、`tests/components/useStreamSearchAnalytics.test.tsx`）。journey 比對時兩邊都轉成字串。
 - 第 1 層看不到「聽滿門檻的 `song_play`」與「30 分鐘內重聽同一首不送」：播放計次要 YouTube 播放器真的在播（`useSegmentPlayer` 靠 IFrame API 的播放狀態與時間），而假環境擋掉 `https://www.youtube.com/iframe_api`，歌回頁的播放器載入失敗（投稿頁會顯示「播放器載入失敗」）。不寫假的 YouTube 播放器去湊。只有單元測試：`tests/features/songs/playReporter.test.ts`（`record` 的回傳值、30 分鐘內同首不再記、重新整理後仍記得）、`tests/features/songs/usePlayReporter.test.tsx`（記成播放才送 `song_play`；10 分鐘後重聽不送、超過 30 分鐘才再送）。

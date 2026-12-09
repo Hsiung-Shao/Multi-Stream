@@ -2,7 +2,9 @@
 
 ## Purpose
 網站送給 GA4 的事件會直接決定報表上的流量來源、網頁路徑與到達網頁。這份規格記錄事件要守的規則：參數不撞 GA4 的保留名稱、`page_view` 的內容、閒置超過 30 分鐘後怎麼送、加入收藏的事件，以及帳號事件（登入、登出、綁定、兩步驟驗證、刪除帳號）與使用者屬性 `login_state`。
+
 ## Requirements
+
 ### Requirement: 事件參數不使用 GA4 的保留名稱
 
 網站送給 GA4 的自訂事件 SHALL NOT 帶名為 `source`、`medium`、`campaign`、`term`、`content` 的參數；`value` 參數 SHALL 只放數字。事件的觸發來源 SHALL 放在 `entry_point`，週表篩選的值 SHALL 放在 `filter_value`。
@@ -90,12 +92,59 @@
 
 ### Requirement: 登出送出 logout
 
-已登入的使用者登出時，網站 SHALL 送出一次 `logout`，`reason` 是 `user`（自己按登出）、`kicked`（切回分頁時發現被其他裝置的新登入踢掉）或 `account_deleted`（刪除帳號後）。登入還沒完成（等輸入驗證碼）就取消時 SHALL NOT 送出。
+已登入的使用者登出時，網站 SHALL 送出一次 `logout`，`reason` 是：
+
+- `user`：自己按登出。
+- `kicked`：伺服器回報這個登入已經不存在（被其他裝置的新登入踢掉）。不論是開頁時、切回分頁時、還是分頁一直開著時發現的。
+- `expired`：登入失效，但伺服器沒有回報這個登入不存在（session 過期、續期被拒、權杖無效、帳號停用、這個分頁的登入資料已經不在）。
+- `account_deleted`：刪除帳號後。
+
+同一次登出，不論同一個瀏覽器開了幾個分頁，SHALL 只送一次；在另一個分頁登出或刪除帳號時，這個分頁 SHALL NOT 再送。登入還沒完成（等輸入驗證碼）就取消或失效時 SHALL NOT 送出。連不上伺服器時 SHALL NOT 當成登出。
 
 #### Scenario: 按登出
 
 - **WHEN** 已登入的使用者在設定頁的帳號區按「登出」
 - **THEN** 送出 `logout`，`reason` 是 `user`
+
+#### Scenario: 被踢之後才開頁，權杖已經過期
+
+- **WHEN** 這個登入已被其他裝置的新登入踢掉、存取權杖也過期了，使用者開啟設定頁
+- **THEN** 送出一次 `logout`，`reason` 是 `kicked`
+
+#### Scenario: 被踢之後重新整理，權杖還沒過期
+
+- **WHEN** 這個登入已被其他裝置的新登入踢掉、存取權杖還沒過期，使用者開啟設定頁
+- **THEN** 送出一次 `logout`，`reason` 是 `kicked`
+
+#### Scenario: 分頁放到權杖過期才切回來
+
+- **WHEN** 已登入的分頁放到存取權杖過期，期間這個登入被踢掉，使用者切回分頁
+- **THEN** 送出一次 `logout`，`reason` 是 `kicked`
+
+#### Scenario: 分頁一直開著等到續期被拒
+
+- **WHEN** 已登入的分頁一直開在前景，這個登入被踢掉，存取權杖過期後自動續期被伺服器拒絕
+- **THEN** 送出一次 `logout`，`reason` 是 `kicked`
+
+#### Scenario: 登入過期而不是被踢
+
+- **WHEN** 存取權杖過期，伺服器拒絕續期的原因是 session 過期（`session_expired`），使用者開啟設定頁
+- **THEN** 送出一次 `logout`，`reason` 是 `expired`
+
+#### Scenario: 權杖還沒過期，伺服器不認這個登入但沒說它不存在
+
+- **WHEN** 存取權杖還沒過期，伺服器不認這個登入、回報的原因不是「登入不存在」（例如權杖無效），使用者開啟設定頁
+- **THEN** 送出一次 `logout`，`reason` 是 `expired`
+
+#### Scenario: 另一個分頁按登出
+
+- **WHEN** 同一個瀏覽器開著兩個已登入的分頁，使用者在其中一個按「登出」
+- **THEN** 兩個分頁合起來只送出一次 `logout`，`reason` 是 `user`
+
+#### Scenario: 兩個分頁同時被踢
+
+- **WHEN** 同一個瀏覽器開著兩個已登入的分頁，這個登入被踢掉，兩個分頁都發現了
+- **THEN** 兩個分頁合起來只送出一次 `logout`，`reason` 是 `kicked`
 
 ### Requirement: 綁定、兩步驟驗證與刪除帳號送出事件
 
@@ -255,4 +304,3 @@
 
 - **WHEN** 使用者搜尋後結果已出現，再對同一個查詢字按 Enter 重新搜尋
 - **THEN** 不再多送一次 `view_search_results`
-

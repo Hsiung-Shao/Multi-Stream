@@ -23,7 +23,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { freePort, findChromium, startVite, stopProcess, launchChromium, openPage, sleep } from '../../../scripts/capture-tutorial-lib.mjs';
-import { createRouter, fakeSession, FAKE_SESSION_KEY, DEMO_SLUG, DEMO_NAME } from '../../../scripts/capture-tutorial-mocks.mjs';
+import { createRouter, fakeSession, FAKE_SESSION_KEY, DEMO_SLUG, DEMO_NAME, AUTH_SESSION_MODES } from '../../../scripts/capture-tutorial-mocks.mjs';
 import { JOURNEYS } from './journeys.mjs';
 
 const DEFAULT_JOURNEY_TIMEOUT_MS = 120_000;
@@ -171,18 +171,27 @@ async function withStack(outDir, fn) {
     }
 }
 
-async function newPage(browser, vite, { lang, signedIn, storage, viewport, clipboard, acceptLanguage, log, routeState = {} }) {
-    const state = { lang, base: vite.base, log, ...routeState };
+/**
+ * 開一個分頁。routeState 是假後端的狀態物件（一條 journey 的所有分頁共用同一個，journey 改它就等於改後端的行為）。
+ * siblingOf：給另一個已開的分頁，就在同一個 browser context 開（同一個瀏覽器的第二個分頁）：不再清空、重種 localStorage
+ */
+async function newPage(browser, vite, { lang, signedIn, storage, viewport, clipboard, acceptLanguage, log, routeState = {}, siblingOf = null, newWindow = false }) {
+    const state = Object.assign(routeState, { lang, base: vite.base, log });
     const errors = [];
     // openPage 為每個分頁建一個獨立的 browser context 卻沒回傳 id：用開頁前後的差集取得（權限是 per-context 的）
     const contextsBefore = new Set((await browser.cdp.send('Target.getBrowserContexts')).browserContextIds);
     const page = await openPage(browser.cdp, {
         width: viewport?.width ?? 1440, height: viewport?.height ?? 900, route: createRouter(state),
-        initScript: initScript({ lang, signedIn, storage }), log,
+        // 第二個分頁不放起始狀態：localStorage 是第一個分頁已經種好、而且之後被頁面改過的
+        initScript: siblingOf ? null : initScript({ lang, signedIn, storage }), log,
+        browserContextId: siblingOf?.browserContextId, newWindow,
     });
-    const created = (await browser.cdp.send('Target.getBrowserContexts')).browserContextIds.filter((id) => !contextsBefore.has(id));
-    if (created.length !== 1) throw new Error(`無法判定分頁的 browser context（新增 ${created.length} 個）`);
-    page.browserContextId = created[0];
+    if (siblingOf) page.browserContextId = siblingOf.browserContextId;
+    else {
+        const created = (await browser.cdp.send('Target.getBrowserContexts')).browserContextIds.filter((id) => !contextsBefore.has(id));
+        if (created.length !== 1) throw new Error(`無法判定分頁的 browser context（新增 ${created.length} 個）`);
+        page.browserContextId = created[0];
+    }
     browser.cdp.on('Runtime.exceptionThrown', (ev) => {
         errors.push(ev.exceptionDetails?.exception?.description ?? ev.exceptionDetails?.text ?? 'unknown exception');
     }, page.sessionId);
@@ -284,7 +293,10 @@ async function runJourneys() {
             const log = (m) => logLines.push(m);
             // journey 可用 lang 固定語言（例：驗「英文網址」必須是英文，不管 --lang 是什麼）
             const jlang = journey.lang ?? lang;
-            const pageOpts = { lang: jlang, signedIn: !!journey.signedIn, storage: typeof journey.storage === 'function' ? journey.storage(jlang) : journey.storage, viewport: journey.viewport, clipboard: journey.clipboard, acceptLanguage: journey.acceptLanguage, routeState: typeof journey.routeState === 'function' ? journey.routeState(jlang) : journey.routeState, log };
+            // 假後端的狀態：這條 journey 的所有分頁（含 fresh／sibling）共用同一個物件，journey 經 ctx.server 改它；
+            // journey.routeState 指定的 apiResponses／onApiRequest 也放在這裡
+            const server = { ...(typeof journey.routeState === 'function' ? journey.routeState(jlang) : journey.routeState), authSession: journey.authSession ?? 'alive' };
+            const pageOpts = { lang: jlang, signedIn: !!journey.signedIn, storage: typeof journey.storage === 'function' ? journey.storage(jlang) : journey.storage, viewport: journey.viewport, clipboard: journey.clipboard, acceptLanguage: journey.acceptLanguage, log, routeState: server };
             console.log(`▶ ${id} — ${journey.desc}`);
             let ok = true;
             let error = null;
@@ -295,6 +307,7 @@ async function runJourneys() {
             const pages = [];
             let page = null;
             try {
+                if (!AUTH_SESSION_MODES.includes(server.authSession)) throw new Error(`journey 的 authSession 只能是 ${AUTH_SESSION_MODES.join('、')}：${server.authSession}`);
                 // 上一條把瀏覽器弄到沒回應時，這一條先重開瀏覽器
                 try { await withTimeout(stack.browser.cdp.send('Browser.getVersion'), IO_TIMEOUT_MS, 'Chromium 健康檢查'); } catch (e) {
                     console.log(`    Chromium 沒有回應（${e.message}），重開`);
@@ -319,7 +332,11 @@ async function runJourneys() {
                 const shot = async (label) => {
                     if (aborted) return null;
                     const file = `${String(++n).padStart(2, '0')}-${slugify(label) || 'step'}.png`;
-                    try { writeFileSync(path.join(dir, file), await withTimeout(pg.screenshot(), IO_TIMEOUT_MS, '截圖')); } catch { return null; }
+                    try {
+                        // 同一個 browser context 有兩個以上分頁時（sibling），只有最前面的分頁是 visible，背景分頁截圖會卡住：拍之前先切到它
+                        if (pg.sharesContext) await withTimeout(pg.send('Page.bringToFront'), IO_TIMEOUT_MS, '切到分頁');
+                        writeFileSync(path.join(dir, file), await withTimeout(pg.screenshot(), IO_TIMEOUT_MS, '截圖'));
+                    } catch { return null; }
                     return file;
                 };
                 const recordExpect = async (label, wait) => {
@@ -343,6 +360,8 @@ async function runJourneys() {
                 const readClipboard = () => pg.eval(() => navigator.clipboard.readText());
                 const c = {
                     page: pg, lang: jlang, base: vite.base, sleep, DEMO_SLUG, DEMO_NAME,
+                    /** 假後端的狀態（所有分頁共用）：目前只有 authSession（'alive'｜'kicked'｜'expired'），journey 可在途中改，下一個請求就照新的回 */
+                    server,
                     url: (p) => vite.base + langPath(jlang, p),
                     /** 使用者動作：執行、截圖、記錄。期間跳出預期外的對話框會以失敗結束 */
                     async act(label, fn) {
@@ -429,6 +448,17 @@ async function runJourneys() {
                     async fresh() {
                         live();
                         const p2 = await withTimeout(newPage(stack.browser, vite, pageOpts), 30_000, '開啟分頁');
+                        pages.push(p2);
+                        return makeCtx(p2);
+                    },
+                    /**
+                     * 在同一個 browser context 再開一個分頁（同一個瀏覽器的第二個分頁：共用 localStorage、BroadcastChannel、Web Locks、同一個假後端），回傳綁在它身上的 ctx。
+                     * newWindow：開成另一個視窗，兩邊同時是 visible（預設是同一個視窗的分頁，只有最前面的是 visible）
+                     */
+                    async sibling({ newWindow = false } = {}) {
+                        live();
+                        const p2 = await withTimeout(newPage(stack.browser, vite, { ...pageOpts, siblingOf: pg, newWindow }), 30_000, '開啟分頁');
+                        pg.sharesContext = p2.sharesContext = true;
                         pages.push(p2);
                         return makeCtx(p2);
                     },

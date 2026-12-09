@@ -197,9 +197,21 @@ describe('登出送 logout', () => {
 
     it('被其他裝置踢掉：reason 是 kicked', async () => {
         const { store, client } = await openPage(session());
+        // 伺服器回 session_not_found 時 fetch 那層記下的紀錄（這裡的 SDK 是假的，沒有經過那一層）
+        const { noteKicked, sessionIdOf } = await import('../../../src/lib/sessionEnd');
+        noteKicked(sessionIdOf(session())!);
         client.auth.getUser.mockResolvedValue({ data: { user: null }, error: { status: 403, code: 'session_not_found' } });
         await store.checkSessionAlive();
         expect(track.logout.mock.calls).toEqual([['kicked']]);
+        expect(store.useAuthStore.getState().kicked).toBe(true);
+    });
+
+    it('伺服器不認這個登入但沒說它不存在（例如權杖無效）：reason 是 expired，不顯示被踢提示', async () => {
+        const { store, client } = await openPage(session());
+        client.auth.getUser.mockResolvedValue({ data: { user: null }, error: { status: 401, code: 'bad_jwt' } });
+        await store.checkSessionAlive();
+        expect(track.logout.mock.calls).toEqual([['expired']]);
+        expect(store.useAuthStore.getState().kicked).toBeFalsy();
     });
 });
 
