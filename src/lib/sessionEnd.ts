@@ -97,6 +97,12 @@ function noteSignedOutHere(sid: string): void {
     writeRecord({ sid, reason: 'user', reported: true });
 }
 
+/** 這個 session 已經結束而且處理過了（有人回報過，或是不經 authStore 的登出） */
+export function hasEnded(sid: string): boolean {
+    const rec = readRecord();
+    return rec?.sid === sid && rec.reported;
+}
+
 // 寫完紀錄後多握住鎖的時間。localStorage 在分頁之間不是立刻同步的：剛寫完就放鎖，下一個拿到鎖的分頁有時還讀不到
 // （實測兩個分頁搶 300 次，有 36 次兩邊都以為自己是第一個；握 100 毫秒後 0 次）
 const CLAIM_HOLD_MS = 200;
