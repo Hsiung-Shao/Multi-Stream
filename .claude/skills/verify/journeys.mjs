@@ -794,8 +794,20 @@ export const JOURNEYS = [
     {
         id: 'feature-analytics-search',
         feature: 'analytics',
-        desc: '空畫布搜尋框（YouTube）：查到結果與查不到都送 view_search_results；重搜、貼網址、Email 不送',
-        routeState: { onApiRequest: (method, u) => { if (u.pathname === '/api/youtube/search-channels') searchRequests.push(u.searchParams.get('q')); } },
+        desc: '空畫布搜尋框（YouTube）：查到結果與查不到都送 view_search_results；重搜、貼網址、Email、搜尋沒查成、離開畫布後才回來的結果都不送',
+        routeState: {
+            onApiRequest: (method, u) => { if (u.pathname === '/api/youtube/search-channels') searchRequests.push(u.searchParams.get('q')); },
+            apiResponses: {
+                // ServerDown：伺服器錯誤；SlowQuery：3 秒後才回一筆；其餘同假後端的預設（Mira Demo 的子字串才有結果）
+                'GET /api/youtube/search-channels': (u) => {
+                    const q = (u.searchParams.get('q') ?? '').trim();
+                    const hit = { channels: [{ channelId: 'UCdemoTutorialChannel00', title: 'Mira Demo', thumbnail: null, subscriber: 12000, isVtuber: true, nationality: 'TW' }] };
+                    if (q === 'ServerDown') return { status: 500, body: { error: 'internal' } };
+                    if (q === 'SlowQuery') return new Promise((resolve) => setTimeout(() => resolve({ body: hit }), 3000));
+                    return { body: 'mira demo'.includes(q.toLowerCase()) ? hit : { channels: [] } };
+                },
+            },
+        },
         async run(ctx) {
             const { page, url, act, expect, check, sleep } = ctx;
             searchRequests.length = 0;
@@ -877,6 +889,41 @@ export const JOURNEYS = [
                 if (searchRequests.length <= searchesBeforeMail) return null;
                 if (events().length !== eventsBeforeMail) throw new Error(events().join('\n'));
                 return '搜尋有打、沒有事件';
+            });
+
+            /** 輸入一個查詢字，確認搜尋有打出去，而且等夠久也沒有新的 view_search_results */
+            const searchedButNotReported = async (scenario, term) => {
+                const eventsBefore = events().length;
+                await act(`[Scenario: ${scenario}] 輸入 ${term}，等超過防抖時間`, async () => {
+                    await retype(term);
+                    await sleep(1500);
+                });
+                await check(`[Scenario: ${scenario}] 搜尋有打出去，但沒有新的 view_search_results`, () => {
+                    if (!searchRequests.includes(term)) return null;
+                    if (events().length !== eventsBefore) throw new Error(events().join(' | '));
+                    return '搜尋有打、沒有事件';
+                });
+            };
+            await searchedButNotReported('Email 打到一半', 'someone@exam');
+            await searchedButNotReported('搜尋沒查成', 'ServerDown');
+            await expect('[Scenario: 搜尋沒查成] 畫面當成沒有結果（結果清單沒有出現）', () => (document.querySelector('[data-search-results]') ? null : true));
+
+            const eventsBeforeLeave = events().length;
+            await act('[Scenario: 結果回來時搜尋框已經不在] 輸入 SlowQuery（假後端 3 秒後才回），等搜尋打出去', async () => {
+                await retype('SlowQuery');
+                await sleep(1000);
+            });
+            await check('[Scenario: 結果回來時搜尋框已經不在] 搜尋已經打出去、還沒回來', () => (searchRequests.includes('SlowQuery') ? true : null));
+            await act('[Scenario: 結果回來時搜尋框已經不在] 從動態島按「首頁」離開畫布', async () => {
+                await page.eval(() => { window.__verifySamePage = true; });
+                await showIsland(page, sleep, 'home');
+                await page.clickEl('[data-island-fn="home"]');
+            });
+            await expect('[Scenario: 結果回來時搜尋框已經不在] 已經離開畫布，而且是站內換頁（頁面沒有重新載入，搜尋請求沒有被瀏覽器中斷）', () => (!/\/canvas\/?$/.test(location.pathname) && window.__verifySamePage === true ? location.pathname : null));
+            await sleep(3500);
+            await check('[Scenario: 結果回來時搜尋框已經不在] 結果回來後沒有新的 view_search_results', () => {
+                if (events().length !== eventsBeforeLeave) throw new Error(events().join(' | '));
+                return '沒有新事件';
             });
         },
     },
