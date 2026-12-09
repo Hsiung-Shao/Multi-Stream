@@ -890,7 +890,9 @@ export const JOURNEYS = [
             await expect(`${S} 分頁 A 的帳號區變回未登入卡片`, signedOutNoHint);
             await b.expect(`${S} 分頁 B 的帳號區也變成未登入卡片，沒有被踢提示`, signedOutNoHint);
             await expectLogoutOnce(ctx, `${S} 兩個分頁合起來只送一次 logout：在 A、reason 是 user，B 沒有`, [['A', page], ['B', b.page]], 'user', 'A');
-            await b.check(`${S} 過了一陣子分頁 B 仍然沒有被踢提示`, () => b.page.eval(signedOutNoHint), { timeout: 3000 });
+            // 先切到 B 再看：在背景分頁執行檢查偶爾會卡住好幾秒（連跑 30 次遇到一次，畫面其實是對的）
+            await switchToTab(b, `${S} 過了一陣子切到分頁 B`);
+            await b.expect(`${S} 分頁 B 仍然是未登入卡片，沒有被踢提示`, signedOutNoHint);
         },
     },
     {
