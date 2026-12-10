@@ -1,0 +1,244 @@
+{
+  "generatedAt": "2026-12-11",
+  "totals": {
+    "streams": 257,
+    "singles": 598,
+    "segments": 3045,
+    "songs": 2092,
+    "vtubers": 88
+  },
+  "topSongs": [
+    {
+      "title": "晚餐歌",
+      "artist": "tuki",
+      "singers": 13,
+      "performances": 14
+    },
+    {
+      "title": "雨愛",
+      "artist": "楊丞琳",
+      "singers": 11,
+      "performances": 12
+    },
+    {
+      "title": "ドライフラワー",
+      "artist": "優里",
+      "singers": 10,
+      "performances": 14
+    },
+    {
+      "title": "怪獣の花唄",
+      "artist": "Vaundy",
+      "singers": 8,
+      "performances": 10
+    },
+    {
+      "title": "甲乙丙丁",
+      "artist": "李佳薇",
+      "singers": 8,
+      "performances": 9
+    },
+    {
+      "title": "怪物",
+      "artist": "YOASOBI",
+      "singers": 8,
+      "performances": 8
+    },
+    {
+      "title": "不是因為天氣晴朗才愛你",
+      "artist": "理想混蛋",
+      "singers": 7,
+      "performances": 8
+    },
+    {
+      "title": "LAST STARDUST",
+      "artist": "Aimer",
+      "singers": 7,
+      "performances": 8
+    },
+    {
+      "title": "カタオモイ",
+      "artist": "Aimer",
+      "singers": 6,
+      "performances": 9
+    },
+    {
+      "title": "六等星の夜",
+      "artist": "Aimer",
+      "singers": 6,
+      "performances": 8
+    },
+    {
+      "title": "炎",
+      "artist": "LiSA",
+      "singers": 6,
+      "performances": 7
+    },
+    {
+      "title": "Bunny Girl",
+      "artist": "AKASAKI",
+      "singers": 6,
+      "performances": 7
+    },
+    {
+      "title": "First Love",
+      "artist": "宇多田ヒカル",
+      "singers": 6,
+      "performances": 7
+    },
+    {
+      "title": "花に亡霊",
+      "artist": "ヨルシカ",
+      "singers": 6,
+      "performances": 6
+    },
+    {
+      "title": "食虫植物",
+      "artist": "理芽",
+      "singers": 6,
+      "performances": 6
+    },
+    {
+      "title": "愛你",
+      "artist": "王心凌",
+      "singers": 6,
+      "performances": 5
+    },
+    {
+      "title": "慢慢喜歡你",
+      "artist": "莫文蔚",
+      "singers": 6,
+      "performances": 4
+    },
+    {
+      "title": "Ref:rain",
+      "artist": "Aimer",
+      "singers": 5,
+      "performances": 7
+    },
+    {
+      "title": "secret base ～君がくれたもの",
+      "artist": "ZONE",
+      "singers": 5,
+      "performances": 7
+    },
+    {
+      "title": "アイドル",
+      "artist": "YOASOBI",
+      "singers": 5,
+      "performances": 7
+    },
+    {
+      "title": "晴る",
+      "artist": "ヨルシカ",
+      "singers": 5,
+      "performances": 6
+    },
+    {
+      "title": "JANE DOE",
+      "artist": "米津玄師, 宇多田ヒカル",
+      "singers": 5,
+      "performances": 6
+    },
+    {
+      "title": "下雨天",
+      "artist": "南拳媽媽",
+      "singers": 5,
+      "performances": 5
+    },
+    {
+      "title": "心做し",
+      "artist": "蝶々P",
+      "singers": 5,
+      "performances": 5
+    },
+    {
+      "title": "永不失聯的愛",
+      "artist": "周興哲",
+      "singers": 5,
+      "performances": 5
+    },
+    {
+      "title": "刻在我心底的名字",
+      "artist": "盧廣仲",
+      "singers": 5,
+      "performances": 5
+    },
+    {
+      "title": "烏梅子醬",
+      "artist": "李榮浩",
+      "singers": 5,
+      "performances": 5
+    },
+    {
+      "title": "幾分之幾",
+      "artist": "盧廣仲",
+      "singers": 5,
+      "performances": 5
+    },
+    {
+      "title": "僕が死のうと思ったのは",
+      "artist": "中島美嘉",
+      "singers": 5,
+      "performances": 5
+    },
+    {
+      "title": "嘉賓",
+      "artist": "張遠",
+      "singers": 5,
+      "performances": 5
+    }
+  ],
+  "topSingers": [
+    {
+      "name": "梅迪歐",
+      "songs": 158,
+      "videos": 6
+    },
+    {
+      "name": "YOSHIKA⁂",
+      "songs": 131,
+      "videos": 9
+    },
+    {
+      "name": "歐貝爾",
+      "songs": 117,
+      "videos": 8
+    },
+    {
+      "name": "艾斯珀達",
+      "songs": 116,
+      "videos": 8
+    },
+    {
+      "name": "克克米伊",
+      "songs": 115,
+      "videos": 9
+    },
+    {
+      "name": "睏睏幽昵",
+      "songs": 107,
+      "videos": 9
+    },
+    {
+      "name": "涅默",
+      "songs": 103,
+      "videos": 18
+    },
+    {
+      "name": "白白虹",
+      "songs": 91,
+      "videos": 9
+    },
+    {
+      "name": "厄倫蒂兒",
+      "songs": 87,
+      "videos": 13
+    },
+    {
+      "name": "量產型猫飼步歌貳貳機",
+      "songs": 87,
+      "videos": 9
+    }
+  ]
+}

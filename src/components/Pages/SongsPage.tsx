@@ -46,6 +46,7 @@ import { LeftNav } from '../../features/songs/components/console/LeftNav';
 import { CatalogView, type CatalogStatus } from '../../features/songs/components/console/CatalogView';
 import { VideoDetailView } from '../../features/songs/components/console/VideoDetailView';
 import { PlaylistsView } from '../../features/songs/components/console/PlaylistsView';
+import { SongsHighlights } from '../../features/songs/components/console/SongsHighlights';
 import { VtuberView } from '../../features/songs/components/console/VtuberView';
 import { SongView } from '../../features/songs/components/console/SongView';
 import { NowPlayingDetails, NowPlayingPanel } from '../../features/songs/components/console/NowPlayingPanel';
@@ -586,6 +587,7 @@ export function SongsPage({ shareCodes = null, onShareConsumed }: SongsPageProps
                     onQueue={handleQueue}
                     onOpen={handleOpenVideo}
                 />
+                <SongsHighlights />
                 <section aria-labelledby="songs-about-h" className="max-w-[680px] border-t border-border pt-6 text-sm leading-relaxed text-muted-foreground">
                     <h2 id="songs-about-h" className="mb-1.5 text-sm font-bold text-foreground">{t('about.title')}</h2>
                     <p>{t('about.body')}</p>
