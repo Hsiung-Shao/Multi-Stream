@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
 import { useEffect, useState } from 'react';
 import { cn } from '../ui/utils';
 import { StreamSearchBox } from '../StreamSearchBox';
-import { ScrollArea } from '../ui/scroll-area';
 import { CanvasWatchHome } from './CanvasWatchHome';
 
 export const CanvasEmptyState = () => {
@@ -58,41 +57,38 @@ export const CanvasEmptyState = () => {
     ];
 
     return (
-        // 觀看首頁內容會超過一屏：整塊用 ScrollArea 捲動（畫布空的時候背景沒有可操作的東西，不必讓滑鼠穿透）。
-        // 底部留空給動態島。定位要下在外層：Radix ScrollArea 的 Root 帶 inline position:relative，class 的 absolute 會被蓋掉。
-        <div className="absolute inset-0 z-10">
-        <ScrollArea className="h-full">
-            <div
-                className={cn(
-                    "mx-auto max-w-6xl w-full px-8 pt-12 pb-40 transform transition-all duration-700 ease-out",
-                    isVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"
-                )}
-            >
-                {/* 主要入口：H1 + 產品說明 + 快速新增輸入框 */}
-                <div className="text-center mb-10">
-                    <h1 className="text-3xl md:text-4xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-white to-white/60 mb-3 drop-shadow-sm">
-                        {t('empty_state.headline') || "同時觀看多個直播"}
-                    </h1>
-                    <p className="text-gray-400 text-sm md:text-base font-light max-w-2xl mx-auto mb-6 leading-relaxed">
-                        {t('empty_state.intro') || "MultiStream Hub 讓你在同一個畫面同時觀看多個 Twitch 與 YouTube 直播，支援聊天室整合與自由布局，免費、無需註冊。貼上網址或頻道名稱即可開始。"}
-                    </p>
-                    {/* data-tour：導覽「貼連結」那一步框這裡 */}
-                    <div className="flex justify-center" data-tour="quick-add">
-                        <StreamSearchBox size="md" />
-                    </div>
+        // 一屏放得下、不出捲軸（2026-12-10 使用者要求）：整塊是固定高度的 flex 欄，標題＋搜尋框之後，
+        // 觀看首頁（或功能介紹）吃剩下的高度。底部留空給動態島。視窗矮時先藏說明段、再縮精選。
+        <div
+            className={cn(
+                "absolute inset-0 z-10 mx-auto flex w-full max-w-6xl flex-col overflow-hidden px-8 pt-10 pb-28 transform transition-all duration-700 ease-out [@media(max-height:720px)]:pt-6",
+                isVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"
+            )}
+        >
+            {/* 主要入口：H1 + 產品說明 + 快速新增輸入框 */}
+            <div className="mb-6 shrink-0 text-center [@media(max-height:720px)]:mb-4">
+                <h1 className="text-3xl md:text-4xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-white to-white/60 mb-3 drop-shadow-sm">
+                    {t('empty_state.headline') || "同時觀看多個直播"}
+                </h1>
+                <p className="text-gray-400 text-sm md:text-base font-light max-w-2xl mx-auto mb-5 leading-relaxed [@media(max-height:720px)]:hidden">
+                    {t('empty_state.intro') || "MultiStream Hub 讓你在同一個畫面同時觀看多個 Twitch 與 YouTube 直播，支援聊天室整合與自由布局，免費、無需註冊。貼上網址或頻道名稱即可開始。"}
+                </p>
+                {/* data-tour：導覽「貼連結」那一步框這裡 */}
+                <div className="flex justify-center" data-tour="quick-add">
+                    <StreamSearchBox size="md" />
                 </div>
+            </div>
 
-                {/* 觀看首頁：收藏在開、週表在開、即將開台；都沒有（或週表載入失敗）才顯示功能介紹 */}
-                <CanvasWatchHome fallback={<div className="select-none">
-
-                <div className="text-center mb-12">
+            {/* 觀看首頁：收藏在開、週表在開、即將開台；都沒有（或週表載入失敗）才顯示功能介紹 */}
+            <CanvasWatchHome fallback={<div className="min-h-0 flex-1 select-none">
+                <div className="text-center mb-6">
                     <h2 className="text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-white to-white/60 mb-2 drop-shadow-sm">
                         {t('empty_state.tips_title') || "功能介紹"}
                     </h2>
                     <div className="h-1 w-24 bg-gradient-to-r from-transparent via-blue-500 to-transparent mx-auto opacity-50 shadow-[0_0_10px_rgba(59,130,246,0.5)]" />
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-3">
                     {tips.map((tip, index) => (
                         <div
                             key={index}
@@ -102,11 +98,11 @@ export const CanvasEmptyState = () => {
                             )}
                             style={{ transitionDelay: `${index * 100 + 200}ms` }}
                         >
-                            <div className="p-3 rounded-lg bg-white/5 group-hover:bg-white/10 transition-colors shadow-lg shadow-black/20 backdrop-blur-sm border border-white/5 group-hover:border-white/20 group-hover:scale-110 duration-300 shrink-0">
+                            <div className="p-2.5 rounded-lg bg-white/5 group-hover:bg-white/10 transition-colors shadow-lg shadow-black/20 backdrop-blur-sm border border-white/5 group-hover:border-white/20 group-hover:scale-110 duration-300 shrink-0">
                                 {tip.icon}
                             </div>
                             <div className="flex-1">
-                                <p className="text-gray-300 text-base font-light tracking-wide group-hover:text-white transition-colors duration-300">
+                                <p className="text-gray-300 text-sm font-light tracking-wide group-hover:text-white transition-colors duration-300">
                                     {tip.text}
                                 </p>
                             </div>
@@ -116,7 +112,7 @@ export const CanvasEmptyState = () => {
 
                 <div
                     className={cn(
-                        "mt-12 text-center transition-all duration-700 delay-700",
+                        "mt-6 text-center transition-all duration-700 delay-700",
                         isVisible ? "opacity-100" : "opacity-0"
                     )}
                 >
@@ -124,9 +120,7 @@ export const CanvasEmptyState = () => {
                         {t('empty_state.click_menu_hint') || "點擊下方動態島按鈕以開始使用"}
                     </p>
                 </div>
-                </div>} />
-            </div>
-        </ScrollArea>
+            </div>} />
         </div>
     );
 };

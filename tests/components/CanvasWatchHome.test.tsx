@@ -104,7 +104,7 @@ describe('觀看首頁：收藏正在直播（原 EmptyStateFavorites 行為）'
     it('點一下就加入該頻道', async () => {
         seed([fav('1', 'streamer', { viewerCount: 5 })]);
         renderHome();
-        expect(await screen.findByText('1 個頻道正在直播')).toBeInTheDocument();
+        expect(await screen.findByRole('tab', { name: /你的收藏正在直播\s*1/ })).toHaveAttribute('aria-selected', 'true');
         // 精選與收藏區都有同一張；點收藏區那張
         const cards = screen.getAllByTitle('把 streamer 加入畫布');
         fireEvent.click(cards[cards.length - 1]);
@@ -145,5 +145,39 @@ describe('觀看首頁：收藏正在直播（原 EmptyStateFavorites 行為）'
         renderHome();
         expect((await screen.findAllByText('onair')).length).toBeGreaterThan(0);
         expect(screen.queryByText('offair')).toBeNull();
+    });
+});
+
+describe('觀看首頁：一屏放得下（2026-12-10）', () => {
+    it('卡片列不往下長：一頁 4 張（測試環境量不到寬度用預設），左右翻頁', async () => {
+        fetchSnapshot.mockResolvedValue(EMPTY);
+        seed(['a', 'b', 'c', 'd', 'e', 'f'].map((n, i) => fav(String(i), n, { viewerCount: 100 - i })));
+        renderHome();
+        const tab = await screen.findByRole('tab', { name: /你的收藏正在直播/ });
+        expect(screen.getAllByRole('listitem')).toHaveLength(4);
+        expect(screen.queryByLabelText('選取 e')).toBeNull();
+        const next = screen.getAllByRole('button', { name: '下一個' }).at(-1)!;
+        fireEvent.click(next);
+        expect(screen.getAllByRole('listitem')).toHaveLength(2);
+        expect(screen.getByLabelText('選取 e')).toBeInTheDocument();
+        expect(next).toBeDisabled();
+        expect(tab).toHaveAttribute('data-tour', 'empty-favorites');
+    });
+
+    it('頁籤切換：收藏與週表上正在直播分開列', async () => {
+        fetchSnapshot.mockResolvedValue({
+            ...withLive(),
+            channels: { ...withLive().channels, v3: { name: '週表丙', nationality: 'TW', youtube: 'UCc' } },
+            live: [...withLive().live,
+                { vtuber_id: 'v3', platform: 'youtube', external_id: 'ccccccccccc', source: 'yt_waiting_room', status: 'live', title: '丙的直播', actual_start: new Date().toISOString() }],
+        });
+        seed([fav('1', 'a')]);
+        renderHome();
+        await screen.findByRole('tab', { name: /你的收藏正在直播/ });
+        // 收藏在開時精選是收藏，週表三場都在第二個頁籤（收藏不在週表名單上，標題是「週表上正在直播」）
+        fireEvent.click(await screen.findByRole('tab', { name: /週表上正在直播\s*3/ }));
+        expect(screen.getByRole('tab', { name: /週表上正在直播/ })).toHaveAttribute('aria-selected', 'true');
+        expect(screen.getByText('丙的直播')).toBeInTheDocument();
+        expect(screen.queryByLabelText('選取 a')).toBeNull();
     });
 });
