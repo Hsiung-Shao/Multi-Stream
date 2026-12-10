@@ -1,0 +1,50 @@
+{
+  "generatedAt": "2026-12-11",
+  "channels": 889,
+  "withTwitch": 561,
+  "byNationality": {
+    "TW": 755,
+    "HK": 40,
+    "MY": 34,
+    "JP": 31,
+    "KR": 0,
+    "OTHER": 29
+  },
+  "agencies": 19,
+  "corporateChannels": 134,
+  "groups": 129,
+  "topAgencies": [
+    {
+      "name": "hololive production",
+      "channels": 39
+    },
+    {
+      "name": "預見娛樂",
+      "channels": 22
+    },
+    {
+      "name": "子午計畫",
+      "channels": 13
+    },
+    {
+      "name": "春魚創意",
+      "channels": 13
+    },
+    {
+      "name": "鹿鳴娛樂",
+      "channels": 6
+    },
+    {
+      "name": "夢想之都工作室",
+      "channels": 5
+    },
+    {
+      "name": "L.M. Live",
+      "channels": 5
+    },
+    {
+      "name": "ReLive Project",
+      "channels": 5
+    }
+  ]
+}
