@@ -90,12 +90,12 @@ export const ROUTE_META = {
         'zh-TW': {
             title: '支持我們 - MultiStream Hub',
             description:
-                'MultiStream Hub 是免費的多直播觀看工具。透過 Buy Me a Coffee 贊助或聯盟連結支持網站維運，讓服務持續免費。',
+                'MultiStream Hub 是免費的多直播觀看工具。透過 Patreon 或 Buy Me a Coffee 贊助支持網站維運，讓服務持續免費。',
         },
         en: {
             title: 'Support Us - MultiStream Hub',
             description:
-                'MultiStream Hub is a free multi-stream viewer. Support the site through Buy Me a Coffee or our affiliate links to keep it free for everyone.',
+                'MultiStream Hub is a free multi-stream viewer. Support the site through Patreon or Buy Me a Coffee to keep it free for everyone.',
         },
     },
     // 教學文章頁（type: article → edge 改寫 og:type；slug 清單見 src/config/guides.ts）

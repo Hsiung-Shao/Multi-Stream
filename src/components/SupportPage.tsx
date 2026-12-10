@@ -1,13 +1,13 @@
-// 支持頁（/support）：Patreon 每月贊助 + Buy Me a Coffee 一次性贊助 + ExitLag 聯盟連結（含聯盟揭露）+ 其他支持方式。
+// 支持頁（/support）：Patreon 每月贊助 + Buy Me a Coffee 一次性贊助 + 其他支持方式。
 // 版面沿用靜態頁慣例：StaticPageHeader + BlurOrb + 卡片區 + 頁尾 RouteLink。
 
 import { useTranslation } from 'react-i18next';
-import { Coffee, Zap, MessageCircle, Share2, Heart, HeartHandshake, ExternalLink } from 'lucide-react';
+import { Coffee, MessageCircle, Share2, Heart, HeartHandshake, ExternalLink } from 'lucide-react';
 import { StaticPageHeader } from './StaticPageHeader';
 import { SiteFooter } from './SiteFooter';
 import { BlurOrb } from './ui/ds-primitives';
 import { logEvent } from '../utils/analytics';
-import { COFFEE_URL, PATREON_URL, EXITLAG_AFFILIATE_URL, DISCORD_URL } from '../config/links';
+import { COFFEE_URL, PATREON_URL, DISCORD_URL } from '../config/links';
 
 type TFn = (key: string, options?: Record<string, unknown>) => string;
 
@@ -77,30 +77,6 @@ export function SupportPage() {
                     </div>
                 </section>
 
-                {/* ExitLag 聯盟 */}
-                <section className="rounded-2xl border border-orange-500/30 bg-orange-500/[0.07] backdrop-blur p-6 md:p-8 mb-6">
-                    <div className="flex items-start gap-4">
-                        <span className="shrink-0 size-11 rounded-xl flex items-center justify-center bg-orange-500/20 text-orange-500">
-                            <Zap size={22} />
-                        </span>
-                        <div className="min-w-0">
-                            <h2 className="text-lg font-semibold mb-1.5">{tx('support:affiliate.title')}</h2>
-                            <p className="text-sm text-muted-foreground leading-relaxed mb-4">{tx('support:affiliate.desc')}</p>
-                            <a
-                                href={EXITLAG_AFFILIATE_URL}
-                                target="_blank"
-                                rel="sponsored noopener noreferrer"
-                                onClick={() => logEvent('SupportPage', 'click_affiliate', 'exitlag')}
-                                className="inline-flex items-center gap-2 h-10 px-5 rounded-lg text-sm font-semibold text-white bg-orange-700 hover:bg-orange-800 transition-colors"
-                            >
-                                <Zap size={15} /> {tx('support:affiliate.cta')} <ExternalLink size={13} />
-                            </a>
-                            <p className="text-[11px] text-muted-foreground mt-3 leading-relaxed">
-                                {tx('support:affiliate.disclosure')}
-                            </p>
-                        </div>
-                    </div>
-                </section>
 
                 {/* 其他支持方式 */}
                 <section className="mb-10">

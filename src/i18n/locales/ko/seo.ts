@@ -16,7 +16,7 @@ export default {
     'instructions.description': 'MultiStream Hub를 단계별로 안내합니다: Twitch와 YouTube 방송 추가, 다중 방송 레이아웃, 채팅과 볼륨, 즐겨찾기, 공유 링크까지.',
     'support.title': '후원하기 - MultiStream Hub',
     'support.description':
-        'MultiStream Hub는 무료 멀티 스트림 뷰어입니다. Buy Me a Coffee 후원이나 제휴 링크를 통해 사이트 운영을 지원할 수 있습니다.',
+        'MultiStream Hub는 무료 멀티 스트림 뷰어입니다. Patreon이나 Buy Me a Coffee 후원을 통해 사이트 운영을 지원할 수 있습니다.',
     // 教學文章頁（/instructions/<slug>，見 src/config/guides.ts）
     'instructions.quick-start.title': '빠른 시작: 방송 추가부터 자동 레이아웃까지 - MultiStream Hub',
     'instructions.quick-start.description': 'MultiStream Hub가 처음이신가요? Twitch / YouTube URL을 붙여넣어 첫 방송을 추가하고 채널 검색, 레이아웃 전환, 채팅 통합을 배워보세요.',

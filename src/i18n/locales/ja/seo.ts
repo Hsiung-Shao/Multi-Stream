@@ -16,7 +16,7 @@ export default {
     'instructions.description': 'MultiStream Hub の使い方をステップごとに解説：Twitch と YouTube の配信追加、マルチ配信のレイアウト、チャットと音量、お気に入り、共有リンクまで。',
     'support.title': 'サポートする - MultiStream Hub',
     'support.description':
-        'MultiStream Hub は無料のマルチ配信ビューアです。Buy Me a Coffee やアフィリエイトリンクを通じてサイト運営を支援できます。',
+        'MultiStream Hub は無料のマルチ配信ビューアです。Patreon や Buy Me a Coffee を通じてサイト運営を支援できます。',
     // 教學文章頁（/instructions/<slug>，見 src/config/guides.ts）
     'instructions.quick-start.title': 'クイックスタート：配信の追加から自動レイアウトまで - MultiStream Hub',
     'instructions.quick-start.description': 'MultiStream Hub が初めての方へ。Twitch / YouTube の URL を貼り付けて最初の配信を追加し、チャンネル検索・レイアウト切替・チャット統合を学びましょう。',
