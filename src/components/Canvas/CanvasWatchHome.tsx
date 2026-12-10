@@ -42,6 +42,12 @@ const PLATFORM_COLOR: Record<HomeCard['platform'], string> = {
     youtube: '#FF0000',
     other: '#94a3b8',
 };
+/** 縮圖右上角的平台標籤（品牌名不翻譯）；其他平台不標 */
+const PLATFORM_LABEL: Record<HomeCard['platform'], string | null> = {
+    twitch: 'Twitch',
+    youtube: 'YouTube',
+    other: null,
+};
 
 type ShelfTab = 'favorites' | 'recommended' | 'upcoming';
 
@@ -235,6 +241,12 @@ function Thumb({ card, className }: { card: HomeCard; className?: string }) {
                         ? <img src={card.avatar} alt="" loading="lazy" className="size-16 rounded-full object-cover" />
                         : <Play className="size-8 text-white/40" aria-hidden />}
                 </div>
+            )}
+            {PLATFORM_LABEL[card.platform] && (
+                <span className="pointer-events-none absolute right-1.5 top-1.5 rounded px-1.5 py-0.5 text-[10px] font-semibold text-white"
+                    style={{ background: PLATFORM_COLOR[card.platform] }}>
+                    {PLATFORM_LABEL[card.platform]}
+                </span>
             )}
         </div>
     );

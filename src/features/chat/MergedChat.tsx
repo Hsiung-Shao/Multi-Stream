@@ -22,6 +22,7 @@ import { useUIStore } from '../../store/useUIStore';
 import { useAuthStore, getAccessToken, requireMfa } from '../auth/authStore';
 import { goToLogin } from '../auth/loginReturn';
 import { fetchChatCredentials, resetChatCredentials, onChatCredentialsChanged } from './chatToken';
+import { useChannelAvatars } from './channelAvatars';
 
 /** 發言權杖 50 分鐘重取一次（Twitch 要求每小時驗一次權杖；伺服器每次都換新）；暫時失敗 1 分鐘後重試 */
 const CRED_REFRESH_MS = 50 * 60_000;
@@ -315,12 +316,16 @@ function batched(c: TwitchChatClient) {
     };
 }
 
-export const ChatLine = memo(function ChatLine({ message, emotes, showChannel }: { message: ChatMessage; emotes: ReadonlyMap<string, string>; showChannel?: boolean }) {
+/** showChannel：多個頻道時標出訊息來自哪個頻道；有 channelAvatar 時用頻道頭像，沒有就退回頻道名稱 */
+export const ChatLine = memo(function ChatLine({ message, emotes, showChannel, channelAvatar }: { message: ChatMessage; emotes: ReadonlyMap<string, string>; showChannel?: boolean; channelAvatar?: string }) {
     const parts = useMemo(() => messageParts(message.text, message.emotes, emotes), [message, emotes]);
     return (
         message.system ? <div role="status" className="px-3 py-0.5 text-[12px] text-amber-300/90">⚠ {message.text}</div> :
         <div className={cn('break-words px-3 py-0.5 text-[13px] leading-relaxed text-white/90', message.action && 'italic')}>
-            {showChannel && <span className="mr-1.5 rounded bg-white/10 px-1 text-[10px] text-white/60">{message.channel}</span>}
+            {showChannel && (channelAvatar
+                ? <img src={channelAvatar} alt={message.channel} title={message.channel} loading="lazy" referrerPolicy="no-referrer"
+                    className="mr-1.5 inline size-4 rounded-full object-cover align-[-3px]" />
+                : <span className="mr-1.5 rounded bg-white/10 px-1 text-[10px] text-white/60">{message.channel}</span>)}
             <span className="font-semibold" style={{ color: readableColor(message.color) ?? '#a78bfa' }}>{message.displayName}</span>
             {message.action ? ' ' : <span className="text-white/50">: </span>}
             {parts.map((p, i) =>
@@ -412,6 +417,8 @@ export function MergedChat({ canvas }: { canvas?: boolean } = {}) {
     // 自己的訊息另外加上 7TV 個人貼圖（別人要也裝 7TV 才看得到）
     const selfMaps = useMemo(() => new Map([...emoteMaps].map(([login, m]) => [login, selfEmoteMap(m, personal)])), [emoteMaps, personal]);
     const me = creds?.login;
+    const roomIdList = useMemo(() => roomIds.split(','), [roomIds]);
+    const avatars = useChannelAvatars(logins, roomIdList, creds);
 
     // 停在底部時新訊息自動捲到底；使用者往上捲就暫停，按「回到最新」才恢復
     const root = useRef<HTMLDivElement>(null);
@@ -449,8 +456,9 @@ export function MergedChat({ canvas }: { canvas?: boolean } = {}) {
                             type="button"
                             aria-pressed={!hidden.has(login)}
                             onClick={() => setHidden(prev => { const n = new Set(prev); if (n.has(login)) n.delete(login); else n.add(login); return n; })}
-                            className="h-6 shrink-0 rounded-full border border-white/15 px-2 text-[11px] text-white/80 aria-[pressed=false]:opacity-40"
+                            className="flex h-6 shrink-0 items-center gap-1 rounded-full border border-white/15 px-2 text-[11px] text-white/80 aria-[pressed=false]:opacity-40"
                         >
+                            {avatars.has(login) && <img src={avatars.get(login)} alt="" loading="lazy" referrerPolicy="no-referrer" className="-ml-1 size-4 rounded-full object-cover" />}
                             {login}
                         </button>
                     ))}
@@ -461,7 +469,7 @@ export function MergedChat({ canvas }: { canvas?: boolean } = {}) {
                 <ScrollArea ref={root} role="log" aria-live="off" aria-label={t('chat.log_label')} className="h-full py-1 [&>[data-radix-scroll-area-viewport]>div]:!block">
                     {logins.length === 0 && <p className="px-3 py-6 text-center text-xs text-white/50">{t('chat.no_twitch')}</p>}
                     {logins.length > 0 && shown.length === 0 && <p className="px-3 py-6 text-center text-xs text-white/50">{t(connected ? 'chat.no_messages' : 'chat.waiting')}</p>}
-                    {shown.map(m => <ChatLine key={m.id} message={m} emotes={(m.user === me ? selfMaps : emoteMaps).get(m.channel) ?? EMPTY} showChannel={logins.length > 1} />)}
+                    {shown.map(m => <ChatLine key={m.id} message={m} emotes={(m.user === me ? selfMaps : emoteMaps).get(m.channel) ?? EMPTY} showChannel={logins.length > 1} channelAvatar={avatars.get(m.channel)} />)}
                 </ScrollArea>
                 {!pinned && (
                     <button

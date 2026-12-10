@@ -181,3 +181,15 @@ describe('觀看首頁：一屏放得下（2026-12-10）', () => {
         expect(screen.queryByLabelText('選取 a')).toBeNull();
     });
 });
+
+describe('觀看首頁：平台標籤（2026-12-11）', () => {
+    it('縮圖角落標出平台：週表的 YouTube／Twitch 場次各自標名', async () => {
+        fetchSnapshot.mockResolvedValue(withLive());
+        renderHome();
+        await screen.findAllByText('週表甲');
+        // 精選只顯示目前那一張（甲＝YouTube）；切到下一張才是乙（Twitch）
+        expect(screen.getByText('YouTube')).toBeInTheDocument();
+        fireEvent.click(screen.getAllByRole('button', { name: '下一個' })[0]);
+        expect(await screen.findByText('Twitch')).toBeInTheDocument();
+    });
+});
