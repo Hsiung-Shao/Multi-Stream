@@ -405,12 +405,12 @@ function FaqJsonLd() {
     const data = {
         '@context': 'https://schema.org',
         '@type': 'FAQPage',
-        mainEntity: [1, 2, 3].map(n => ({
+        mainEntity: ([1, 2, 3] as const).map(n => ({
             '@type': 'Question',
-            name: t(`landing.faq.q${n}`),
+            name: t(`landing.faq.q${n}` as const),
             acceptedAnswer: {
                 '@type': 'Answer',
-                text: t(`landing.faq.a${n}`),
+                text: t(`landing.faq.a${n}` as const),
             },
         })),
     };

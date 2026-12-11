@@ -21,50 +21,6 @@ export function snapToGrid(
     };
 }
 
-export function findFreePosition(
-    width: number,
-    height: number,
-    items: CanvasItem[],
-    containerWidth: number = 1920,
-    stepX: number = 10,
-    stepY: number = 10
-): { x: number, y: number } {
-
-    // Potential candidates: (0,0) and points next to existing corners
-    const candidates: { x: number, y: number }[] = [{ x: 0, y: 0 }];
-
-    items.forEach(item => {
-        // Right of item
-        candidates.push({ x: item.layout.x + item.layout.w, y: item.layout.y });
-        // Bottom of item
-        candidates.push({ x: item.layout.x, y: item.layout.y + item.layout.h });
-
-        // Also aligned with 0 x?
-        candidates.push({ x: 0, y: item.layout.y + item.layout.h });
-    });
-
-    // Sort candidates: Top-Left preference (sort by y then x)
-    candidates.sort((a, b) => {
-        if (Math.abs(a.y - b.y) < 5) return a.x - b.x;
-        return a.y - b.y;
-    });
-
-    // Filter valid candidates
-    for (const pos of candidates) {
-        const rect = { x: pos.x, y: pos.y, w: width, h: height };
-
-        // Check overlap
-        const hasOverlap = items.some(item => rectIntersect(rect, item.layout));
-        if (!hasOverlap) {
-            return { x: pos.x, y: pos.y };
-        }
-    }
-
-    // Fallback if no smart slot found
-    const maxY = items.reduce((max, item) => Math.max(max, item.layout.y + item.layout.h), 0);
-    return { x: 0, y: maxY > 0 ? maxY : 0 };
-}
-
 function rectIntersect(r1: CanvasItemLayout, r2: CanvasItemLayout): boolean {
     return !(r2.x >= r1.x + r1.w ||
         r2.x + r2.w <= r1.x ||
