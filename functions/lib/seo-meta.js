@@ -90,12 +90,12 @@ export const ROUTE_META = {
         'zh-TW': {
             title: '支持我們 - MultiStream Hub',
             description:
-                'MultiStream Hub 是免費的多直播觀看工具。透過 Buy Me a Coffee 贊助或聯盟連結支持網站維運，讓服務持續免費。',
+                'MultiStream Hub 是免費的多直播觀看工具。透過 Patreon 或 Buy Me a Coffee 贊助支持網站維運，讓服務持續免費。',
         },
         en: {
             title: 'Support Us - MultiStream Hub',
             description:
-                'MultiStream Hub is a free multi-stream viewer. Support the site through Buy Me a Coffee or our affiliate links to keep it free for everyone.',
+                'MultiStream Hub is a free multi-stream viewer. Support the site through Patreon or Buy Me a Coffee to keep it free for everyone.',
         },
     },
     // 教學文章頁（type: article → edge 改寫 og:type；slug 清單見 src/config/guides.ts）
@@ -181,6 +181,20 @@ export const ROUTE_META = {
     '/compare': {
         'zh-TW': { title: 'MultiTwitch 替代方案比較：4 款多直播同時觀看工具', description: 'MultiStream Hub、MultiTwitch、TwitchTheater、Multistre.am 四款多直播工具比較：支援平台、同時路數、布局、多聊天室、分享連結、手機版與價格。' },
         en: { title: 'MultiTwitch Alternatives: 4 Multi-Stream Viewers Compared', description: 'MultiStream Hub vs MultiTwitch vs TwitchTheater vs Multistre.am: platforms, stream limits, layouts, multi-chat, share links, mobile support and price, side by side.' },
+    },
+    '/reports': {
+        'zh-TW': { title: '台灣 VTuber 資料報告：開台時段、出道趨勢、訂閱數成長 - MultiStream Hub', description: 'MultiStream Hub 用自家收集的開台紀錄、VTuber 名冊與頻道每日數據寫成的原創資料報告，每篇附資料來源與限制。' },
+        en: { title: 'Taiwanese VTuber Data Reports: Streaming Hours, Debuts, Growth - MultiStream Hub', description: 'Original data reports built from MultiStream Hub’s own stream records, VTuber roster and daily channel stats, each with its method and limitations.' },
+    },
+    '/reports/taiwan-vtuber-debut-trends': {
+        type: 'article',
+        'zh-TW': { title: '台灣 VTuber 每年出道多少人？1,900 多位出道年表（2017–2026）', description: '1,900 多位台灣 VTuber 的出道統計：每年出道人數、最常出道的月份與星期、各年出道者還在開台的比例、企業勢比例與平台分布。' },
+        en: { title: 'Taiwanese VTuber Debuts by Year: 1,900+ Debuts Analyzed (2017–2026)', description: 'Debut statistics for 1,900+ Taiwanese VTubers: debuts per year, the most popular months and weekdays, how many of each debut year still stream, corporate share and platforms.' },
+    },
+    '/reports/taiwan-vtuber-subscriber-growth': {
+        type: 'article',
+        'zh-TW': { title: '台灣 VTuber 訂閱數成長統計：3,200 個頻道 8 週數據（2026 年 10–11 月）', description: '3,200 多個台灣 VTuber 頻道 8 週的訂閱數與追隨者變化：成長中位數、頻道規模差異、開台頻率與成長的關係，以及企業勢與個人勢比較。' },
+        en: { title: 'Taiwanese VTuber Subscriber Growth: 8 Weeks of Data from 3,200+ Channels (Oct–Nov 2026)', description: 'How 3,200+ Taiwanese VTuber channels grew over 8 weeks: median subscriber and follower change, growth by channel size, streaming frequency and corporate vs independent.' },
     },
     '/reports/taiwan-vtuber-streaming-hours': {
         type: 'article',

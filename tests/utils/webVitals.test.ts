@@ -46,4 +46,20 @@ describe('webVitals', () => {
         expect(ev.debug_target).toHaveLength(100);
         info.mockRestore();
     });
+
+    it('INP 超過 60 秒是休眠造成的假數值（GA4 量到 237,521,872 毫秒），不回報', async () => {
+        const analytics = await import('../../src/utils/analytics');
+        await analytics.initGA();
+        const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+        const { startWebVitalsReporting } = await import('../../src/utils/webVitals');
+        startWebVitalsReporting();
+
+        handlers.INP({ value: 237_521_872, rating: 'poor', attribution: { interactionTarget: 'input.search' } });
+        handlers.INP({ value: 60_001, rating: 'poor', attribution: { interactionTarget: 'input.search' } });
+        handlers.INP({ value: 15_088, rating: 'poor', attribution: { interactionTarget: 'input.search' } });
+
+        const events = info.mock.calls.filter(c => c[2] === 'web_vitals').map(c => c[3] as Record<string, unknown>);
+        expect(events.map(e => e.metric_value)).toEqual([15088]);
+        info.mockRestore();
+    });
 });

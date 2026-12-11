@@ -30,7 +30,7 @@ describe('歌單 GA4 事件', () => {
     it('建立歌單送 song_playlist_create，帶來源與首數', async () => {
         const { track } = await liveAnalytics();
         track.songPlaylistCreate('queue', 5);
-        expect(sent()).toEqual([['song_playlist_create', { source: 'queue', song_count: 5 }]]);
+        expect(sent()).toEqual([['song_playlist_create', { entry_point: 'queue', song_count: 5 }]]);
     });
 
     it('加入既有歌單送 song_playlist_add，帶加入首數', async () => {

@@ -82,6 +82,6 @@ describe('登入頁的驗證碼', () => {
     it('一進驗證碼步驟就向伺服器確認：這次登入已失效時改成登出', async () => {
         getUser.mockResolvedValueOnce({ data: { user: null }, error: { status: 403 } } as never);
         render(<LoginPage />);
-        await waitFor(() => expect(useAuthStore.getState()).toMatchObject({ status: 'anon', kicked: true }));
+        await waitFor(() => expect(useAuthStore.getState()).toMatchObject({ status: 'anon', user: null }));
     });
 });

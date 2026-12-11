@@ -5,7 +5,6 @@ import { useUIStore } from '../../store/useUIStore';
 import { ScrollArea } from '../../components/ui/scroll-area';
 import { cn } from '../../components/ui/utils';
 import { useAuthStore, PROVIDERS } from '../auth/authStore';
-import { ExitLagCard } from '../favorites/components/ExitLagCard';
 import { SETTINGS_NAV_KEY, type SettingsSectionId } from './settingsCategories';
 
 function CategoryRow({ icon, label, sub, current, onClick }: {
@@ -102,7 +101,6 @@ export function SettingsSidebar({ section, onSection, onBack, className }: {
                     ))}
                 </nav>
             </ScrollArea>
-            <ExitLagCard />
         </div>
     );
 }

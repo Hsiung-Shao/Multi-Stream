@@ -39,7 +39,10 @@ const SEO_NS_ROUTES: Record<string, string> = {
     '/status': 'status',
     '/songs': 'songs',
     '/songs/submit': 'songsSubmit',
+    '/reports': 'reports',
     '/reports/taiwan-vtuber-streaming-hours': 'reportStreamHours',
+    '/reports/taiwan-vtuber-debut-trends': 'reportDebutTrends',
+    '/reports/taiwan-vtuber-subscriber-growth': 'reportSubscriberGrowth',
     ...Object.fromEntries(GUIDE_SLUGS.map((s) => [guidePath(s), `instructions.${s}`])),
 };
 
@@ -78,7 +81,7 @@ describe('edge seo-meta ↔ i18n locale 同步', () => {
             .filter(([, v]) => v.type === 'article')
             .map(([k]) => k)
             .sort();
-        expect(articleRoutes).toEqual([...GUIDE_SLUGS.map(guidePath), '/reports/taiwan-vtuber-streaming-hours'].sort());
+        expect(articleRoutes).toEqual([...GUIDE_SLUGS.map(guidePath), '/reports/taiwan-vtuber-streaming-hours', '/reports/taiwan-vtuber-debut-trends', '/reports/taiwan-vtuber-subscriber-growth'].sort());
     });
 
     it('/admin 標記 noindex；404 meta 兩語言齊備', () => {

@@ -5,7 +5,6 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../../../co
 import { ScrollArea } from '../../../components/ui/scroll-area';
 import { Button } from '../../../components/ui/button';
 import { cn } from '../../../components/ui/utils';
-import { ExitLagCard } from './ExitLagCard';
 import type { FavoriteCategory as Category, Tag } from '../types';
 
 /** 收藏模式下主區顯示的畫面 */
@@ -192,9 +191,6 @@ export function FavoritesSidebar({
                     onClick={() => onView('layouts')}
                 />
                 <SideRow icon={<Settings className="size-4" />} label={t('settings')} onClick={onOpenSettings} />
-                <div className="mt-1.5">
-                    <ExitLagCard />
-                </div>
             </div>
         </div>
     );

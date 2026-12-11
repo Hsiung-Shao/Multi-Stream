@@ -14,6 +14,7 @@ import { Button } from '../ui/button';
 import { Skeleton } from '../ui/skeleton';
 import { useScheduleSnapshot } from '../../features/schedule/useScheduleSnapshot';
 import { ScheduleBoard } from '../../features/schedule/ScheduleBoard';
+import { ScheduleOverview } from '../../features/schedule/ScheduleOverview';
 import { localDayKey } from '../../features/schedule/filters';
 import type { ScheduleSnapshot } from '../../features/schedule/types';
 import { formatRelative } from '../../features/schedule/formatTime';
@@ -142,7 +143,9 @@ export function SchedulePage() {
                 )}
                 </div>
 
-                <section aria-labelledby="schedule-about-h" className="mt-16 max-w-[65ch] border-t border-border pt-6 text-sm leading-relaxed text-muted-foreground">
+                <ScheduleOverview />
+
+                <section aria-labelledby="schedule-about-h" className="mt-10 max-w-[65ch] border-t border-border pt-6 text-sm leading-relaxed text-muted-foreground">
                     <h2 id="schedule-about-h" className="mb-2 text-sm font-semibold text-foreground">{t('about.title')}</h2>
                     <p>{t('about.body')}</p>
                     <p className="mt-2">{t('about.tz')}</p>

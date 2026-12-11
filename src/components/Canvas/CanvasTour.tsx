@@ -25,7 +25,7 @@ import { useUIStore } from '../../store/useUIStore';
 import { mainStreamItemIdOf, isCollapsedChat } from '../../utils/canvasItemOps';
 import { hasConsentRecord, CONSENT_CHANGE_EVENT } from '../../utils/analytics';
 import { useFavorites } from '../../hooks/useFavorites';
-import { isLiveFavorite } from './EmptyStateFavorites';
+import { isLiveFavorite } from '../../features/canvasHome/watchHome';
 
 export const CANVAS_TOUR_DONE_KEY = 'canvas_tour_done';
 /** 空畫布的第一段（教加直播）已看過：之後第一路直播加入時接著跑第二段 */

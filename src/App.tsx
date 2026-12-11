@@ -20,7 +20,7 @@ import { useRouter } from './hooks/useRouter';
 import { RETURN_PAGE_KEY } from './hooks/useTwitchAuth';
 import { takeTwitchImportResume } from './features/favorites/twitchImportResume';
 import { initGA, logPageView, logEvent } from './utils/analytics';
-import { parseShare } from './utils/shareLink';
+import { parseShare, SHARE_PARAM } from './utils/shareLink';
 import { applyShareLink } from './utils/applyShareLink';
 import { parseSongShare, SONG_SHARE_PARAM } from './features/songs/lib/songShareLink';
 import { userSegmentationManager } from './utils/userSegmentation';
@@ -68,7 +68,18 @@ const SongsSubmitPage = lazyWithPreload(() => import('./components/Pages/SongsSu
 // FAQ 題數常數是純值，與 lazy 元件分開 import 不會拖進 chunk
 import { COMPARE_FAQ_COUNT } from './components/Pages/comparisonMeta';
 import { REPORT_STREAM_HOURS_META } from './components/Pages/reportStreamHoursMeta';
+import { REPORT_DEBUT_META, REPORT_GROWTH_META } from './components/Pages/reportMeta';
+import { REPORTS } from './config/reports';
 const ReportStreamHoursPage = lazyWithPreload(() => import('./components/Pages/ReportStreamHoursPage').then(module => ({ 'default': module.ReportStreamHoursPage })));
+const ReportDebutTrendsPage = lazyWithPreload(() => import('./components/Pages/ReportDebutTrendsPage').then(module => ({ 'default': module.ReportDebutTrendsPage })));
+const ReportSubscriberGrowthPage = lazyWithPreload(() => import('./components/Pages/ReportSubscriberGrowthPage').then(module => ({ 'default': module.ReportSubscriberGrowthPage })));
+const ReportsIndexPage = lazyWithPreload(() => import('./components/Pages/ReportsIndexPage').then(module => ({ 'default': module.ReportsIndexPage })));
+/** 各篇資料報告的 lazy 元件與 schema 常數（SEO case 共用） */
+const REPORT_PAGES = {
+  reportStreamHours: { Page: ReportStreamHoursPage, meta: REPORT_STREAM_HOURS_META },
+  reportDebutTrends: { Page: ReportDebutTrendsPage, meta: REPORT_DEBUT_META },
+  reportSubscriberGrowth: { Page: ReportSubscriberGrowthPage, meta: REPORT_GROWTH_META },
+} as const;
 const CanvasPage = lazyWithPreload(() => import('./components/Pages/NewCanvasPage').then(module => ({ 'default': module.NewCanvasPage })));
 const InstructionsPage = lazyWithPreload(() => import('./components/Pages/InstructionsPage').then(module => ({ 'default': module.InstructionsPage })));
 const FAQPage = lazyWithPreload(() => import('./components/FAQPage').then(module => ({ 'default': module.FAQPage })));
@@ -87,7 +98,10 @@ const PAGE_CHUNKS: Partial<Record<PageType, { preload: () => Promise<void> }>> =
   terms: TermsPage,
   creator: CreatorPage,
   compare: ComparisonPage,
+  reports: ReportsIndexPage,
   reportStreamHours: ReportStreamHoursPage,
+  reportDebutTrends: ReportDebutTrendsPage,
+  reportSubscriberGrowth: ReportSubscriberGrowthPage,
   schedule: SchedulePage,
   scheduleSubmit: ScheduleSubmitPage,
   status: StatusPage,
@@ -139,6 +153,12 @@ const INITIAL_SHARE = (() => {
   const path = splitLangPath(window.location.pathname.replace(/\/+$/, '') || '/').path;
   return path === PAGE_PATHS.canvas ? parseShare(window.location.search) : null;
 })();
+// 帶了 ?streams= 卻沒有任何合法項目：當成一般的畫布網址，只把壞掉的 query 從網址列拿掉
+const INITIAL_SHARE_UNUSABLE = (() => {
+  if (typeof window === 'undefined' || INITIAL_SHARE) return false;
+  const path = splitLangPath(window.location.pathname.replace(/\/+$/, '') || '/').path;
+  return path === PAGE_PATHS.canvas && new URLSearchParams(window.location.search).has(SHARE_PARAM);
+})();
 
 // 歌單分享連結：同樣在模組載入時快照 ?list=（只在 /songs 生效），App mount 後立刻換回乾淨的 /songs
 const INITIAL_SONG_SHARE = (() => {
@@ -183,6 +203,9 @@ export default function App() {
     initGA().then(() => {
       userSegmentationManager.init();
       logPageView();
+    }).finally(() => {
+      // 壞掉的分享連結等 page_view 用原始網址送出後才清（網址上的 utm 才不會從 GA 消失）
+      if (INITIAL_SHARE_UNUSABLE) window.history.replaceState(null, '', cleanPath('canvas'));
     });
 
     // 分享連結處理完要把網址換回乾淨路徑：保留語言前綴（/zh-TW/songs 不能被換成 /songs）
@@ -414,12 +437,40 @@ export default function App() {
             </ChunkSuspense>
           </>
         );
-      case 'reportStreamHours': {
+      case 'reports': {
+        const path = PAGE_PATHS.reports;
+        const title = tx('seo:reports.title');
+        const description = tx('seo:reports.description');
+        return (
+          <>
+            <SEO
+              title={title}
+              description={description}
+              path={path}
+              jsonLd={graph(
+                webPage({
+                  type: 'CollectionPage', path, name: title, description, inLanguage,
+                  extra: { hasPart: REPORTS.map((r) => ({ '@id': `${pageUrl(PAGE_PATHS[r.page])}#article` })) },
+                }),
+                breadcrumb([{ name: 'MultiStream Hub', path: '/' }, { name: tx('reports:title'), path }]),
+              )}
+            />
+            <ChunkSuspense chunk={ReportsIndexPage} fallback={<div className="min-h-screen flex items-center justify-center">{t('common.loading')}</div>}>
+              <ReportsIndexPage />
+            </ChunkSuspense>
+          </>
+        );
+      }
+      case 'reportStreamHours':
+      case 'reportDebutTrends':
+      case 'reportSubscriberGrowth': {
         // 資料報告：Article（作者＝開發者本人）＋ Breadcrumb；FAQ 答案含快照數字內插，不放 FAQPage（App 不載 JSON）
-        const path = PAGE_PATHS.reportStreamHours;
-        const title = tx('seo:reportStreamHours.title');
-        const description = tx('seo:reportStreamHours.description');
-        const image = `${SEO_SITE_URL}${REPORT_STREAM_HOURS_META.image}`;
+        const { Page, meta } = REPORT_PAGES[currentPage];
+        const path = PAGE_PATHS[currentPage];
+        const title = tx(`seo:${currentPage}.title`);
+        const description = tx(`seo:${currentPage}.description`);
+        const image = `${SEO_SITE_URL}${meta.image}`;
+        const crumbNs = currentPage === 'reportStreamHours' ? 'reports' : currentPage === 'reportDebutTrends' ? 'reportDebut' : 'reportGrowth';
         return (
           <>
             <SEO
@@ -439,15 +490,19 @@ export default function App() {
                   mainEntityOfPage: { '@id': pageUrl(path) },
                   author: { '@id': PERSON_ID },
                   publisher: { '@id': ORG_ID },
-                  datePublished: REPORT_STREAM_HOURS_META.datePublished,
-                  dateModified: REPORT_STREAM_HOURS_META.dateModified,
+                  datePublished: meta.datePublished,
+                  dateModified: meta.dateModified,
                   isPartOf: { '@id': SITE_ID },
                 },
-                breadcrumb([{ name: 'MultiStream Hub', path: '/' }, { name: tx('reports:title'), path }]),
+                breadcrumb([
+                  { name: 'MultiStream Hub', path: '/' },
+                  { name: tx('reports:title'), path: PAGE_PATHS.reports },
+                  { name: tx(`${crumbNs}:crumb`), path },
+                ]),
               )}
             />
-            <ChunkSuspense chunk={ReportStreamHoursPage} fallback={<div className="min-h-screen flex items-center justify-center">{t('common.loading')}</div>}>
-              <ReportStreamHoursPage />
+            <ChunkSuspense chunk={Page} fallback={<div className="min-h-screen flex items-center justify-center">{t('common.loading')}</div>}>
+              <Page />
             </ChunkSuspense>
           </>
         );

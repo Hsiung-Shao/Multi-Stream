@@ -13,6 +13,8 @@ import { onCLS, onINP, onLCP } from 'web-vitals/attribution';
 import { isInternalEnvironment, sendWebVital } from './analytics';
 
 let started = false;
+/** 互動卡在電腦休眠前後時，瀏覽器回報的 INP 會是幾十小時（GA4 量到 237,521,872 毫秒），不是真的回應時間 */
+const INP_MAX_PLAUSIBLE_MS = 60_000;
 
 /**
  * 匿名回報（2026-11-19）：GA4 只收得到同意 Cookie 的訪客，解釋不了 CrUX 的實測數字。
@@ -66,6 +68,7 @@ export function startWebVitalsReporting(): void {
         debugTarget: m.attribution.target ?? '',
     }));
     onINP(m => {
+        if (m.value > INP_MAX_PLAUSIBLE_MS) return;
         const debugTarget = m.attribution.interactionTarget ?? '';
         sendWebVital({ name: 'INP', value: m.value, rating: m.rating, landingPath, debugTarget });
         sendAnonymousVital('INP', m.value, m.rating, debugTarget, landingPath);

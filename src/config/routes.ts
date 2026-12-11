@@ -45,8 +45,11 @@ export const PAGE_PATHS: Record<RoutePage, string> = {
     songs: '/songs',
     // 投稿歌回時間軸（精確比對，與 /songs 不衝突）
     songsSubmit: '/songs/submit',
-    // 資料報告（第二篇出現再開 /reports 索引頁）
+    // 資料報告：索引＋各篇（清單見 src/config/reports.ts）
+    reports: '/reports',
     reportStreamHours: '/reports/taiwan-vtuber-streaming-hours',
+    reportDebutTrends: '/reports/taiwan-vtuber-debut-trends',
+    reportSubscriberGrowth: '/reports/taiwan-vtuber-subscriber-growth',
     ...GUIDE_PATHS,
 };
 

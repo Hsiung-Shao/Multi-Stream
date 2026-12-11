@@ -42,3 +42,19 @@ describe('C5 HTML 與 javascript: 不被執行', () => {
         expect(container.querySelector('img')?.getAttribute('src')).toBe('https://cdn.example/kekw.png');
     });
 });
+
+describe('多頻道時標出訊息來源頻道', () => {
+    it('有頭像：顯示頭像（alt 是頻道名），不再顯示名稱方塊', () => {
+        const { container } = render(<ChatLine message={msg('hi')} emotes={none} showChannel channelAvatar="https://cdn.example/a.png" />);
+        const img = container.querySelector('img');
+        expect(img?.getAttribute('src')).toBe('https://cdn.example/a.png');
+        expect(img?.getAttribute('alt')).toBe('chan');
+        expect(container.textContent).not.toContain('chan');
+    });
+
+    it('沒有頭像：退回顯示頻道名稱', () => {
+        const { container } = render(<ChatLine message={msg('hi')} emotes={none} showChannel />);
+        expect(container.querySelector('img')).toBeNull();
+        expect(container.textContent).toContain('chan');
+    });
+});

@@ -1,6 +1,7 @@
 // 投稿 VTuber 與資料回報的前端 API（後端：functions/api/vtuber/*、functions/api/report.js）。
 // 一律帶逾時（memory error_client_fetch_needs_timeout）；錯誤轉成 SubmitError（code 對應 i18n contribute.error.*）。
 import { authHeaders } from '../auth/authStore';
+import { track } from '../../utils/analytics';
 
 const TIMEOUT_MS = 15_000;
 
@@ -79,8 +80,10 @@ export interface ContributionInput {
     turnstileToken: string | null;
 }
 
-export function submitContribution(input: ContributionInput): Promise<{ ok: true; id: string | null }> {
-    return requestJson('/api/vtuber/contribute', { method: 'POST', body: JSON.stringify(input) });
+export async function submitContribution(input: ContributionInput): Promise<{ ok: true; id: string | null }> {
+    const result = await requestJson<{ ok: true; id: string | null }>('/api/vtuber/contribute', { method: 'POST', body: JSON.stringify(input) });
+    if (result?.ok) track.contributeSubmit('vtuber');
+    return result;
 }
 
 export type SchedulePlatform = 'youtube' | 'twitch';
@@ -104,8 +107,10 @@ export interface ScheduleEntriesInput {
 }
 
 /** 投稿某位 VTuber 的本週週表（/api/schedule/entries；後台核准後才出現在週表） */
-export function submitScheduleEntries(input: ScheduleEntriesInput): Promise<{ ok: true; id: string | null }> {
-    return requestJson('/api/schedule/entries', { method: 'POST', body: JSON.stringify(input) });
+export async function submitScheduleEntries(input: ScheduleEntriesInput): Promise<{ ok: true; id: string | null }> {
+    const result = await requestJson<{ ok: true; id: string | null }>('/api/schedule/entries', { method: 'POST', body: JSON.stringify(input) });
+    if (result?.ok) track.contributeSubmit('schedule');
+    return result;
 }
 
 export type ReportKind = 'vtuber_info' | 'stream' | 'roster' | 'missing_vtuber';
@@ -130,8 +135,10 @@ export interface ReportInput {
     turnstileToken: string | null;
 }
 
-export function submitReport(input: ReportInput): Promise<{ ok: true }> {
-    return requestJson('/api/report', { method: 'POST', body: JSON.stringify(input) });
+export async function submitReport(input: ReportInput): Promise<{ ok: true }> {
+    const result = await requestJson<{ ok: true }>('/api/report', { method: 'POST', body: JSON.stringify(input) });
+    if (result?.ok) track.reportSubmit(input.kind);
+    return result;
 }
 
 /** 與後端 REPORT_REASONS_BY_KIND 相同（functions/lib/vtuber-submit.js） */

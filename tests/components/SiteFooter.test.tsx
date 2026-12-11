@@ -42,7 +42,7 @@ describe('SiteFooter', () => {
         }
         // 文案來自其他 namespace 的項目用 href 反查
         const hrefs = screen.getAllByRole('link').map((a) => a.getAttribute('href'));
-        for (const page of ['canvas', 'schedule', 'scheduleSubmit', 'vtubers', 'songs', 'songsSubmit', 'compare', 'reportStreamHours', 'status', 'creator',
+        for (const page of ['canvas', 'schedule', 'scheduleSubmit', 'vtubers', 'songs', 'songsSubmit', 'compare', 'reports', 'status', 'creator',
             'instructions:quick-start', 'instructions:watch-multiple-twitch-streams', 'instructions:watch-multiple-youtube-streams',
             'instructions:embed-schedule', 'instructions:account'] as Array<keyof typeof PAGE_PATHS>) {
             expect(hrefs, page).toContain(withLang('zh-TW', PAGE_PATHS[page]));
@@ -65,7 +65,7 @@ describe('SiteFooter', () => {
             .getAllByRole('link').map((a) => a.textContent);
         expect(names('功能')).toEqual(['多直播畫布', '開台週表', 'VTuber 名錄', '歌回播放清單', '投稿歌回時間軸', '新增 VTuber']);
         expect(names('教學')).toEqual(['使用教學', '快速開始', '同時看多個 Twitch', '同時看多個 YouTube', '嵌入開台週表', '帳號與同步']);
-        expect(names('說明')).toEqual(['常見問題', '多直播觀看工具比較', '台灣 VTuber 開台時段報告', '服務狀態', '隱私權政策', '服務條款']);
+        expect(names('說明')).toEqual(['常見問題', '多直播觀看工具比較', '資料報告', '服務狀態', '隱私權政策', '服務條款']);
         expect(names('關於')).toEqual(['關於我們', '創建者與合作', '支持我們', 'Discord', 'GitHub']);
     });
 

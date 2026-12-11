@@ -1,0 +1,1527 @@
+// 驗證 journey：每一條對應 features/ 裡的一個功能檔。
+// 規則：走使用者真的會走的路（點擊、輸入、導覽），不呼叫 store 的 setter；結果用畫面上看得到的東西判定。
+// ctx：{ page, lang, base, url(path), act(label, fn), expect(label, predicateInPage, { args, timeout }),
+//        check(label, nodeFn, { timeout })        在 Node 端反覆呼叫 nodeFn 直到回傳真值（讀剪貼簿、取走 prompt 這類 predicate 做不到的事）
+//        readClipboard() / writeClipboard(text)    需要 journey 宣告 clipboard: 'allow'
+//        waitForPrompt({ timeout })               取走並關閉 window.prompt，回傳 { type, message, defaultPrompt }（逾時 null）；只接它等待期間跳出的
+//        actTakingPrompt(label, fn)               會跳 prompt 的使用者動作（prompt 開著時頁面被卡住，不能用 act）
+//        fresh()                                   再開一個全新分頁（全新 browser context），回傳綁在它身上的 ctx
+//        sibling()                                 在同一個 browser context 再開一個分頁（共用 localStorage、BroadcastChannel、Web Locks、同一個假後端；
+//                                                  不會再清空、重種 localStorage），回傳綁在它身上的 ctx，等於同一個瀏覽器的第二個分頁
+//        server                                    假後端的狀態，這條 journey 的所有分頁共用同一個物件，途中改了下一個請求就照新的回：
+//                                                  server.authSession = 'alive'（預設）｜'kicked'（登入被其他裝置踢掉）｜'expired'（session 過期，不是被踢）
+//        sleep, DEMO_SLUG, DEMO_NAME }
+// journey 欄位：id、feature、desc、run；選用 signedIn、storage、viewport、
+//   authSession: 'alive' | 'kicked' | 'expired'（假後端 auth 回應的起始值，見 ctx.server；storage 可以是函式 (lang) => 物件，用來種過期的 session）、
+//   clipboard: 'allow' | 'deny'（該分頁 browser context 的剪貼簿權限）、lang（固定語言，覆蓋 --lang）、
+//   timeout（整條 journey 的毫秒上限，預設 120000；--timeout 旗標優先）、
+//   routeState（物件，或 (lang) => 物件；假後端的狀態，ctx.fresh() 開的分頁共用同一份）：
+//     apiResponses：以「方法 路徑」（例 'POST /api/report'）為鍵，值是 { status?, body }，或 (url) => { status?, body }（函式也可回傳 Promise 來模擬伺服器慢）。
+//                   沒指定時，寫入一律回 403（tutorial_capture_readonly）。要「第一次失敗、第二次成功」就在函式裡用閉包計數。
+//     onApiRequest：(method, url) => void，每個 /api 請求先通知它（用來記頁面打了哪些 API，不影響回應）。
+// 不會卡死：act／expect／check 進行中若跳出沒被預期的 prompt／alert／confirm（沒走 actTakingPrompt／waitForPrompt），
+//   harness 會關掉它並讓該步驟失敗（訊息含對話框類型與內容）；journey 超過 timeout 記為失敗，照樣寫 report.json，再跑下一條。
+// predicate 在頁面內執行，拿不到這個檔案的變數：要用的值一律經 args 傳入。
+
+import { fakeSession, FAKE_SESSION_KEY } from '../../../scripts/capture-tutorial-mocks.mjs';
+
+const DEMO_CHANNEL = 'demo_channel';
+
+/** 空畫布中央的大搜尋框（動態島上那個小的平常收在畫面下緣，不用它） */
+// 這幾個 finder 會被整段搬進頁面執行，彼此不能互相引用
+const centerSearchForm = () => [...document.querySelectorAll('form')].find((f) => !f.closest('[data-tour="island-search"]') && f.querySelector('button[type=submit]') && f.querySelector('input[type=text]'));
+const centerSearchInput = () => [...document.querySelectorAll('form')].find((f) => !f.closest('[data-tour="island-search"]') && f.querySelector('button[type=submit]'))?.querySelector('input[type=text]');
+const centerSearchSubmit = () => [...document.querySelectorAll('form')].find((f) => !f.closest('[data-tour="island-search"]') && f.querySelector('input[type=text]'))?.querySelector('button[type=submit]');
+
+// 「試試新版畫布」提示也是 role=dialog（aria-labelledby=room-prompt-title），要排除
+const restoreButton = () => [...(document.querySelector('[role=alertdialog], [role=dialog]:not([aria-labelledby=room-prompt-title])')?.querySelectorAll('button') ?? [])].filter((b) => b.innerText.trim()).pop();
+
+
+// ---------------------------------------------------------------------------
+// 分享連結 journey 共用的 Node 端小工具（predicate／finder 不能用它們：那些會被搬進頁面）
+// ---------------------------------------------------------------------------
+
+/** 滑鼠移到視窗最下緣中間，動態島浮出（做法同 scripts/capture-tutorial-shots.mjs 的 showIsland） */
+async function showIsland(page, sleep, fn = 'share') {
+    for (let i = 0; i < 6; i++) {
+        await page.mouseMove(720 + i * 7, 897 - (i % 2));
+        await sleep(900);
+        const ok = await page.eval((f) => {
+            const b = document.querySelector(`[data-island-fn="${f}"]`);
+            return !!b && b.getBoundingClientRect().height > 0;
+        }, fn);
+        if (ok) return;
+    }
+    throw new Error(`動態島沒有浮出（[data-island-fn="${fn}"] 高度仍是 0）`);
+}
+
+/** 空畫布：在中央搜尋框貼 Twitch 網址送出（使用者路徑），等播放器與聊天室都出現。typed 是實際輸入的頻道名（預設同 channel；要驗大小寫時傳大寫版） */
+async function addChannelViaSearch(ctx, channel, label, typed = channel) {
+    const { page, act, expect } = ctx;
+    await act(`在搜尋框輸入 https://www.twitch.tv/${typed}`, async () => {
+        await page.clickEl(centerSearchInput);
+        await page.type(`https://www.twitch.tv/${typed}`);
+    });
+    await act('按「開始觀看」', () => page.clickEl(centerSearchSubmit));
+    await expect(`${label}：畫布出現 ${channel} 的播放器與聊天室`, (ch) => {
+        const all = [...document.querySelectorAll('iframe')].map((x) => x.src);
+        const player = all.some((u) => u.includes('player.twitch.tv') && u.includes(`channel=${ch}`));
+        const chat = all.some((u) => u.includes(`/embed/${ch}/chat`));
+        return player && chat ? true : null;
+    }, { args: [channel] });
+}
+
+/** 按動態島的「分享畫布」：先讓動態島浮出再點擊 */
+async function clickShare(ctx, label = '按動態島的「分享畫布」') {
+    await ctx.act(label, async () => {
+        await showIsland(ctx.page, ctx.sleep, 'share');
+        await ctx.page.clickEl('[data-island-fn="share"]');
+    });
+}
+
+/** mock 模式印在 console 的 GA 事件（`[GA4 Mock] event <名稱> {參數}`）：回傳該事件的每一行 */
+const gaLines = (page, name) => page.consoleLines.filter((l) => l.startsWith('[GA4 Mock] event ') && l.split(' ')[3] === name);
+
+/**
+ * 記下頁面之後印出的 GA 事件，換頁後用 leaveLog 讀回來。
+ * 離開頁面那一刻（pagehide）印的 console，CDP 來不及送到 page.consoleLines，所以另外寫進 sessionStorage。
+ */
+const recordLeaveLog = (page) => page.eval(() => {
+    sessionStorage.removeItem('verify_leave_log');
+    const info = console.info.bind(console);
+    console.info = (...args) => {
+        if (args[0] === '[GA4 Mock]') sessionStorage.setItem('verify_leave_log', `${sessionStorage.getItem('verify_leave_log') ?? ''}${args[2]}\n`);
+        info(...args);
+    };
+});
+const leaveLog = async (page) => ((await page.eval(() => sessionStorage.getItem('verify_leave_log'))) ?? '').split('\n').filter(Boolean);
+
+/** 把頁面的時鐘往後撥（模擬分頁放了一段時間；只影響 Date.now，換頁後失效） */
+const advanceClock = (page, minutes) => page.eval((ms) => {
+    const real = Date.now.bind(Date);
+    Date.now = () => real() + ms;
+}, minutes * 60_000);
+
+/** mock 模式印在 console 的使用者屬性（`[GA4 Mock] set user_properties {…}`）：回傳目前的 login_state */
+const loginStateLines = (page) => page.consoleLines.filter((l) => l.startsWith('[GA4 Mock] set user_properties') && l.includes('"login_state"'));
+const lastLoginState = (page) => /"login_state":"(\w+)"/.exec(loginStateLines(page).at(-1) ?? '')?.[1] ?? null;
+
+// 帳號區的按鈕沒有不分語言的選擇器，用位置找（finder 會被搬進頁面執行，不能互相引用）
+/** 已登入帳號區最下面那一列（登出、刪除帳號）的第一顆 */
+const signOutButton = () => [...document.querySelectorAll('#account div')].filter((d) => d.querySelectorAll(':scope > button').length === 2).at(-1)?.querySelector('button');
+/** 登入方式清單裡 Google 那一列的按鈕（已綁定時是「解除」） */
+const googleLinkButton = () => [...document.querySelectorAll('#account li')].find((li) => li.textContent.includes('Google'))?.querySelector('button');
+// 這幾個 finder／predicate 會被整段搬進頁面執行，彼此不能互相引用
+/** 帳號區是未登入卡片而且有被踢提示（role=status）：回傳提示文字 */
+const signedOutWithHint = () => {
+    const card = document.querySelector('#account [data-slot=account-signed-out]');
+    const hint = card?.querySelector('[role=status]')?.innerText.trim();
+    return card && card.querySelector('button') && hint ? hint : null;
+};
+/** 帳號區是未登入卡片而且沒有被踢提示 */
+const signedOutNoHint = () => {
+    const card = document.querySelector('#account [data-slot=account-signed-out]');
+    return card && card.querySelector('button') && !card.querySelector('[role=status]') ? 'no-hint' : null;
+};
+/** 帳號區是已登入（登入方式清單有三列以上） */
+const signedInAccount = () => document.querySelectorAll('#account li').length >= 3;
+/** 合成的 visibilitychange：headless 的 document.visibilityState 一直是 visible，不能真的切換分頁，用事件代替（SDK 與站上的處理函式都掛在 document 上） */
+const fireVisibilityChange = (page) => page.eval(() => document.dispatchEvent(new Event('visibilitychange', { bubbles: true })));
+/** 時鐘撥過權杖效期：假 session 效期 30 天，撥 31 天 */
+const PAST_TOKEN_EXPIRY_MIN = 31 * 24 * 60;
+/**
+ * 畫面穩定後再等 1.5 秒，斷言所有分頁合起來的 logout 恰好一次、reason 如預期（where 給分頁名稱就要求是那個分頁送的）。
+ * tabs：[[名稱, page], …]。多送或少送都丟錯並印出實際的行
+ */
+async function expectLogoutOnce(ctx, label, tabs, reason, where) {
+    await ctx.sleep(1500);
+    await ctx.check(label, () => {
+        const all = tabs.flatMap(([name, pg]) => gaLines(pg, 'logout').map((l) => `${name}: ${l}`));
+        const bad = all.length !== 1 || !all[0].includes(`"reason":"${reason}"`) || (where && !all[0].startsWith(`${where}: `));
+        if (bad) throw new Error(`logout 共 ${all.length} 次（要 1 次、reason ${reason}${where ? `、在 ${where}` : ''}）：${all.length ? `\n${all.join('\n')}` : '（沒有）'}`);
+        return all[0];
+    }, { timeout: 3000 });
+}
+/** 切到這個分頁（真的切換：同一個 browser context 的兩個分頁，只有最前面的是 visible；另一個變 hidden，計時器被節流、截圖會卡住） */
+const switchToTab = (ctx, label) => ctx.act(label, () => ctx.page.send('Page.bringToFront'));
+const tabIsVisible = () => (document.visibilityState === 'visible' ? 'visible' : null);
+/** 權杖早就過期的假 session（storage 欄位用）：SDK 開頁時會先續期 */
+const expiredSessionStorage = (lang) => ({ [FAKE_SESSION_KEY]: { ...fakeSession(lang), expires_at: Math.floor(Date.now() / 1000) - 3600, expires_in: 3600 } });
+/** 登入頁的「用 Twitch 登入」 */
+const twitchLoginButton = () => [...document.querySelectorAll('main button')].find((b) => b.innerText.includes('Twitch'));
+
+// ---------------------------------------------------------------------------
+// 第二批功能事件（add-feature-analytics-events）journey 共用的小工具
+// ---------------------------------------------------------------------------
+
+/** 空畫布中央搜尋框的平台切換鈕（動態島那個小的不用） */
+const centerPlatformToggle = () => [...document.querySelectorAll('form')].find((f) => !f.closest('[data-tour="island-search"]') && f.querySelector('button[type=submit]') && f.querySelector('input[type=text]'))?.querySelector('[data-search-platform]');
+/** 空畫布搜尋框目前選的平台（圖示是 lucide 的 youtube／twitch，不分語言） */
+const centerPlatformIcon = () => {
+    const b = [...document.querySelectorAll('form')].find((f) => !f.closest('[data-tour="island-search"]') && f.querySelector('button[type=submit]') && f.querySelector('input[type=text]'))?.querySelector('[data-search-platform]');
+    return b?.querySelector('.lucide-youtube') ? 'youtube' : b?.querySelector('.lucide-twitch') ? 'twitch' : null;
+};
+/** 搜尋結果清單的每一列（清單在 Radix ScrollArea 的 viewport 底下） */
+const searchResultRows = () => [...document.querySelectorAll('[data-search-results] [data-radix-scroll-area-viewport] > div > div')];
+/** 公告回應的假後端模式：'ok' 回成功、'already' 回「這個裝置已經回應過」（journey 在步驟之間切換） */
+const announcementReply = { mode: 'ok' };
+/** 歌回投稿的假後端：POST 回哪一種（new／revision）、慢多久（毫秒；讓 journey 有時間在回應前按取消） */
+const songReply = { kind: 'revision', delayMs: 0 };
+const SONG_REVISION_VIDEO = 'dQw4w9WgXcQ';
+const SONG_NEW_VIDEO = 'aqz-KE-bpKQ';
+/**
+ * 先把元素捲進視窗中央再點（等於使用者往下捲）：長頁面的按鈕常在第一屏之外。
+ * finder 可以是選擇器、函式，或 [選擇器, 第幾個] 這種「同一個選擇器的第 k 個」。
+ */
+const scrollThenClick = async (page, finder) => {
+    if (Array.isArray(finder)) {
+        const [selector, k] = finder;
+        const c = await page.eval((s, i) => {
+            const el = document.querySelectorAll(s)[i];
+            if (!el) return null;
+            el.scrollIntoView({ block: 'center' });
+            const b = el.getBoundingClientRect();
+            return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
+        }, selector, k);
+        if (!c) throw new Error(`找不到元素：${selector}[${k}]`);
+        await page.click(c.x, c.y);
+        return;
+    }
+    await page.eval(`(() => { const el = ${typeof finder === 'function' ? `(${finder.toString()})()` : `document.querySelector(${JSON.stringify(finder)})`}; el?.scrollIntoView({ block: 'center' }); })()`);
+    await page.clickEl(finder);
+};
+/** 頁面打過的 YouTube 頻道搜尋（查詢字）：假後端的 routeState.onApiRequest 記進來；用來證明「真的有搜尋、只是沒送事件」 */
+const searchRequests = [];
+/** 一行 GA 事件的參數（JSON）；沒有參數物件時回 {} */
+const gaParams = (line) => {
+    const i = line.indexOf('{');
+    return i < 0 ? {} : JSON.parse(line.slice(i));
+};
+
+/** 假 Supabase 的網域：按登入後瀏覽器會被帶去這裡的 /auth/v1/authorize（真的站台是再轉到 Twitch） */
+const leftForProvider = (page) => async () => {
+    const href = await page.eval(() => location.href).catch(() => '');
+    return /\/auth\/v1\/authorize\?/.test(href) && /provider=twitch/.test(href) ? href.slice(0, 80) : null;
+};
+
+/** check 用：剪貼簿內容要等於 want；不等時丟錯，讓逾時訊息帶出實際內容（不是只有 null） */
+const clipboardIs = (ctx, want) => async () => {
+    const got = await ctx.readClipboard();
+    if (got !== want) throw new Error(`剪貼簿目前是 ${JSON.stringify(got)}`);
+    return want;
+};
+
+/** 提示訊息（sonner toast）：文字隨語言變，只記下 type 與文字當觀察結果 */
+const toastObserved = (want) => {
+    const t = [...document.querySelectorAll('[data-sonner-toast]')].find((x) => x.getAttribute('data-type') === want);
+    return t ? { type: want, text: t.innerText.trim().slice(0, 80) } : null;
+};
+
+/** 網址已換回乾淨路徑 → 連結裡的直播都處理完了：之後才能放心斷言「沒有出現」 */
+const urlIsClean = () => (location.search === '' ? { pathname: location.pathname } : null);
+
+// 畫布上的 Twitch 播放器：exact=true 時頻道集合要完全相同，否則只要求 want 都在
+const playersMatch = (want, exact) => {
+    const got = [...document.querySelectorAll('iframe')].map((f) => /player\.twitch\.tv\/\?channel=([^&]+)/.exec(f.src)?.[1]).filter(Boolean);
+    const ok = want.every((c) => got.includes(c)) && (!exact || got.length === want.length);
+    return ok ? got : null;
+};
+// 已經有至少 min 個播放器、而且 unwant 裡的頻道都不在：用在「沒有出現」，先有正面條件才斷言反面
+const playersWithout = (unwant, min) => {
+    const got = [...document.querySelectorAll('iframe')].map((f) => /player\.twitch\.tv\/\?channel=([^&]+)/.exec(f.src)?.[1]).filter(Boolean);
+    return got.length >= min && unwant.every((c) => !got.includes(c)) ? { players: got.length } : null;
+};
+// 畫布上的 Twitch 聊天室頻道
+const chatsMatch = (want) => {
+    const got = [...document.querySelectorAll('iframe')].map((f) => /\/embed\/([^/]+)\/chat/.exec(f.src)?.[1]).filter(Boolean);
+    return want.every((c) => got.includes(c)) ? got : null;
+};
+// 沒有任何 Twitch 聊天室；players 一併回傳，證明頁面不是空的
+const noTwitchChats = () => {
+    const srcs = [...document.querySelectorAll('iframe')].map((f) => f.src);
+    const players = srcs.filter((u) => u.includes('player.twitch.tv')).length;
+    return players > 0 && !srcs.some((u) => /\/embed\/[^/]+\/chat/.test(u)) ? { players, chats: 0 } : null;
+};
+
+export const JOURNEYS = [
+    {
+        id: 'landing-to-canvas',
+        feature: 'landing',
+        desc: '首頁載入（語言正確），從導覽列進入畫布',
+        async run({ page, url, lang, act, expect }) {
+            await act('開啟首頁', () => page.goto(url('/')));
+            await expect('首頁有 h1 且 <html lang> 是目前語言', (want) => {
+                const h1 = document.querySelector('h1')?.innerText.trim();
+                return h1 && document.documentElement.lang === want ? { h1, lang: document.documentElement.lang } : null;
+            }, { args: [lang] });
+            await act('點導覽列的畫布連結', () => page.clickEl(() => [...document.querySelectorAll('header a[href], nav a[href]')].find((a) => /\/canvas$/.test(a.getAttribute('href')) && a.getBoundingClientRect().width > 0)));
+            await expect('網址變成 /canvas 且動態島出現', () => (/\/canvas$/.test(location.pathname) && document.querySelector('[data-island-fn="add"]') ? location.pathname : null));
+        },
+    },
+    {
+        id: 'canvas-add-stream',
+        feature: 'canvas',
+        desc: '畫布：在空畫布的搜尋框貼 Twitch 網址，直播與聊天室出現在畫布上，重新整理後可恢復',
+        async run({ page, url, act, expect }) {
+            await act('開啟畫布', () => page.goto(url('/canvas')));
+            await expect('空畫布中央有搜尋框', centerSearchForm);
+            await expect('起始畫布沒有任何播放器', () => document.querySelectorAll('iframe[src*="player.twitch.tv"]').length === 0);
+            await act('在搜尋框輸入 Twitch 網址', async () => {
+                await page.clickEl(centerSearchInput);
+                await page.type(`https://www.twitch.tv/${DEMO_CHANNEL}`);
+            });
+            await act('按「開始觀看」', () => page.clickEl(centerSearchSubmit));
+            await expect('畫布出現該頻道的播放器 iframe', (ch) => {
+                const f = [...document.querySelectorAll('iframe')].find((x) => x.src.includes('player.twitch.tv') && x.src.includes(`channel=${ch}`));
+                return f ? f.src.slice(0, 120) : null;
+            }, { args: [DEMO_CHANNEL] });
+            await expect('同一頻道的聊天室 iframe 也出現', (ch) => {
+                const f = [...document.querySelectorAll('iframe')].find((x) => x.src.includes(`/embed/${ch}/chat`));
+                return f ? f.src.slice(0, 120) : null;
+            }, { args: [DEMO_CHANNEL] });
+            await act('重新整理頁面', () => page.goto(url('/canvas')));
+            await expect('跳出「恢復上次的觀看畫面？」對話框，且畫布還是空的', () => {
+                const d = document.querySelector('[role=alertdialog], [role=dialog]:not([aria-labelledby=room-prompt-title])');
+                const empty = document.querySelectorAll('iframe[src*="player.twitch.tv"]').length === 0;
+                return d && empty ? d.querySelector('h1, h2, h3')?.innerText.trim() || true : null;
+            });
+            await act('按「恢復」（對話框最後一顆有文字的按鈕）', () => page.clickEl(restoreButton));
+            await expect('恢復後同一頻道的播放器回到畫布', (ch) => [...document.querySelectorAll('iframe')].some((x) => x.src.includes(`channel=${ch}`)), { args: [DEMO_CHANNEL] });
+        },
+    },
+    {
+        id: 'schedule-person',
+        feature: 'schedule',
+        desc: '個人週表頁：顯示實況主名稱、未來場次與嵌入入口',
+        async run({ page, url, act, expect, DEMO_SLUG, DEMO_NAME }) {
+            await act('開啟個人週表頁', () => page.goto(url(`/schedule/${DEMO_SLUG}`)));
+            await expect('h1 是實況主名稱', (name) => (document.querySelector('h1')?.innerText.trim() === name ? name : null), { args: [DEMO_NAME] });
+            await expect('有「嵌入到我的網站」按鈕', () => !![...document.querySelectorAll('button')].find((b) => b.querySelector('svg[class*="code"]')));
+            await act('按「嵌入到我的網站」', () => page.clickEl(() => [...document.querySelectorAll('button')].find((b) => b.querySelector('svg[class*="code"]'))));
+            await expect('對話框開啟且預覽 iframe 有內容', () => {
+                const f = document.querySelector('[role=dialog] iframe');
+                const text = f?.contentDocument?.body?.innerText ?? '';
+                return text.length > 20 ? text.slice(0, 60) : null;
+            });
+        },
+    },
+    {
+        id: 'settings-login-entry',
+        feature: 'account',
+        desc: '設定頁（未登入）：帳號區有登入入口，點了到登入頁看到三種登入方式',
+        async run({ page, url, act, expect }) {
+            await act('開啟設定頁', () => page.goto(url('/settings')));
+            await expect('帳號區顯示未登入卡片', () => !!document.querySelector('#account [data-slot=account-signed-out] button'));
+            await act('按「登入」', () => page.clickEl('#account [data-slot=account-signed-out] button'));
+            await expect('到登入頁且有三顆登入按鈕', () => (/\/login$/.test(location.pathname) && document.querySelectorAll('main button').length >= 3
+                ? [...document.querySelectorAll('main button')].slice(0, 3).map((b) => b.innerText.trim()) : null));
+        },
+    },
+    // ---------------------------------------------------------------------------
+    // 分享連結（openspec/specs/canvas-share-link）：標籤 [Scenario: …] 對應 spec 的 Scenario 名稱
+    // ---------------------------------------------------------------------------
+    {
+        id: 'share-link-open',
+        feature: 'share-link',
+        desc: '開啟 /canvas?streams=…：一個頻道不帶聊天室、帶 chat=1、多個頻道、YouTube 影片、五台帶 chat=1 只顯示直播',
+        async run({ page, url, act, expect, sleep }) {
+            await act('[Scenario: 一個 Twitch 頻道、不帶聊天室] 開啟 /canvas?streams=tw:demo_channel', () => page.goto(url('/canvas?streams=tw:demo_channel')));
+            await expect('[Scenario: 一個 Twitch 頻道、不帶聊天室] 畫布出現 demo_channel 的播放器', playersMatch, { args: [['demo_channel'], true] });
+            await expect('等連結處理完（網址換回乾淨路徑）', urlIsClean);
+            await sleep(1500);
+            await expect('[Scenario: 一個 Twitch 頻道、不帶聊天室] 畫布上沒有 demo_channel 的聊天室', noTwitchChats);
+
+            await act('[Scenario: 帶 chat=1 時聊天室一起出現] 開啟 /canvas?streams=tw:demo_channel&chat=1', () => page.goto(url('/canvas?streams=tw:demo_channel&chat=1')));
+            await expect('[Scenario: 帶 chat=1 時聊天室一起出現] 畫布出現 demo_channel 的播放器', playersMatch, { args: [['demo_channel'], true] });
+            await expect('[Scenario: 帶 chat=1 時聊天室一起出現] 畫布出現 demo_channel 的聊天室', chatsMatch, { args: [['demo_channel']] });
+
+            await act('[Scenario: 多個頻道] 開啟 /canvas?streams=tw:demo_channel,tw:night_radio', () => page.goto(url('/canvas?streams=tw:demo_channel,tw:night_radio')));
+            await expect('[Scenario: 多個頻道] 畫布同時出現 demo_channel 與 night_radio 兩個播放器', playersMatch, { args: [['demo_channel', 'night_radio'], true] });
+
+            await act('[Scenario: 連結含 YouTube 影片] 開啟 /canvas?streams=yt:dQw4w9WgXcQ&chat=1', () => page.goto(url('/canvas?streams=yt:dQw4w9WgXcQ&chat=1')));
+            await expect('[Scenario: 連結含 YouTube 影片] 畫布出現影片 dQw4w9WgXcQ 的聊天室', (id) => {
+                const f = [...document.querySelectorAll('iframe')].find((x) => x.src.includes('youtube.com/live_chat') && x.src.includes(`v=${id}`));
+                return f ? f.src.slice(0, 120) : null;
+            }, { args: ['dQw4w9WgXcQ'] });
+
+            // 只有 1、2、3、4、6 台有含聊天室的版型：先看 4 台有聊天室（對照組，證明聊天室在這個環境本來就出得來），再看 5 台沒有，最後 6 台又有
+            const five = ['ch01', 'ch02', 'ch03', 'ch04', 'ch05'];
+            const link = (list) => `/canvas?streams=${list.map((c) => `tw:${c}`).join(',')}&chat=1`;
+            await act('[觀察] 開啟列了 4 個頻道、帶 chat=1 的連結（有含聊天室的版型）', () => page.goto(url(link(five.slice(0, 4)))));
+            await expect('[觀察] 4 台：4 個播放器都在', playersMatch, { args: [five.slice(0, 4), true] });
+            await expect('[觀察] 4 台：每台都有聊天室', chatsMatch, { args: [five.slice(0, 4)] });
+
+            await act('[Scenario: 五台帶 chat=1 只顯示直播] 開啟列了 5 個不同 Twitch 頻道（ch01…ch05）、帶 chat=1 的連結', () => page.goto(url(link(five))));
+            await expect('[Scenario: 五台帶 chat=1 只顯示直播] 畫布出現這 5 個頻道的播放器，共 5 個', playersMatch, { args: [five, true] });
+            await expect('等連結處理完（網址換回乾淨路徑）', urlIsClean);
+            await sleep(1500);
+            await expect('[Scenario: 五台帶 chat=1 只顯示直播] 畫布上沒有任何聊天室', noTwitchChats);
+
+            await act('[觀察] 開啟列了 6 個頻道、帶 chat=1 的連結（又回到有含聊天室的版型）', () => page.goto(url(link([...five, 'ch06']))));
+            await expect('[觀察] 6 台：6 個播放器都在', playersMatch, { args: [[...five, 'ch06'], true] });
+            await expect('[觀察] 6 台：每台都有聊天室', chatsMatch, { args: [[...five, 'ch06']] });
+        },
+    },
+    {
+        id: 'share-link-clean-url-zh',
+        feature: 'share-link',
+        lang: 'zh-TW',
+        desc: '繁中：開啟 /zh-TW/canvas?streams=… 處理完，網址換回 /zh-TW/canvas（固定繁中，不受 --lang 影響）',
+        async run({ page, url, act, expect }) {
+            await act('[Scenario: 繁中網址保留語言前綴] 開啟 /zh-TW/canvas?streams=tw:demo_channel', () => page.goto(url('/canvas?streams=tw:demo_channel')));
+            await expect('[Scenario: 繁中網址保留語言前綴] 播放器已出現', playersMatch, { args: [['demo_channel'], true] });
+            await expect('[Scenario: 繁中網址保留語言前綴] 網址列路徑是 /zh-TW/canvas、沒有查詢參數', (want) => (location.pathname === want && location.search === '' ? { pathname: location.pathname, search: location.search } : null), { args: ['/zh-TW/canvas'] });
+        },
+    },
+    {
+        id: 'share-link-clean-url-en',
+        feature: 'share-link',
+        lang: 'en',
+        desc: '英文：開啟 /canvas?streams=… 處理完，網址換回 /canvas（固定英文，不受 --lang 影響）',
+        async run({ page, url, act, expect }) {
+            await act('[Scenario: 英文網址] 以英文語系開啟 /canvas?streams=tw:demo_channel', () => page.goto(url('/canvas?streams=tw:demo_channel')));
+            await expect('[Scenario: 英文網址] 播放器已出現', playersMatch, { args: [['demo_channel'], true] });
+            await expect('[Scenario: 英文網址] 網址列路徑是 /canvas、沒有查詢參數', (want) => (location.pathname === want && location.search === '' ? { pathname: location.pathname, search: location.search } : null), { args: ['/canvas'] });
+        },
+    },
+    {
+        id: 'share-link-replaces-existing',
+        feature: 'share-link',
+        desc: '畫布上原本有 night_radio，開啟分享連結後只剩連結裡的頻道，且不問是否恢復',
+        async run(ctx) {
+            const { page, url, act, expect, sleep } = ctx;
+            await act('[Scenario: 原本正在看別台] 開啟空畫布', () => page.goto(url('/canvas')));
+            await expect('空畫布中央有搜尋框', centerSearchForm);
+            await addChannelViaSearch(ctx, 'night_radio', '[Scenario: 原本正在看別台] 前置');
+            await act('[Scenario: 原本正在看別台] 開啟 /canvas?streams=tw:demo_channel', () => page.goto(url('/canvas?streams=tw:demo_channel')));
+            await expect('[Scenario: 原本正在看別台] 畫布出現 demo_channel 的播放器', playersMatch, { args: [['demo_channel'], false] });
+            await expect('等連結處理完（網址換回乾淨路徑）', urlIsClean);
+            await sleep(1500);
+            await expect('[Scenario: 原本正在看別台] 畫布上沒有 night_radio 的播放器', playersWithout, { args: [['night_radio'], 1] });
+            await expect('[Scenario: 原本正在看別台] 沒有出現「恢復上次的觀看畫面？」對話框', () => (document.querySelector('[role=alertdialog], [role=dialog]:not([aria-labelledby=room-prompt-title])') ? null : { restoreDialogs: 0 }));
+        },
+    },
+    {
+        id: 'share-link-tolerance',
+        feature: 'share-link',
+        desc: '清單容錯：不合法項目被忽略、重複與大小寫只出現一次、ID 前後的空白被去掉',
+        async run({ page, url, act, expect }) {
+            await act('[Scenario: 不合法的項目被忽略] 開啟 /canvas?streams=bad,xx:foo,tw:demo_channel,tw:has.dot', () => page.goto(url('/canvas?streams=bad,xx:foo,tw:demo_channel,tw:has.dot')));
+            await expect('[Scenario: 不合法的項目被忽略] 網址換回乾淨路徑（處理完）', urlIsClean);
+            await expect('[Scenario: 不合法的項目被忽略] 畫布只出現 demo_channel 一個播放器', playersMatch, { args: [['demo_channel'], true] });
+
+            await act('[Scenario: 重複與大小寫不同的同一台只出現一次] 開啟 /canvas?streams=tw:demo_channel,tw:DEMO_CHANNEL,tw:demo_channel', () => page.goto(url('/canvas?streams=tw:demo_channel,tw:DEMO_CHANNEL,tw:demo_channel')));
+            await expect('[Scenario: 重複與大小寫不同的同一台只出現一次] 網址換回乾淨路徑（處理完）', urlIsClean);
+            await expect('[Scenario: 重複與大小寫不同的同一台只出現一次] 畫布只出現一個 demo_channel 的播放器', playersMatch, { args: [['demo_channel'], true] });
+
+            await act('[Scenario: ID 前後的空白被去掉] 開啟 /canvas?streams=tw:%20demo_channel（ID 前面有一個空白）', () => page.goto(url('/canvas?streams=tw:%20demo_channel')));
+            await expect('[Scenario: ID 前後的空白被去掉] 畫布出現 demo_channel 的播放器', playersMatch, { args: [['demo_channel'], true] });
+            await expect('[Scenario: ID 前後的空白被去掉] 網址換回乾淨路徑（處理完）', urlIsClean);
+        },
+    },
+    {
+        id: 'share-link-over-limit',
+        feature: 'share-link',
+        desc: '超過 16 台：連結列 17 個頻道，只收前 16 個、第 17 個不出現',
+        async run({ page, url, act, expect }) {
+            const channels = Array.from({ length: 17 }, (_, i) => `ch${String(i + 1).padStart(2, '0')}`);
+            const first16 = channels.slice(0, 16);
+            await act('[Scenario: 超過 16 台] 開啟列了 17 個不同 Twitch 頻道（ch01…ch17）的分享連結', () => page.goto(url(`/canvas?streams=${channels.map((c) => `tw:${c}`).join(',')}`)));
+            await expect('[Scenario: 超過 16 台] 網址換回乾淨路徑（處理完）', urlIsClean, { timeout: 60_000 });
+            await expect('[觀察] 畫布上實際的播放器 iframe：數量、頻道清單、不重複的頻道數', () => {
+                const got = [...document.querySelectorAll('iframe')].map((f) => /player\.twitch\.tv\/\?channel=([^&]+)/.exec(f.src)?.[1]).filter(Boolean);
+                return got.length ? { count: got.length, unique: new Set(got).size, channels: got.slice().sort().join(' ') } : null;
+            });
+            await expect('[Scenario: 超過 16 台] 畫布出現前 16 個頻道（ch01…ch16）的播放器，共 16 個', playersMatch, { args: [first16, true], timeout: 5_000 });
+            await expect('[Scenario: 超過 16 台] 第 17 個頻道 ch17 的播放器沒有出現', playersWithout, { args: [['ch17'], 16], timeout: 5_000 });
+        },
+    },
+    {
+        id: 'share-link-no-valid-items',
+        feature: 'share-link',
+        desc: '清單沒有任何合法項目：空畫布維持空白與搜尋框；原本有直播時照常問是否恢復',
+        async run(ctx) {
+            const { page, url, act, expect, check, sleep } = ctx;
+            await act('[Scenario: 沒有任何合法項目] 在空的畫布狀態開啟 /canvas?streams=bad,xx:foo&utm_source=verify', () => page.goto(url('/canvas?streams=bad,xx:foo&utm_source=verify')));
+            await expect('[Scenario: 沒有任何合法項目] 畫布顯示空畫布的搜尋框', centerSearchForm);
+            await sleep(1500);
+            await expect('[Scenario: 沒有任何合法項目] 畫布維持空白（沒有任何播放器 iframe）', () => (document.querySelectorAll('iframe[src*="player.twitch.tv"]').length === 0 ? { players: 0, search: location.search } : null));
+
+            const cleanCanvasPath = ctx.lang === 'zh-TW' ? '/zh-TW/canvas' : '/canvas';
+            await expect(`[Scenario: 沒有任何合法項目時網址換回乾淨路徑] 網址列路徑是 ${cleanCanvasPath}、沒有查詢參數`, (want) => (location.pathname === want && location.search === '' ? { pathname: location.pathname, search: location.search } : null), { args: [cleanCanvasPath] });
+
+            await check('[不變的行為] GA 的 page_view 仍帶原始網址（utm_source 還在）', () => page.consoleLines.find((l) => l.includes('page_view') && l.includes('utm_source=verify')) ?? null);
+
+            // 第二個 Scenario 需要「原本的畫布上有直播」：用搜尋框加入 night_radio（使用者路徑），再開一次沒有合法項目的連結
+            await addChannelViaSearch(ctx, 'night_radio', '[Scenario: 沒有任何合法項目時不影響原本的畫布] 前置');
+            await act('[Scenario: 沒有任何合法項目時不影響原本的畫布] 開啟 /canvas?streams=bad,xx:foo', () => page.goto(url('/canvas?streams=bad,xx:foo')));
+            await expect('[Scenario: 沒有任何合法項目時不影響原本的畫布] 出現「恢復上次的觀看畫面？」對話框（排除「試試新版畫布」提示），畫布還沒放回直播', () => {
+                const d = document.querySelector('[role=alertdialog], [role=dialog]:not([aria-labelledby=room-prompt-title])');
+                return d ? { title: d.querySelector('h1, h2, h3')?.innerText.trim() || null, players: document.querySelectorAll('iframe[src*="player.twitch.tv"]').length } : null;
+            });
+            await expect(`[Scenario: 沒有任何合法項目時網址換回乾淨路徑] 原本有直播時網址列一樣是 ${cleanCanvasPath}、沒有查詢參數`, (want) => (location.pathname === want && location.search === '' ? { pathname: location.pathname, search: location.search } : null), { args: [cleanCanvasPath] });
+        },
+    },
+    {
+        id: 'share-link-button',
+        feature: 'share-link',
+        clipboard: 'allow',
+        desc: '分享按鈕：複製連結與提示，複製出來的連結在全新瀏覽器狀態可還原同一個畫布',
+        async run(ctx) {
+            const { page, url, base, act, expect, check, fresh } = ctx;
+            await act('[Scenario: 有直播與聊天室時複製連結] 開啟空畫布', () => page.goto(url('/canvas')));
+            await expect('空畫布中央有搜尋框', centerSearchForm);
+            await addChannelViaSearch(ctx, 'demo_channel', '[Scenario: 有直播與聊天室時複製連結] 前置');
+            await clickShare(ctx, '[Scenario: 有直播與聊天室時複製連結] 按動態島的「分享畫布」');
+            const want = `${base}/canvas?streams=tw:demo_channel&chat=1`;
+            const copied = await check(`[Scenario: 有直播與聊天室時複製連結] 剪貼簿的內容是 ${want}`, clipboardIs(ctx, want));
+            await expect('[Scenario: 有直播與聊天室時複製連結] 畫面顯示已複製的提示（success toast）', toastObserved, { args: ['success'] });
+
+            const other = await fresh();
+            await other.act('[Scenario: 複製出來的連結可以還原同一個畫布] 在全新的瀏覽器狀態開啟剪貼簿裡的連結', () => other.page.goto(copied));
+            await other.expect('[Scenario: 複製出來的連結可以還原同一個畫布] 畫布出現 demo_channel 的播放器', playersMatch, { args: [['demo_channel'], true] });
+            await other.expect('[Scenario: 複製出來的連結可以還原同一個畫布] 畫布出現 demo_channel 的聊天室', chatsMatch, { args: [['demo_channel']] });
+        },
+    },
+    {
+        id: 'share-link-no-lang-prefix',
+        feature: 'share-link',
+        lang: 'zh-TW',
+        clipboard: 'allow',
+        desc: '繁中介面按分享：複製出來的連結不帶 /zh-TW（固定繁中，不受 --lang 影響）',
+        async run(ctx) {
+            const { page, url, base, act, expect, check } = ctx;
+            await act('[Scenario: 繁中介面複製的連結不帶語言前綴] 開啟 /zh-TW/canvas', () => page.goto(url('/canvas')));
+            await expect('[Scenario: 繁中介面複製的連結不帶語言前綴] 網址列路徑是 /zh-TW/canvas', () => (location.pathname === '/zh-TW/canvas' ? { pathname: location.pathname } : null));
+            await expect('空畫布中央有搜尋框', centerSearchForm);
+            await addChannelViaSearch(ctx, 'demo_channel', '[Scenario: 繁中介面複製的連結不帶語言前綴] 前置');
+            await clickShare(ctx, '[Scenario: 繁中介面複製的連結不帶語言前綴] 按動態島的「分享畫布」');
+            const want = `${base}/canvas?streams=tw:demo_channel&chat=1`;
+            await check(`[Scenario: 繁中介面複製的連結不帶語言前綴] 剪貼簿的內容是 ${want}`, clipboardIs(ctx, want));
+        },
+    },
+    {
+        id: 'share-link-recipient-language-en',
+        feature: 'share-link',
+        lang: 'en',
+        // 反過來：偏好英文、瀏覽器語言是繁中
+        acceptLanguage: 'zh-TW',
+        desc: '偏好英文的收件人（瀏覽器語言繁中）開無前綴的分享連結：網址維持 /canvas、頁面是英文',
+        async run({ page, base, act, expect }) {
+            await act('[Scenario: 偏好英文的收件人開啟連結] 開啟 /canvas?streams=tw:demo_channel（語言偏好英文、瀏覽器語言繁中）', () => page.goto(`${base}/canvas?streams=tw:demo_channel`));
+            await expect('[Scenario: 偏好英文的收件人開啟連結] 畫布出現 demo_channel 的播放器', playersMatch, { args: [['demo_channel'], true] });
+            await expect('[Scenario: 偏好英文的收件人開啟連結] 網址列是 /canvas、沒有查詢參數', () => (location.pathname === '/canvas' && location.search === '' ? { pathname: location.pathname } : null));
+            await expect('[Scenario: 偏好英文的收件人開啟連結] 頁面語言是英文', () => (document.documentElement.lang.toLowerCase().startsWith('en') ? { htmlLang: document.documentElement.lang } : null));
+        },
+    },
+    {
+        id: 'share-link-recipient-language',
+        feature: 'share-link',
+        lang: 'en',
+        // 收件人的語言偏好是繁中（localStorage），瀏覽器語言是英文：偏好沒被讀到的話會變成英文，這條才擋得住
+        storage: { i18nextLng: 'zh-TW' },
+        acceptLanguage: 'en-US',
+        desc: '偏好繁中的收件人開無前綴的分享連結：播放器出現、網址換成 /zh-TW/canvas、頁面是繁中',
+        async run({ page, base, act, expect }) {
+            await act('[Scenario: 偏好繁中的收件人開啟連結] 開啟 /canvas?streams=tw:demo_channel（語言偏好繁中）', () => page.goto(`${base}/canvas?streams=tw:demo_channel`));
+            await expect('[Scenario: 偏好繁中的收件人開啟連結] 畫布出現 demo_channel 的播放器', playersMatch, { args: [['demo_channel'], true] });
+            await expect('[Scenario: 偏好繁中的收件人開啟連結] 網址列變成 /zh-TW/canvas、沒有查詢參數', () => (location.pathname === '/zh-TW/canvas' && location.search === '' ? { pathname: location.pathname } : null));
+            await expect('[Scenario: 偏好繁中的收件人開啟連結] 頁面語言是繁體中文', () => (document.documentElement.lang.toLowerCase().startsWith('zh-tw') ? { htmlLang: document.documentElement.lang } : null));
+        },
+    },
+    {
+        id: 'share-link-lowercase',
+        feature: 'share-link',
+        clipboard: 'allow',
+        desc: '頻道名有大寫：用 twitch.tv/DEMO_CHANNEL 加入再按分享，連結裡的頻道名是小寫',
+        async run(ctx) {
+            const { page, url, base, act, expect, check } = ctx;
+            await act('[Scenario: 頻道名有大寫時連結裡是小寫] 開啟空畫布', () => page.goto(url('/canvas')));
+            await expect('空畫布中央有搜尋框', centerSearchForm);
+            // 前置：頻道名從使用者輸入的大寫進到畫布；畫布上的 id 可能保留大寫，所以等待條件不分大小寫
+            await act('[Scenario: 頻道名有大寫時連結裡是小寫] 在搜尋框輸入 https://www.twitch.tv/DEMO_CHANNEL', async () => {
+                await page.clickEl(centerSearchInput);
+                await page.type('https://www.twitch.tv/DEMO_CHANNEL');
+            });
+            await act('按「開始觀看」', () => page.clickEl(centerSearchSubmit));
+            await expect('[Scenario: 頻道名有大寫時連結裡是小寫] 前置：畫布出現 DEMO_CHANNEL 的播放器與聊天室（觀察 iframe 實際的頻道名）', () => {
+                const all = [...document.querySelectorAll('iframe')].map((x) => x.src);
+                const player = all.find((u) => /player\.twitch\.tv\/\?channel=demo_channel/i.test(u));
+                const chat = all.find((u) => /\/embed\/demo_channel\/chat/i.test(u));
+                return player && chat ? { player: /channel=([^&]+)/.exec(player)[1], chat: /\/embed\/([^/]+)\/chat/.exec(chat)[1] } : null;
+            });
+            await clickShare(ctx, '[Scenario: 頻道名有大寫時連結裡是小寫] 按動態島的「分享畫布」');
+            const want = `${base}/canvas?streams=tw:demo_channel&chat=1`;
+            await check(`[Scenario: 頻道名有大寫時連結裡是小寫] 剪貼簿的內容是 ${want}（頻道名是小寫）`, clipboardIs(ctx, want));
+        },
+    },
+    {
+        id: 'share-link-empty-canvas',
+        feature: 'share-link',
+        clipboard: 'allow',
+        desc: '空畫布按分享：顯示要先加入直播的提示，剪貼簿不變',
+        async run(ctx) {
+            const { page, url, act, expect, check, writeClipboard } = ctx;
+            await act('[Scenario: 空畫布按分享] 開啟空畫布', () => page.goto(url('/canvas')));
+            await expect('空畫布中央有搜尋框', centerSearchForm);
+            await expect('起始畫布沒有任何播放器', () => document.querySelectorAll('iframe[src*="player.twitch.tv"]').length === 0);
+            await act('[Scenario: 空畫布按分享] 把剪貼簿設成 sentinel', () => writeClipboard('sentinel'));
+            await check('[Scenario: 空畫布按分享] 剪貼簿目前是 sentinel', clipboardIs(ctx, 'sentinel'));
+            await clickShare(ctx, '[Scenario: 空畫布按分享] 按動態島的「分享畫布」');
+            await expect('[Scenario: 空畫布按分享] 畫面顯示要先加入直播的提示（error toast）', toastObserved, { args: ['error'] });
+            await check('[Scenario: 空畫布按分享] 剪貼簿內容仍是 sentinel', clipboardIs(ctx, 'sentinel'));
+        },
+    },
+    {
+        id: 'share-link-clipboard-denied',
+        feature: 'share-link',
+        clipboard: 'deny',
+        desc: '剪貼簿權限被拒：跳出 prompt 對話框，預填分享連結',
+        async run(ctx) {
+            const { page, url, base, act, expect, check, actTakingPrompt } = ctx;
+            await act('[Scenario: 剪貼簿權限被拒] 開啟空畫布（瀏覽器已拒絕寫入剪貼簿）', () => page.goto(url('/canvas')));
+            await expect('空畫布中央有搜尋框', centerSearchForm);
+            await addChannelViaSearch(ctx, 'demo_channel', '[Scenario: 剪貼簿權限被拒] 前置');
+            const want = `${base}/canvas?streams=tw:demo_channel&chat=1`;
+            await showIsland(page, ctx.sleep, 'share');
+            const dialog = await actTakingPrompt('[Scenario: 剪貼簿權限被拒] 按動態島的「分享畫布」', () => page.clickEl('[data-island-fn="share"]'));
+            await check(`[Scenario: 剪貼簿權限被拒] 跳出瀏覽器的輸入對話框（prompt），預填內容是 ${want}`, async () => (dialog.type === 'prompt' && dialog.defaultPrompt === want ? dialog : null));
+        },
+    },
+    {
+        id: 'analytics-reserved-params',
+        feature: 'analytics',
+        desc: 'GA 事件參數不撞保留字：換畫布外殼用 entry_point，整段沒有任何事件帶 source',
+        async run(ctx) {
+            const { page, url, act, expect, check } = ctx;
+            const prompt = '[role=dialog][aria-labelledby=room-prompt-title]';
+            await act('[Scenario: 從提示切換到新版畫布] 開啟 /canvas', () => page.goto(url('/canvas')));
+            await expect('[Scenario: 從提示切換到新版畫布] 出現「試試新版畫布」提示', (sel) => !!document.querySelector(sel), { args: [prompt] });
+            await act('[Scenario: 從提示切換到新版畫布] 按提示裡的切換按鈕', () => page.clickEl(`${prompt} button:last-of-type`));
+            await check('[Scenario: 從提示切換到新版畫布] canvas_shell_switch 帶 entry_point: prompt', () => {
+                const line = gaLines(page, 'canvas_shell_switch').at(-1);
+                if (!line) return null;
+                if (!line.includes('"entry_point":"prompt"') || !line.includes('"to":"room"')) throw new Error(line);
+                return line;
+            });
+            await check('[Scenario: 從提示切換到新版畫布] 這段操作送出的事件都沒有 source、medium、campaign 參數', () => {
+                const events = page.consoleLines.filter((l) => l.startsWith('[GA4 Mock] event '));
+                const bad = events.filter((l) => /"(source|medium|campaign|term|content)":/.test(l));
+                if (bad.length) throw new Error(bad.join('\n'));
+                return `${events.length} 個事件`;
+            });
+        },
+    },
+    {
+        id: 'analytics-page-path',
+        feature: 'analytics',
+        desc: 'page_view 的 page_path 不含查詢字串，page_location 保留完整網址',
+        async run(ctx) {
+            const { page, url, act, expect, check } = ctx;
+            await act('[Scenario: 帶查詢字串的網址] 開啟 /canvas?streams=bad&utm_source=verify', () => page.goto(url('/canvas?streams=bad&utm_source=verify')));
+            await expect('畫布顯示空畫布的搜尋框', centerSearchForm);
+            const path = ctx.lang === 'zh-TW' ? '/zh-TW/canvas' : '/canvas';
+            await check(`[Scenario: 帶查詢字串的網址] page_view 的 page_path 是 ${path}，page_location 還帶著 utm_source=verify`, () => {
+                const line = gaLines(page, 'page_view')[0];
+                if (!line) return null;
+                if (!line.includes(`"page_path":"${path}"`) || !/"page_location":"[^"]*utm_source=verify/.test(line)) throw new Error(line);
+                return line;
+            });
+        },
+    },
+    {
+        id: 'analytics-session-revival',
+        feature: 'analytics',
+        clipboard: 'allow',
+        desc: '閒置超過 30 分鐘：回來後的第一個事件前補 page_view；正要離開的 session_end 不送',
+        async run(ctx) {
+            const { page, url, act, expect, check, sleep } = ctx;
+            await act('[Scenario: 閒置後回來操作] 開啟空畫布', () => page.goto(url('/canvas')));
+            await expect('空畫布中央有搜尋框', centerSearchForm);
+            await addChannelViaSearch(ctx, 'demo_channel', '[Scenario: 閒置後回來操作] 前置');
+            const pageViewsBefore = gaLines(page, 'page_view').length;
+            await act('[Scenario: 閒置後回來操作] 時鐘往後撥 31 分鐘', () => advanceClock(page, 31));
+            await clickShare(ctx, '[Scenario: 閒置後回來操作] 按動態島的「分享畫布」');
+            await check('[Scenario: 閒置後回來操作] copy_link 之前多了一個 page_view', () => {
+                const lines = page.consoleLines;
+                const copy = lines.findIndex((l) => l.startsWith('[GA4 Mock] event copy_link'));
+                if (copy < 0) return null;
+                const views = gaLines(page, 'page_view');
+                if (views.length !== pageViewsBefore + 1) throw new Error(`page_view 共 ${views.length} 次，閒置前 ${pageViewsBefore} 次`);
+                if (lines.lastIndexOf(views.at(-1)) > copy) throw new Error('補的 page_view 排在 copy_link 之後');
+                return views.at(-1);
+            });
+
+            await act('[Scenario: 30 分鐘內離開] 沒有閒置，直接換到首頁（整頁載入）', async () => {
+                await recordLeaveLog(page);
+                await page.goto(url('/'));
+            });
+            await check('[Scenario: 30 分鐘內離開] 離開畫布時送出 session_end', async () => {
+                const log = await leaveLog(page);
+                return log.includes('session_end') ? log : null;
+            });
+
+            // 上一個事件的時間記在 localStorage，是畫布那一頁撥快 31 分鐘時記的；換頁後時鐘回到真實時間，所以這裡要撥 62 分鐘
+            await act('[Scenario: 閒置後直接離開] 時鐘再往後撥 31 分鐘，再換到 /faq（整頁載入）', async () => {
+                await sleep(1500);
+                await advanceClock(page, 62);
+                await recordLeaveLog(page);
+                await page.goto(url('/faq'));
+            });
+            await sleep(1500);
+            await check('[Scenario: 閒置後直接離開] 離開首頁時沒有送任何事件（沒有 session_end，也沒有補 page_view）', async () => {
+                const log = await leaveLog(page);
+                if (log.length) throw new Error(`離開時送了：${log.join(', ')}`);
+                return '沒有事件';
+            });
+        },
+    },
+    {
+        id: 'analytics-add-favorite',
+        feature: 'analytics',
+        desc: '加入收藏送出 add_favorite，只帶平台',
+        async run(ctx) {
+            const { page, url, act, expect, check } = ctx;
+            await act('[Scenario: 把畫布上的直播加入收藏] 開啟空畫布', () => page.goto(url('/canvas')));
+            await expect('空畫布中央有搜尋框', centerSearchForm);
+            await addChannelViaSearch(ctx, 'demo_channel', '[Scenario: 把畫布上的直播加入收藏] 前置');
+            await act('[Scenario: 把畫布上的直播加入收藏] 按動態島的一鍵收藏', async () => {
+                await showIsland(page, ctx.sleep, 'save');
+                await page.clickEl('[data-island-fn="save"]');
+            });
+            await check('[Scenario: 把畫布上的直播加入收藏] add_favorite 帶 platform: twitch，沒有頻道名稱', () => {
+                const line = gaLines(page, 'add_favorite').at(-1);
+                if (!line) return null;
+                if (!line.includes('"platform":"twitch"') || line.includes('demo_channel')) throw new Error(line);
+                return line;
+            });
+        },
+    },
+    {
+        id: 'account-analytics-login-state',
+        feature: 'analytics',
+        signedIn: true,
+        desc: '使用者屬性 login_state 跟著登入狀態；按登出送 logout',
+        async run(ctx) {
+            const { page, url, act, expect, check } = ctx;
+            await act('[Scenario: 已登入的使用者] 以已登入的狀態開啟設定頁', () => page.goto(url('/settings')));
+            await expect('[Scenario: 已登入的使用者] 帳號區顯示登入方式清單', () => document.querySelectorAll('#account li').length >= 3);
+            await check('[Scenario: 已登入的使用者] 使用者屬性 login_state 是 signed_in', () => (lastLoginState(page) === 'signed_in' ? loginStateLines(page).at(-1) : null));
+
+            await act('[Scenario: 按登出] 按帳號區的「登出」', () => page.clickEl(signOutButton));
+            await check('[Scenario: 按登出] 送出一次 logout，reason 是 user', () => {
+                const lines = gaLines(page, 'logout');
+                if (!lines.length) return null;
+                if (lines.length > 1 || !lines[0].includes('"reason":"user"')) throw new Error(lines.join('\n'));
+                return lines[0];
+            });
+            await expect('[Scenario: 登出後] 帳號區變回未登入卡片', () => !!document.querySelector('#account [data-slot=account-signed-out] button'));
+            await check('[Scenario: 登出後] 使用者屬性 login_state 變成 anon，而且排在 logout 之後', () => {
+                if (lastLoginState(page) !== 'anon') return null;
+                const lines = page.consoleLines;
+                if (lines.lastIndexOf(loginStateLines(page).at(-1)) < lines.indexOf(gaLines(page, 'logout')[0])) throw new Error('login_state 在 logout 之前就改了');
+                return loginStateLines(page).at(-1);
+            });
+
+            const before = page.consoleLines.length;
+            await act('[Scenario: 未登入的訪客] 沒有登入資料了，重新開啟設定頁（整頁載入）', () => page.goto(url('/settings')));
+            await expect('[Scenario: 未登入的訪客] 帳號區顯示未登入卡片', () => !!document.querySelector('#account [data-slot=account-signed-out] button'));
+            await check('[Scenario: 未登入的訪客] 這次載入設定的 login_state 是 anon，沒有 login 或 logout 事件', () => {
+                const lines = page.consoleLines.slice(before);
+                const state = lines.filter((l) => l.startsWith('[GA4 Mock] set user_properties') && l.includes('"login_state"'));
+                if (!state.length) return null;
+                const bad = [...state.filter((l) => !l.includes('"login_state":"anon"')), ...lines.filter((l) => /^\[GA4 Mock\] event (login|logout|sign_up) /.test(l))];
+                if (bad.length) throw new Error(bad.join('\n'));
+                return state.at(-1);
+            });
+        },
+    },
+    {
+        id: 'account-analytics-login',
+        feature: 'analytics',
+        desc: '按登入、從平台回來：失敗送 login_error，成功送一次 login（帶平台、不帶帳號資料），重新整理不再送',
+        async run(ctx) {
+            const { page, url, act, expect, check, sleep } = ctx;
+            await act('[Scenario: 平台回報錯誤] 未登入，開啟登入頁', () => page.goto(url('/login')));
+            await expect('[Scenario: 平台回報錯誤] 有「用 Twitch 登入」', twitchLoginButton);
+            await act('[Scenario: 平台回報錯誤] 按「用 Twitch 登入」', () => page.clickEl(twitchLoginButton));
+            await check('[Scenario: 平台回報錯誤] 瀏覽器被帶去登入服務（provider=twitch）', leftForProvider(page));
+            await act('[Scenario: 平台回報錯誤] 平台帶著 error_code=unexpected_failure 把人送回登入頁', () => page.goto(url('/login?error=server_error&error_code=unexpected_failure&error_description=Database+error+saving+new+user')));
+            await expect('[Scenario: 平台回報錯誤] 登入頁顯示錯誤，網址上的錯誤參數已拿掉', () => (document.querySelector('main [role=alert]') && !location.search ? document.querySelector('main [role=alert]').innerText.trim() : null));
+            await check('[Scenario: 平台回報錯誤] 送出 login_error，reason 是 unexpected_failure；沒有 login', () => {
+                const line = gaLines(page, 'login_error').at(-1);
+                if (!line) return null;
+                if (!line.includes('"reason":"unexpected_failure"') || gaLines(page, 'login').length) throw new Error([line, ...gaLines(page, 'login')].join('\n'));
+                return line;
+            });
+
+            await act('[Scenario: 從平台登入回來] 再按一次「用 Twitch 登入」', () => page.clickEl(twitchLoginButton));
+            await check('[Scenario: 從平台登入回來] 瀏覽器被帶去登入服務（provider=twitch）', leftForProvider(page));
+            await act('[Scenario: 從平台登入回來] 平台登入完成，帶著 ?code= 回到登入頁', () => page.goto(url('/login?code=verify-demo-code')));
+            await check('[Scenario: 從平台登入回來] 送出一次 login，method 是 twitch，沒有帳號名稱、Email、user id', () => {
+                const lines = gaLines(page, 'login');
+                if (!lines.length) return null;
+                if (lines.length > 1 || lines[0] !== '[GA4 Mock] event login {"method":"twitch"}') throw new Error(lines.join('\n'));
+                return lines[0];
+            });
+            await check('[Scenario: 從平台登入回來] 使用者屬性 login_state 是 signed_in；舊帳號不送 sign_up', () => {
+                if (gaLines(page, 'sign_up').length) throw new Error(gaLines(page, 'sign_up').join('\n'));
+                return lastLoginState(page) === 'signed_in' ? loginStateLines(page).at(-1) : null;
+            });
+
+            await act('[Scenario: 已登入的人重新整理] 開啟設定頁（整頁載入）', () => page.goto(url('/settings')));
+            await expect('[Scenario: 已登入的人重新整理] 帳號區顯示登入方式清單', () => document.querySelectorAll('#account li').length >= 3);
+            await act('[Scenario: 已登入的人重新整理] 再重新整理一次', () => page.goto(url('/settings')));
+            await expect('[Scenario: 已登入的人重新整理] 帳號區仍是已登入', () => document.querySelectorAll('#account li').length >= 3);
+            await sleep(1500);
+            await check('[Scenario: 已登入的人重新整理] login 仍然只有登入那一次', () => {
+                const lines = gaLines(page, 'login');
+                if (lines.length !== 1) throw new Error(`login 共 ${lines.length} 次`);
+                return 'login 1 次';
+            });
+        },
+    },
+    {
+        id: 'account-analytics-abandoned-login',
+        feature: 'analytics',
+        desc: '按了登入又在平台按上一頁：之後這個分頁還原別處完成的登入，不送 login',
+        async run(ctx) {
+            const { page, url, lang, act, expect, check, sleep } = ctx;
+            await act('[Scenario: 按了登入又放棄] 未登入，開啟登入頁', () => page.goto(url('/login')));
+            await expect('[Scenario: 按了登入又放棄] 有「用 Twitch 登入」', twitchLoginButton);
+            await act('[Scenario: 按了登入又放棄] 按「用 Twitch 登入」', () => page.clickEl(twitchLoginButton));
+            await check('[Scenario: 按了登入又放棄] 瀏覽器被帶去登入服務（provider=twitch）', leftForProvider(page));
+            await act('[Scenario: 按了登入又放棄] 在平台頁按上一頁，回到登入頁（網址沒有 code 也沒有 error）', () => page.goto(url('/login')));
+            await expect('[Scenario: 按了登入又放棄] 仍是未登入的登入頁', twitchLoginButton);
+            // 同一個瀏覽器的另一個分頁共用 localStorage：直接放進登入資料，等於在那邊登入完成
+            await act('[Scenario: 按了登入又放棄] 在另一個分頁完成登入（登入資料進了共用的 localStorage）', () => page.eval(([k, v]) => localStorage.setItem(k, v), [FAKE_SESSION_KEY, JSON.stringify(fakeSession(lang))]));
+            await act('[Scenario: 按了登入又放棄] 回到這個分頁，開啟設定頁（整頁載入）', () => page.goto(url('/settings')));
+            await expect('[Scenario: 按了登入又放棄] 帳號區顯示已登入', () => document.querySelectorAll('#account li').length >= 3);
+            await check('[Scenario: 按了登入又放棄] 使用者屬性 login_state 是 signed_in', () => (lastLoginState(page) === 'signed_in' ? loginStateLines(page).at(-1) : null));
+            await sleep(1500);
+            await check('[Scenario: 按了登入又放棄] 這個分頁沒有送 login', () => {
+                const lines = [...gaLines(page, 'login'), ...gaLines(page, 'sign_up')];
+                if (lines.length) throw new Error(lines.join(' | '));
+                return '沒有 login';
+            });
+        },
+    },
+    {
+        id: 'account-analytics-unlink-failed',
+        feature: 'analytics',
+        signedIn: true,
+        desc: '解除登入方式被伺服器拒絕：畫面顯示失敗，不送 account_unlink',
+        async run(ctx) {
+            const { page, url, act, expect, check, sleep } = ctx;
+            await act('[Scenario: 解除綁定失敗] 以已登入的狀態開啟設定頁', () => page.goto(url('/settings')));
+            await expect('[Scenario: 解除綁定失敗] 登入方式清單有 Google，而且可以解除', () => {
+                const b = [...document.querySelectorAll('#account li')].find((li) => li.textContent.includes('Google'))?.querySelector('button');
+                return b && !b.disabled ? b.getAttribute('aria-label') : null;
+            });
+            await act('[Scenario: 解除綁定失敗] 按 Google 那一列的「解除」（假後端對寫入一律回 403）', () => page.clickEl(googleLinkButton));
+            await expect('[Scenario: 解除綁定失敗] 清單下方顯示失敗訊息', () => document.querySelector('#account [role=alert]')?.innerText.trim() || null);
+            await sleep(1000);
+            await check('[Scenario: 解除綁定失敗] 沒有送 account_unlink', () => {
+                const lines = gaLines(page, 'account_unlink');
+                if (lines.length) throw new Error(lines.join('\n'));
+                return '沒有 account_unlink';
+            });
+        },
+    },
+    // ---------------------------------------------------------------------------
+    // 第二批功能事件（openspec/changes/add-feature-analytics-events）
+    // ---------------------------------------------------------------------------
+    {
+        id: 'feature-analytics-search',
+        feature: 'analytics',
+        desc: '空畫布搜尋框（YouTube）：查到結果與查不到都送 view_search_results；重搜、貼網址、Email、搜尋沒查成、離開畫布後才回來的結果都不送',
+        routeState: {
+            onApiRequest: (method, u) => { if (u.pathname === '/api/youtube/search-channels') searchRequests.push(u.searchParams.get('q')); },
+            apiResponses: {
+                // ServerDown：伺服器錯誤；SlowQuery：3 秒後才回（查無結果）；其餘照假後端的預設
+                'GET /api/youtube/search-channels': (u) => {
+                    const q = u.searchParams.get('q');
+                    if (q === 'ServerDown') return { status: 500, body: { error: 'internal' } };
+                    if (q === 'SlowQuery') return new Promise((resolve) => setTimeout(() => resolve({ body: { channels: [] } }), 3000));
+                },
+            },
+        },
+        async run(ctx) {
+            const { page, url, act, expect, check, sleep } = ctx;
+            searchRequests.length = 0;
+            const events = () => gaLines(page, 'view_search_results');
+            /** 取代搜尋框裡的字（先選取全部，輸入就整段取代；等於 Ctrl+A 再打字） */
+            const retype = async (text) => {
+                await page.clickEl(centerSearchInput);
+                await page.eval(() => {
+                    const i = [...document.querySelectorAll('form')].find((f) => !f.closest('[data-tour="island-search"]') && f.querySelector('button[type=submit]'))?.querySelector('input[type=text]');
+                    i?.select();
+                });
+                await page.type(text);
+            };
+
+            await act('[Scenario: 搜尋有結果] 開啟空畫布', () => page.goto(url('/canvas')));
+            await expect('[Scenario: 搜尋有結果] 空畫布中央有搜尋框', centerSearchForm);
+            await act('[Scenario: 搜尋有結果] 按平台切換鈕，換成 YouTube', () => page.clickEl(centerPlatformToggle));
+            await expect('[Scenario: 搜尋有結果] 搜尋框的平台是 YouTube', centerPlatformIcon);
+            await act('[Scenario: 搜尋有結果] 輸入 Mira，停下來等防抖（0.5 秒）', async () => {
+                await page.clickEl(centerSearchInput);
+                await page.type('Mira');
+            });
+            await expect('[Scenario: 搜尋有結果] 結果清單出現，至少一列', () => {
+                const rows = [...document.querySelectorAll('[data-search-results] [data-radix-scroll-area-viewport] > div > div')];
+                return rows.length ? { rows: rows.length, first: rows[0].innerText.split('\n')[0] } : null;
+            });
+            await check('[Scenario: 搜尋有結果] 送出一次 view_search_results：search_term 是 Mira、platform 是 youtube、result_count 等於清單筆數', async () => {
+                const lines = events();
+                if (!lines.length) return null;
+                const rows = await page.eval(() => [...document.querySelectorAll('[data-search-results] [data-radix-scroll-area-viewport] > div > div')].length);
+                const p = gaParams(lines[0]);
+                if (lines.length !== 1 || p.search_term !== 'Mira' || p.platform !== 'youtube' || String(p.result_count) !== String(rows)) {
+                    throw new Error(`清單 ${rows} 筆；事件：${lines.join(' | ')}`);
+                }
+                return lines[0];
+            });
+
+            await act('[Scenario: 搜尋沒有結果] 把搜尋字換成查不到的名字', () => retype('NoSuchVtuber'));
+            await check('[Scenario: 搜尋沒有結果] 送出 view_search_results：search_term 是 NoSuchVtuber、result_count 是 0、platform 是 youtube', () => {
+                const line = events().find((l) => l.includes('NoSuchVtuber'));
+                if (!line) return null;
+                const p = gaParams(line);
+                if (String(p.result_count) !== '0' || p.platform !== 'youtube') throw new Error(line);
+                return line;
+            });
+            await expect('[Scenario: 搜尋沒有結果] 結果清單沒有出現', () => (document.querySelector('[data-search-results]') ? null : true));
+
+            // 同一個查詢字再按 Enter：沒有結果時，YouTube 平台按 Enter 會立刻重搜（不等防抖）
+            const eventsBefore = events().length;
+            const searchesBefore = searchRequests.length;
+            await act('[Scenario: 同一個查詢字再按 Enter] 對同一個查詢字按 Enter', () => page.key('Enter', { code: 'Enter', keyCode: 13, text: '\r' }));
+            await check('[Scenario: 同一個查詢字再按 Enter] 真的又打了一次 YouTube 搜尋（Enter 立刻重搜）', () => (searchRequests.length > searchesBefore ? { 新增的搜尋: searchRequests.slice(searchesBefore) } : null));
+            await sleep(1500);
+            await check('[Scenario: 同一個查詢字再按 Enter] view_search_results 沒有多送', () => {
+                if (events().length !== eventsBefore) throw new Error(events().join('\n'));
+                return `共 ${eventsBefore} 次`;
+            });
+
+            const eventsBeforeUrl = events().length;
+            const searchesBeforeUrl = searchRequests.length;
+            await act('[Scenario: 貼網址] 貼上 Twitch 網址（不送出），等超過防抖時間', async () => {
+                await retype(`https://www.twitch.tv/${DEMO_CHANNEL}`);
+                await sleep(1500);
+            });
+            await expect('[Scenario: 貼網址] 搜尋框裡是那條網址', (ch) => ([...document.querySelectorAll('form')].find((f) => !f.closest('[data-tour="island-search"]') && f.querySelector('button[type=submit]'))?.querySelector('input[type=text]')?.value.includes(ch) ? true : null), { args: [DEMO_CHANNEL] });
+            await check('[Scenario: 貼網址] 沒有打搜尋、也沒有新的 view_search_results', async () => {
+                if (events().length !== eventsBeforeUrl) throw new Error(events().join('\n'));
+                if (searchRequests.length !== searchesBeforeUrl) throw new Error('貼網址卻打了搜尋');
+                return '沒有新事件';
+            });
+
+            const eventsBeforeMail = events().length;
+            const searchesBeforeMail = searchRequests.length;
+            await act('[Scenario: 查詢字像 Email] 輸入 someone@example.com，等超過防抖時間', async () => {
+                await retype('someone@example.com');
+                await sleep(1500);
+            });
+            await check('[Scenario: 查詢字像 Email] 搜尋有打出去（結果是空的），但沒有新的 view_search_results', async () => {
+                if (searchRequests.length <= searchesBeforeMail) return null;
+                if (events().length !== eventsBeforeMail) throw new Error(events().join('\n'));
+                return '搜尋有打、沒有事件';
+            });
+
+            /** 輸入一個查詢字，確認搜尋有打出去，而且等夠久也沒有新的 view_search_results */
+            const searchedButNotReported = async (scenario, term) => {
+                const eventsBefore = events().length;
+                await act(`[Scenario: ${scenario}] 輸入 ${term}，等超過防抖時間`, async () => {
+                    await retype(term);
+                    await sleep(1500);
+                });
+                await check(`[Scenario: ${scenario}] 搜尋有打出去，但沒有新的 view_search_results`, () => {
+                    if (!searchRequests.includes(term)) return null;
+                    if (events().length !== eventsBefore) throw new Error(events().join(' | '));
+                    return '搜尋有打、沒有事件';
+                });
+            };
+            await searchedButNotReported('Email 打到一半', 'someone@exam');
+            await searchedButNotReported('搜尋沒查成', 'ServerDown');
+            await expect('[Scenario: 搜尋沒查成] 畫面當成沒有結果（結果清單沒有出現）', () => (document.querySelector('[data-search-results]') ? null : true));
+
+            const eventsBeforeLeave = events().length;
+            await act('[Scenario: 結果回來時搜尋框已經不在] 輸入 SlowQuery（假後端 3 秒後才回），等搜尋打出去', async () => {
+                await retype('SlowQuery');
+                await sleep(1000);
+            });
+            await check('[Scenario: 結果回來時搜尋框已經不在] 搜尋已經打出去、還沒回來', () => (searchRequests.includes('SlowQuery') ? true : null));
+            await act('[Scenario: 結果回來時搜尋框已經不在] 從動態島按「首頁」離開畫布', async () => {
+                await page.eval(() => { window.__verifySamePage = true; });
+                await showIsland(page, sleep, 'home');
+                await page.clickEl('[data-island-fn="home"]');
+            });
+            await expect('[Scenario: 結果回來時搜尋框已經不在] 已經離開畫布，而且是站內換頁（頁面沒有重新載入，搜尋請求沒有被瀏覽器中斷）', () => (!/\/canvas\/?$/.test(location.pathname) && window.__verifySamePage === true ? location.pathname : null));
+            await sleep(3500);
+            await check('[Scenario: 結果回來時搜尋框已經不在] 結果回來後沒有新的 view_search_results', () => {
+                if (events().length !== eventsBeforeLeave) throw new Error(events().join(' | '));
+                return '沒有新事件';
+            });
+        },
+    },
+    {
+        id: 'feature-analytics-report',
+        feature: 'analytics',
+        desc: '個人頁回報：伺服器拒絕時不送 report_submit；送出成功送一次，不帶使用者填的說明與聯絡方式',
+        // 第一次送出回 403，之後回 { ok: true }
+        routeState: () => {
+            let posts = 0;
+            return { apiResponses: { 'POST /api/report': () => (++posts === 1 ? { status: 403, body: { error: 'forbidden' } } : { body: { ok: true } }) } };
+        },
+        async run(ctx) {
+            const { page, url, act, expect, check, sleep, DEMO_SLUG } = ctx;
+            const NOTE = 'verify-secret-note';
+            const CONTACT = 'verify-secret-contact';
+            const reportButton = () => [...document.querySelectorAll('main button')].find((b) => b.querySelector('.lucide-flag'));
+            const firstReason = () => document.querySelector('#report-form fieldset label');
+            const submitButton = () => document.querySelector('button[type=submit][form=report-form]');
+
+            await act('[Scenario: 回報被伺服器拒絕] 開啟個人頁', () => page.goto(url(`/schedule/${DEMO_SLUG}`)));
+            await expect('[Scenario: 回報被伺服器拒絕] 個人頁有回報按鈕（旗子圖示）', () => !!document.querySelector('main button .lucide-flag'));
+            await act('[Scenario: 回報被伺服器拒絕] 按回報按鈕', () => page.clickEl(reportButton));
+            await expect('[Scenario: 回報被伺服器拒絕] 回報對話框開啟，有原因可勾', () => (document.querySelectorAll('#report-form fieldset label').length > 1 ? document.querySelectorAll('#report-form fieldset label').length : null));
+            await act('[Scenario: 回報被伺服器拒絕] 勾第一個原因（不需要補說明的那種）', () => page.clickEl(firstReason));
+            await expect('[Scenario: 回報被伺服器拒絕] 該原因已勾選', () => document.querySelector('#report-form fieldset label [role=checkbox]')?.getAttribute('aria-checked') === 'true');
+            await act('[Scenario: 回報被伺服器拒絕] 在說明欄填一段字', async () => {
+                await page.clickEl('#report-desc');
+                await page.type(NOTE);
+            });
+            await act('[Scenario: 回報被伺服器拒絕] 在聯絡方式欄填一段字', async () => {
+                await page.clickEl('#report-contact');
+                await page.type(CONTACT);
+            });
+            await expect('[Scenario: 回報被伺服器拒絕] 送出鈕可按', () => { const b = document.querySelector('button[type=submit][form=report-form]'); return b && !b.disabled ? true : null; });
+            await act('[Scenario: 回報被伺服器拒絕] 按送出（假後端第一次回 403）', () => page.clickEl(submitButton));
+            await expect('[Scenario: 回報被伺服器拒絕] 表單顯示錯誤，對話框仍開著', () => document.querySelector('#report-form [role=alert]')?.innerText.trim() || null);
+            await sleep(1000);
+            await check('[Scenario: 回報被伺服器拒絕] 沒有送 report_submit', () => {
+                const lines = gaLines(page, 'report_submit');
+                if (lines.length) throw new Error(lines.join('\n'));
+                return '沒有 report_submit';
+            });
+
+            await act('[Scenario: 回報送出成功] 同一份表單再按送出（假後端這次回 ok）', () => page.clickEl(submitButton));
+            await expect('[Scenario: 回報送出成功] 出現成功提示', toastObserved, { args: ['success'] });
+            await expect('[Scenario: 回報送出成功] 對話框關閉', () => (document.querySelector('[role=dialog]') ? null : true));
+            await check('[Scenario: 回報送出成功] report_submit 剛好一行，kind 是 vtuber_info', () => {
+                const lines = gaLines(page, 'report_submit');
+                if (!lines.length) return null;
+                if (lines.length > 1 || gaParams(lines[0]).kind !== 'vtuber_info') throw new Error(lines.join('\n'));
+                return lines[0];
+            });
+            await sleep(1000);
+            await check('[Scenario: 回報送出成功] 事件那一行沒有使用者填的說明與聯絡方式；之後也沒有多送', () => {
+                const lines = gaLines(page, 'report_submit');
+                if (lines.length !== 1) throw new Error(`共 ${lines.length} 行`);
+                const leaked = [NOTE, CONTACT].filter((s) => lines[0].includes(s));
+                if (leaked.length) throw new Error(`事件帶了使用者填的內容：${leaked.join(', ')}`);
+                return lines[0];
+            });
+        },
+    },
+    {
+        id: 'feature-analytics-contribute',
+        feature: 'analytics',
+        desc: '投稿：提供週表成功送 contribute_submit（schedule），推薦 VTuber 成功送 contribute_submit（vtuber）；事件不帶填的內容',
+        routeState: () => ({
+            apiResponses: {
+                'POST /api/schedule/entries': { body: { ok: true, id: 'demo' } },
+                'POST /api/vtuber/contribute': { body: { ok: true, id: 'demo' } },
+                // 查得到、不在週表、沒有人在審的頻道
+                'GET /api/vtuber/channel-lookup': { body: { channel: { channelId: 'UCverifyDemoChannel0000000', title: 'Verify Demo', avatarUrl: null, handle: '@verifydemo' }, exists: null, pending: false } },
+            },
+        }),
+        async run(ctx) {
+            const { page, url, act, expect, check, sleep, DEMO_SLUG } = ctx;
+            const TITLE = 'verify-secret-title';
+            const NOTE = 'verify-secret-note';
+            const scheduleButton = () => [...document.querySelectorAll('main button')].find((b) => b.querySelector('.lucide-calendar-plus'));
+            const submitSchedule = () => document.querySelector('button[type=submit][form=schedule-entries-form]');
+            const digit = (d) => page.key(d, { code: `Digit${d}`, keyCode: 48 + Number(d), text: d });
+
+            await act('[Scenario: 投稿週表成功] 開啟個人頁', () => page.goto(url(`/schedule/${DEMO_SLUG}`)));
+            await expect('[Scenario: 投稿週表成功] 個人頁有「提供週表」按鈕（日曆加號圖示）', () => !![...document.querySelectorAll('main button')].find((b) => b.querySelector('.lucide-calendar-plus')));
+            await act('[Scenario: 投稿週表成功] 按「提供週表」', () => page.clickEl(scheduleButton));
+            await expect('[Scenario: 投稿週表成功] 週表對話框開啟，第一列有時間欄', () => !!document.querySelector('#schedule-entries-form #sched-time-0'));
+            await act('[Scenario: 投稿週表成功] 在時間欄用鍵盤輸入 10:30', async () => {
+                // 時間欄的欄位順序與有沒有上午／下午跟瀏覽器語言（作業系統），不跟網站語言：照瀏覽器語言的格式依序輸入（時 10、分 30、上午／下午用上鍵選）
+                const parts = await page.eval(() => new Intl.DateTimeFormat(navigator.language, { hour: 'numeric', minute: '2-digit' }).formatToParts(new Date(2000, 0, 1, 10, 30)).filter((p) => ['hour', 'minute', 'dayPeriod'].includes(p.type)).map((p) => p.type));
+                await page.eval(() => document.getElementById('sched-time-0').focus());
+                for (const [i, part] of parts.entries()) {
+                    if (part === 'dayPeriod') {
+                        // 分鐘輸入完是否自動跳到下一格不確定：先按右鍵（已在最後一格時不動）
+                        if (i > 0) await page.key('ArrowRight', { code: 'ArrowRight', keyCode: 39 });
+                        await page.key('ArrowUp', { code: 'ArrowUp', keyCode: 38 });
+                        if (i < parts.length - 1) await page.key('ArrowRight', { code: 'ArrowRight', keyCode: 39 });
+                    } else {
+                        for (const d of part === 'hour' ? ['1', '0'] : ['3', '0']) await digit(d);
+                    }
+                }
+            });
+            await expect('[Scenario: 投稿週表成功] 時間欄有值，分鐘是 30', () => {
+                const i = document.getElementById('sched-time-0');
+                if (/^\d\d:30$/.test(i.value)) return i.value;
+                throw new Error('value=' + JSON.stringify(i.value) + ' lang=' + document.documentElement.lang);
+            });
+            await act('[Scenario: 投稿週表成功] 在標題欄填一段字', async () => {
+                await page.clickEl('#sched-title-0');
+                await page.type(TITLE);
+            });
+            await act('[Scenario: 投稿週表成功] 在備註欄填一段字', async () => {
+                await page.clickEl('#sched-note');
+                await page.type(NOTE);
+            });
+            await expect('[Scenario: 投稿週表成功] 送出鈕可按', () => { const b = document.querySelector('button[type=submit][form=schedule-entries-form]'); return b && !b.disabled ? true : null; });
+            await act('[Scenario: 投稿週表成功] 按送出（假後端回 ok）', () => page.clickEl(submitSchedule));
+            await expect('[Scenario: 投稿週表成功] 出現成功提示', toastObserved, { args: ['success'] });
+            await expect('[Scenario: 投稿週表成功] 對話框關閉', () => (document.querySelector('[role=dialog]') ? null : true));
+            await check('[Scenario: 投稿週表成功] contribute_submit 剛好一行，kind 是 schedule，沒有使用者填的內容', () => {
+                const lines = gaLines(page, 'contribute_submit');
+                if (!lines.length) return null;
+                if (lines.length > 1 || gaParams(lines[0]).kind !== 'schedule') throw new Error(lines.join('\n'));
+                const leaked = [TITLE, NOTE, 'demo'].filter((x) => lines[0].includes(x));
+                if (leaked.length) throw new Error(`事件帶了：${leaked.join(', ')}`);
+                return lines[0];
+            });
+
+            // 推薦 VTuber：/schedule/submit
+            const before = gaLines(page, 'contribute_submit').length;
+            await act('[Scenario: 推薦 VTuber 成功] 開啟推薦 VTuber 表單（/schedule/submit）', () => page.goto(url('/schedule/submit')));
+            await expect('[Scenario: 推薦 VTuber 成功] 表單有 YouTube 網址欄', () => !!document.getElementById('cf-youtube'));
+            await act('[Scenario: 推薦 VTuber 成功] 貼上頻道網址', async () => {
+                await page.clickEl('#cf-youtube');
+                await page.type('https://www.youtube.com/@verifydemo');
+            });
+            await expect('[Scenario: 推薦 VTuber 成功] 查到頻道，名稱自動帶入', () => (document.getElementById('cf-name')?.value ? document.getElementById('cf-name').value : null));
+            await expect('[Scenario: 推薦 VTuber 成功] 送出鈕可按', () => { const b = document.querySelector('form button[type=submit]'); return b && !b.disabled ? true : null; });
+            await act('[Scenario: 推薦 VTuber 成功] 按送出（假後端回 ok）', async () => {
+                // 送出鈕在表單最下面：先捲到看得到（等於使用者往下捲）
+                await page.eval(() => document.querySelector('form button[type=submit]').scrollIntoView({ block: 'center' }));
+                await page.clickEl('form button[type=submit]');
+            });
+            await expect('[Scenario: 推薦 VTuber 成功] 畫面變成「已收到」', () => (document.querySelector('[role=status] h2') ? document.querySelector('[role=status] h2').innerText.trim() : null));
+            await check('[Scenario: 推薦 VTuber 成功] 多一行 contribute_submit，kind 是 vtuber，沒有頻道名稱或網址', () => {
+                const lines = gaLines(page, 'contribute_submit');
+                if (lines.length <= before) return null;
+                if (lines.length !== before + 1) throw new Error(lines.join('\n'));
+                const last = lines.at(-1);
+                if (gaParams(last).kind !== 'vtuber') throw new Error(last);
+                const leaked = ['Verify Demo', 'verifydemo', 'youtube'].filter((x) => last.includes(x));
+                if (leaked.length) throw new Error(`事件帶了：${leaked.join(', ')}`);
+                return last;
+            });
+            await sleep(1000);
+            await check('[Scenario: 推薦 VTuber 成功] 之後也沒有多送', () => {
+                if (gaLines(page, 'contribute_submit').length !== before + 1) throw new Error(gaLines(page, 'contribute_submit').join('\n'));
+                return `共 ${before + 1} 次`;
+            });
+        },
+    },
+    {
+        id: 'feature-analytics-announcement',
+        feature: 'analytics',
+        desc: '公告：投票與問卷送出成功各送一次 announcement_respond（不帶選項與回答）；伺服器回「已回應過」時不送',
+        routeState: () => ({
+            apiResponses: {
+                'GET /api/announcements/active': {
+                    body: {
+                        success: true,
+                        announcements: [
+                            { id: 'verify-poll-id', type: 'poll', title: 'Verify poll title', body: null, payload: { options: [{ id: 'opt-alpha-id', label: 'Alpha choice' }, { id: 'opt-beta-id', label: 'Beta choice' }] }, target_segment: 'all', priority: 20, starts_at: '2026-01-01T00:00:00Z', ends_at: null },
+                            {
+                                id: 'verify-survey-id',
+                                type: 'survey',
+                                title: 'Verify survey title',
+                                body: null,
+                                payload: { questions: [{ id: 'q-single-id', label: 'Single question', type: 'single', options: [{ id: 'opt-gamma-id', label: 'Gamma choice' }, { id: 'opt-delta-id', label: 'Delta choice' }] }, { id: 'q-text-id', label: 'Text question', type: 'text' }] },
+                                target_segment: 'all',
+                                priority: 10,
+                                starts_at: '2026-01-01T00:00:00Z',
+                                ends_at: null,
+                            },
+                        ],
+                    },
+                },
+                // 回應：announcementReply.mode 決定這一次伺服器說什麼
+                'POST /api/announcements/respond': () => (announcementReply.mode === 'already' ? { body: { ok: false, reason: 'already_responded' } } : { body: { ok: true } }),
+            },
+        }),
+        async run(ctx) {
+            const { page, url, act, expect, check, sleep, fresh } = ctx;
+            const ANSWER = 'verify-secret-answer';
+            announcementReply.mode = 'ok';
+            // 對話框最後一顆按鈕：沒回應前是「送出」，回應後是「關閉」
+            const dialogLastButton = () => [...(document.querySelector('[role=dialog]')?.querySelectorAll('button') ?? [])].at(-1);
+            const firstRadio = () => document.querySelector('[role=dialog] [role=radio]');
+            const leaks = (line, words) => words.filter((w) => line.includes(w));
+            const respondLines = () => gaLines(page, 'announcement_respond');
+
+            await act('[Scenario: 投票成功] 開啟頁面，等進站偵測（約 1.5 秒）彈出投票視窗', () => page.goto(url('/faq')));
+            await expect('[Scenario: 投票成功] 投票視窗出現，有兩個選項', () => (document.querySelectorAll('[role=dialog] [role=radio]').length === 2 ? 2 : null));
+            await act('[Scenario: 投票成功] 選第一個選項', () => page.clickEl(firstRadio));
+            await expect('[Scenario: 投票成功] 選項已選取，送出鈕可按', () => { const b = [...document.querySelector('[role=dialog]').querySelectorAll('button')].at(-1); return document.querySelector('[role=dialog] [role=radio]').getAttribute('aria-checked') === 'true' && !b.disabled ? true : null; });
+            await act('[Scenario: 投票成功] 按送出（假後端回 ok）', () => page.clickEl(dialogLastButton));
+            await expect('[Scenario: 投票成功] 視窗變成結果畫面（有進度條）', () => (document.querySelectorAll('[role=dialog] [role=progressbar]').length === 2 ? 2 : null));
+            await check('[Scenario: 投票成功] announcement_respond 剛好一行，kind 是 poll，沒有選項與公告 id', () => {
+                const lines = respondLines();
+                if (!lines.length) return null;
+                if (lines.length > 1 || gaParams(lines[0]).kind !== 'poll') throw new Error(lines.join('\n'));
+                const leaked = leaks(lines[0], ['opt-alpha-id', 'Alpha', 'verify-poll-id']);
+                if (leaked.length) throw new Error(`事件帶了：${leaked.join(', ')}`);
+                return lines[0];
+            });
+
+            await act('[Scenario: 問卷送出成功] 關閉投票結果視窗', () => page.clickEl(dialogLastButton));
+            await expect('[Scenario: 問卷送出成功] 視窗關了，右下角有問卷的小按鈕', () => (!document.querySelector('[role=dialog]') && document.querySelector('button[aria-label="Verify survey title"]') ? true : null));
+            await act('[Scenario: 問卷送出成功] 按問卷的小按鈕', () => page.clickEl('button[aria-label="Verify survey title"]'));
+            await expect('[Scenario: 問卷送出成功] 問卷視窗開啟，有單選題與文字題', () => (document.querySelector('[role=dialog] [role=radio]') && document.querySelector('[role=dialog] textarea') ? true : null));
+            await act('[Scenario: 問卷送出成功] 單選題選第一個選項', () => page.clickEl(firstRadio));
+            await act('[Scenario: 問卷送出成功] 文字題填一段話', async () => {
+                await page.clickEl('[role=dialog] textarea');
+                await page.type(ANSWER);
+            });
+            await expect('[Scenario: 問卷送出成功] 送出鈕可按', () => { const b = [...document.querySelector('[role=dialog]').querySelectorAll('button')].at(-1); return !b.disabled ? true : null; });
+            await act('[Scenario: 問卷送出成功] 按送出（假後端回 ok）', () => page.clickEl(dialogLastButton));
+            await expect('[Scenario: 問卷送出成功] 視窗變成「謝謝填寫」（題目都不見了）', () => (document.querySelector('[role=dialog]') && !document.querySelector('[role=dialog] textarea') && !document.querySelector('[role=dialog] [role=radio]') ? true : null));
+            await check('[Scenario: 問卷送出成功] 多一行 announcement_respond，kind 是 survey，沒有回答與選項', () => {
+                const lines = respondLines();
+                if (lines.length < 2) return null;
+                if (lines.length !== 2 || gaParams(lines[1]).kind !== 'survey') throw new Error(lines.join('\n'));
+                const leaked = leaks(lines[1], [ANSWER, 'opt-gamma-id', 'Gamma', 'q-single-id', 'verify-survey-id']);
+                if (leaked.length) throw new Error(`事件帶了：${leaked.join(', ')}`);
+                return lines[1];
+            });
+
+            // 已經投過：另一個全新的瀏覽器狀態（沒有「投過」的記號），伺服器說這個裝置回應過了
+            await act('[Scenario: 已經投過] 假後端改成回「這個裝置已經回應過」', async () => { announcementReply.mode = 'already'; });
+            const other = await fresh();
+            await other.act('[Scenario: 已經投過] 在全新分頁開啟頁面，彈出投票視窗', () => other.page.goto(url('/faq')));
+            await other.expect('[Scenario: 已經投過] 投票視窗出現', () => (document.querySelectorAll('[role=dialog] [role=radio]').length === 2 ? 2 : null));
+            await other.act('[Scenario: 已經投過] 選第一個選項', () => other.page.clickEl(firstRadio));
+            await other.act('[Scenario: 已經投過] 按送出', () => other.page.clickEl(dialogLastButton));
+            await other.expect('[Scenario: 已經投過] 畫面照樣當成已投：視窗變成結果畫面', () => (document.querySelectorAll('[role=dialog] [role=progressbar]').length === 2 ? 2 : null));
+            await sleep(1500);
+            await check('[Scenario: 已經投過] 這個分頁沒有送 announcement_respond', () => {
+                const lines = gaLines(other.page, 'announcement_respond');
+                if (lines.length) throw new Error(lines.join('\n'));
+                return '沒有 announcement_respond';
+            });
+        },
+    },
+    {
+        id: 'feature-analytics-song-submit',
+        feature: 'analytics',
+        desc: '歌回投稿：修正既有歌回送 song_submit（revision，3 個片段）；回應前按取消不送；新歌回送 song_submit（new）',
+        routeState: () => ({
+            apiResponses: {
+                // 既有歌回：3 個片段；其他影片回 404（＝新歌回）
+                'GET /api/songs/timeline': (u) => (u.searchParams.get('v') === SONG_REVISION_VIDEO
+                    ? { body: { ok: true, data: { videoId: SONG_REVISION_VIDEO, title: 'Verify song stream', vtuber: { id: '00000000-0000-4000-8000-00000000d3e0', name: 'Mira Demo', img: null }, streamedAt: null, durationSeconds: 3600, rev: 'rev-1', locked: false, clipSource: null, segments: [{ code: 'aaaaaaa1', start: 10, end: 200, title: 'Song One', artist: 'Artist One', note: null, performers: [] }, { code: 'aaaaaaa2', start: 300, end: 500, title: 'Song Two', artist: null, note: null, performers: [] }, { code: 'aaaaaaa3', start: 600, end: 800, title: 'Song Three', artist: null, note: null, performers: [] }] } } }
+                    : { status: 404, body: { error: 'not_found' } }),
+                // 回應：songReply 決定回哪一種、慢多久（慢＝讓 journey 有時間在回應前按取消）
+                'POST /api/songs/submissions': () => {
+                    const { kind, delayMs } = songReply;
+                    const res = { status: 201, body: { ok: true, id: 'demo', kind } };
+                    return delayMs ? new Promise((resolve) => setTimeout(() => resolve(res), delayMs)) : res;
+                },
+            },
+        }),
+        async run(ctx) {
+            const { page, url, act, expect, check, sleep } = ctx;
+            songReply.kind = 'revision';
+            songReply.delayMs = 0;
+            const segmentRows = 'section[aria-labelledby=songs-submit-segments-h] tbody tr';
+            // 送出區只有「送出」與（送出中才有的）「取消」兩顆按鈕
+            const extraButtons = () => [...document.querySelectorAll('section[aria-labelledby=songs-submit-extra-h] button')];
+            const sendButton = () => document.querySelector('section[aria-labelledby=songs-submit-extra-h] button');
+            const cancelButton = () => document.querySelectorAll('section[aria-labelledby=songs-submit-extra-h] button')[1];
+            const songLines = () => gaLines(page, 'song_submit');
+
+            await act('[Scenario: 修正既有歌回] 開啟歌回投稿頁', () => page.goto(url('/songs/submit')));
+            await expect('[Scenario: 修正既有歌回] 有影片網址欄', () => !!document.getElementById('songs-submit-url'));
+            await act('[Scenario: 修正既有歌回] 貼上已有時間軸的影片網址', async () => {
+                await page.clickEl('#songs-submit-url');
+                await page.type(`https://www.youtube.com/watch?v=${SONG_REVISION_VIDEO}`);
+            });
+            await expect('[Scenario: 修正既有歌回] 切到修正模式，預填 3 個片段', (sel) => (document.querySelectorAll(sel).length === 3 ? 3 : null), { args: [segmentRows] });
+            await expect('[Scenario: 修正既有歌回] 送出鈕可按', () => { const b = document.querySelector('section[aria-labelledby=songs-submit-extra-h] button'); return b && !b.disabled ? true : null; });
+
+            // 送出後在伺服器回應前按取消
+            await act('[Scenario: 歌回投稿中途取消] 假後端改成 3 秒後才回應', async () => { songReply.delayMs = 3000; });
+            await act('[Scenario: 歌回投稿中途取消] 按送出', () => scrollThenClick(page, sendButton));
+            await expect('[Scenario: 歌回投稿中途取消] 送出中：出現「取消」鈕，送出鈕停用', () => { const b = [...document.querySelectorAll('section[aria-labelledby=songs-submit-extra-h] button')]; return b.length === 2 && b[0].disabled ? true : null; });
+            await act('[Scenario: 歌回投稿中途取消] 在回應前按「取消」', () => scrollThenClick(page, cancelButton));
+            await expect('[Scenario: 歌回投稿中途取消] 回到可送出的狀態：沒有成功畫面、沒有錯誤訊息', () => { const b = [...document.querySelectorAll('section[aria-labelledby=songs-submit-extra-h] button')]; return b.length === 1 && !b[0].disabled && !document.querySelector('[role=status]') && !document.querySelector('section[aria-labelledby=songs-submit-extra-h] [role=alert]') ? true : null; });
+            await sleep(3500);
+            await check('[Scenario: 歌回投稿中途取消] 等過了伺服器本來會回應的時間，仍沒有 song_submit，也沒有成功畫面', () => {
+                if (songLines().length) throw new Error(songLines().join('\n'));
+                return '沒有 song_submit';
+            });
+            await expect('[Scenario: 歌回投稿中途取消] 頁面仍是表單（沒有成功畫面）', () => (!document.querySelector('[role=status]') && document.getElementById('songs-submit-url') ? true : null));
+
+            // 修正送出成功
+            await act('[Scenario: 修正既有歌回] 假後端改回馬上回應', async () => { songReply.delayMs = 0; });
+            await act('[Scenario: 修正既有歌回] 再按送出', () => scrollThenClick(page, sendButton));
+            await expect('[Scenario: 修正既有歌回] 出現成功畫面', () => (document.querySelector('[role=status]') ? document.querySelector('[role=status]').innerText.split('\n')[0] : null));
+            await check('[Scenario: 修正既有歌回] song_submit 剛好一行：kind 是 revision、song_count 是 3，沒有歌名與影片 id', () => {
+                const lines = songLines();
+                if (!lines.length) return null;
+                const p = gaParams(lines[0]);
+                if (lines.length > 1 || p.kind !== 'revision' || String(p.song_count) !== '3') throw new Error(lines.join('\n'));
+                const leaked = ['Song One', 'Artist One', SONG_REVISION_VIDEO, 'Verify song stream'].filter((w) => lines[0].includes(w));
+                if (leaked.length) throw new Error(`事件帶了：${leaked.join(', ')}`);
+                return lines[0];
+            });
+
+            // 新歌回（時間軸 404）：投一首
+            await act('[Scenario: 修正既有歌回] 按「再投一支」回到空表單', () => page.clickEl('[role=status] button'));
+            await expect('[Scenario: 修正既有歌回] 表單回來了，網址欄是空的', () => (document.getElementById('songs-submit-url') && document.getElementById('songs-submit-url').value === '' ? true : null));
+            await act('[補充: 新歌回] 假後端改成回「新歌回」', async () => { songReply.kind = 'new'; });
+            await act('[補充: 新歌回] 貼上沒有時間軸的影片網址', async () => {
+                await page.clickEl('#songs-submit-url');
+                await page.type(`https://www.youtube.com/watch?v=${SONG_NEW_VIDEO}`);
+            });
+            await act('[補充: 新歌回] 填影片標題', async () => {
+                await page.clickEl('#songs-submit-title');
+                await page.type('Verify new stream');
+            });
+            await act('[補充: 新歌回] 貼上 VTuber 的 uuid 選定 VTuber', async () => {
+                await page.clickEl('#songs-submit-vtuber');
+                await page.type('00000000-0000-4000-8000-00000000d3e0');
+            });
+            await act('[補充: 新歌回] 按「新增一列」', () => scrollThenClick(page, () => document.querySelector('section[aria-labelledby=songs-submit-segments-h] button .lucide-plus')?.closest('button')));
+            await act('[補充: 新歌回] 填開始 0:10、結束 3:20、歌名', async () => {
+                for (const [k, text] of [[0, '0:10'], [1, '3:20'], [2, 'Brand new song']]) {
+                    await scrollThenClick(page, ['section[aria-labelledby=songs-submit-segments-h] tbody tr:last-child td input', k]);
+                    await page.type(text);
+                }
+            });
+            await expect('[補充: 新歌回] 送出鈕可按', () => { const b = document.querySelector('section[aria-labelledby=songs-submit-extra-h] button'); return b && !b.disabled ? true : null; });
+            await act('[補充: 新歌回] 按送出', () => scrollThenClick(page, sendButton));
+            await expect('[補充: 新歌回] 出現成功畫面', () => (document.querySelector('[role=status]') ? true : null));
+            await check('[補充: 新歌回] 多一行 song_submit：kind 是 new、song_count 是 1', () => {
+                const lines = songLines();
+                if (lines.length < 2) return null;
+                const p = gaParams(lines[1]);
+                if (lines.length !== 2 || p.kind !== 'new' || String(p.song_count) !== '1') throw new Error(lines.join('\n'));
+                return lines[1];
+            });
+        },
+    },
+    {
+        id: 'account-kicked-reload-expired',
+        feature: 'account',
+        authSession: 'kicked',
+        storage: expiredSessionStorage,
+        desc: '被踢之後才開頁、權杖已過期：帳號區是未登入卡片並顯示被踢提示，logout 一次、reason kicked',
+        async run(ctx) {
+            const { page, url, act, expect } = ctx;
+            const S = '[Scenario: 被踢之後才開頁，權杖已經過期]';
+            await act(`${S} 瀏覽器裡存著過期的登入、後端已踢掉這個登入（續期回 refresh_token_not_found），開啟設定頁`, () => page.goto(url('/settings')));
+            await expect(`${S} 帳號區是未登入卡片，並顯示被踢提示（role=status）`, signedOutWithHint);
+            await expectLogoutOnce(ctx, `${S} 送出一次 logout，reason 是 kicked`, [['A', page]], 'kicked');
+        },
+    },
+    {
+        id: 'account-kicked-reload',
+        feature: 'account',
+        signedIn: true,
+        authSession: 'kicked',
+        desc: '被踢之後重新整理、權杖還沒過期：帳號區是未登入卡片並顯示被踢提示，logout 一次、reason kicked',
+        async run(ctx) {
+            const { page, url, act, expect } = ctx;
+            const S = '[Scenario: 被踢之後重新整理，權杖還沒過期]';
+            await act(`${S} 瀏覽器裡存著還沒過期的登入、後端已踢掉這個登入（取使用者回 session_not_found），開啟設定頁`, () => page.goto(url('/settings')));
+            await expect(`${S} 帳號區是未登入卡片，並顯示被踢提示（role=status）`, signedOutWithHint);
+            await expectLogoutOnce(ctx, `${S} 送出一次 logout，reason 是 kicked`, [['A', page]], 'kicked');
+        },
+    },
+    {
+        id: 'account-kicked-return',
+        feature: 'account',
+        signedIn: true,
+        desc: '分頁放到權杖過期、期間被踢，切回分頁：帳號區是未登入卡片並顯示被踢提示，logout 一次、reason kicked',
+        async run(ctx) {
+            const { page, url, act, expect } = ctx;
+            const S = '[Scenario: 分頁放到權杖過期才切回來]';
+            await act(`${S} 以已登入的狀態開啟設定頁`, () => page.goto(url('/settings')));
+            await expect(`${S} 帳號區是已登入`, signedInAccount);
+            await act(`${S} 這個登入在別的裝置被踢掉（後端之後的續期與取使用者都回「登入不存在」）`, () => { ctx.server.authSession = 'kicked'; });
+            await act(`${S} 分頁放著，時鐘撥到權杖過期之後（改 Date.now 往後 31 天）`, () => advanceClock(page, PAST_TOKEN_EXPIRY_MIN));
+            await act(`${S} 切回分頁（headless 不能真的切分頁：對 document 送合成的 visibilitychange 事件）`, () => fireVisibilityChange(page));
+            await expect(`${S} 帳號區變成未登入卡片，並顯示被踢提示（role=status）`, signedOutWithHint);
+            await expectLogoutOnce(ctx, `${S} 送出一次 logout，reason 是 kicked`, [['A', page]], 'kicked');
+        },
+    },
+    {
+        id: 'account-kicked-foreground',
+        feature: 'account',
+        signedIn: true,
+        timeout: 180_000,
+        desc: '分頁一直開在前景、權杖過期後自動續期被拒：帳號區變成未登入卡片並顯示被踢提示，logout 一次、reason kicked',
+        async run(ctx) {
+            const { page, url, act, expect } = ctx;
+            const S = '[Scenario: 分頁一直開著等到續期被拒]';
+            await act(`${S} 以已登入的狀態開啟設定頁`, () => page.goto(url('/settings')));
+            await expect(`${S} 帳號區是已登入`, signedInAccount);
+            // 頁面啟動時有些請求會呼叫 getSession（公告在載入後 1.5 秒抓）：等它們跑完，之後觸發續期的才會是 SDK 自己的計時器
+            await ctx.sleep(4000);
+            await act(`${S} 記下之後送出續期請求的是誰（呼叫堆疊），以及有沒有 visibilitychange`, () => page.eval(() => {
+                window.__verifyRefreshCallers = [];
+                window.__verifyVisibilityChanges = 0;
+                Error.stackTraceLimit = 80; // 預設只留 10 層，從 SDK 計時器到 fetch 比這深
+                document.addEventListener('visibilitychange', () => { window.__verifyVisibilityChanges++; });
+                const realFetch = window.fetch;
+                window.fetch = function (input, ...rest) {
+                    const target = typeof input === 'string' ? input : input.url;
+                    if (target.includes('/auth/v1/token') && target.includes('grant_type=refresh_token')) window.__verifyRefreshCallers.push(new Error().stack);
+                    return realFetch.call(this, input, ...rest);
+                };
+            }));
+            await act(`${S} 這個登入在別的裝置被踢掉（後端之後的續期與取使用者都回「登入不存在」）`, () => { ctx.server.authSession = 'kicked'; });
+            await act(`${S} 時鐘撥到權杖過期之後（改 Date.now 往後 31 天），之後不做任何事，等 SDK 每 30 秒一次的自動續期檢查（不送 visibilitychange）`, () => advanceClock(page, PAST_TOKEN_EXPIRY_MIN));
+            await expect(`${S} 帳號區變成未登入卡片，並顯示被踢提示（role=status）`, signedOutWithHint, { timeout: 90_000 });
+            await expect(`${S} 觸發續期的是 SDK 的自動續期檢查（_autoRefreshTokenTick），不是切分頁，也不是頁面自己的請求`, () => {
+                const callers = window.__verifyRefreshCallers;
+                return callers.length && callers[0].includes('_autoRefreshTokenTick') && window.__verifyVisibilityChanges === 0 ? { refreshRequests: callers.length, visibilityChanges: window.__verifyVisibilityChanges } : null;
+            }, { timeout: 3_000 });
+            await expectLogoutOnce(ctx, `${S} 送出一次 logout，reason 是 kicked`, [['A', page]], 'kicked');
+        },
+    },
+    {
+        id: 'account-session-expired',
+        feature: 'account',
+        authSession: 'expired',
+        storage: expiredSessionStorage,
+        desc: '登入過期（不是被踢）：帳號區是未登入卡片、沒有被踢提示，logout 一次、reason expired',
+        async run(ctx) {
+            const { page, url, act, expect } = ctx;
+            const S = '[Scenario: 登入過期而不是被踢]';
+            await act(`${S} 瀏覽器裡存著過期的登入、後端拒絕續期的原因是 session_expired，開啟設定頁`, () => page.goto(url('/settings')));
+            await expect(`${S} 帳號區是未登入卡片，沒有被踢提示`, signedOutNoHint);
+            await expectLogoutOnce(ctx, `${S} 送出一次 logout，reason 是 expired`, [['A', page]], 'expired');
+            await ctx.check(`${S} 等了一陣子之後仍然沒有被踢提示`, () => page.eval(signedOutNoHint), { timeout: 3000 });
+        },
+    },
+    {
+        id: 'account-session-rejected-reload',
+        feature: 'account',
+        signedIn: true,
+        authSession: 'expired',
+        desc: '權杖還沒過期、伺服器不認這個登入但沒說它不存在（取使用者回 401 bad_jwt）：未登入卡片、沒有被踢提示，logout 一次、reason expired',
+        async run(ctx) {
+            const { page, url, act, expect } = ctx;
+            const S = '[Scenario: 權杖還沒過期，伺服器不認這個登入但沒說它不存在]';
+            await act(`${S} 瀏覽器裡存著還沒過期的登入、後端取使用者回 401 bad_jwt，開啟設定頁`, () => page.goto(url('/settings')));
+            await expect(`${S} 帳號區是未登入卡片，沒有被踢提示`, signedOutNoHint);
+            await expectLogoutOnce(ctx, `${S} 送出一次 logout，reason 是 expired`, [['A', page]], 'expired');
+            await expect(`${S} 過了一陣子仍然沒有被踢提示`, signedOutNoHint);
+        },
+    },
+    {
+        id: 'account-other-tab-signout',
+        feature: 'account',
+        signedIn: true,
+        desc: '同一個瀏覽器兩個已登入的分頁，在 A 按登出：B 跟著變成未登入卡片、沒有被踢提示，logout 合計一次（A、reason user）',
+        async run(ctx) {
+            const { page, url, act, expect } = ctx;
+            const S = '[Scenario: 另一個分頁按登出]';
+            await act(`${S} 分頁 A 以已登入的狀態開啟設定頁`, () => page.goto(url('/settings')));
+            await expect(`${S} 分頁 A 的帳號區是已登入`, signedInAccount);
+            const b = await ctx.sibling();
+            await b.act(`${S} 同一個瀏覽器開第二個分頁 B，開啟設定頁（B 變成前景，A 變 hidden）`, () => b.page.goto(b.url('/settings')));
+            await b.expect(`${S} 分頁 B 的帳號區是已登入`, signedInAccount);
+            await switchToTab(ctx, `${S} 切回分頁 A`);
+            await expect(`${S} 分頁 A 是前景分頁（visibilityState 是 visible）`, tabIsVisible);
+            await act(`${S} 在分頁 A 按帳號區的「登出」`, () => page.clickEl(signOutButton));
+            await expect(`${S} 分頁 A 的帳號區變回未登入卡片`, signedOutNoHint);
+            await b.expect(`${S} 分頁 B 的帳號區也變成未登入卡片，沒有被踢提示`, signedOutNoHint);
+            await expectLogoutOnce(ctx, `${S} 兩個分頁合起來只送一次 logout：在 A、reason 是 user，B 沒有`, [['A', page], ['B', b.page]], 'user', 'A');
+            // 先切到 B 再看：在背景分頁執行檢查偶爾會卡住好幾秒（連跑 30 次遇到一次，畫面其實是對的）
+            await switchToTab(b, `${S} 過了一陣子切到分頁 B`);
+            await b.expect(`${S} 分頁 B 仍然是未登入卡片，沒有被踢提示`, signedOutNoHint);
+        },
+    },
+    {
+        id: 'account-other-tab-signout-switch',
+        feature: 'account',
+        signedIn: true,
+        desc: '在 A 按登出後馬上切到 B（B 距上次向伺服器確認已超過一分鐘）：B 是未登入卡片、沒有被踢提示，logout 合計一次、reason user',
+        async run(ctx) {
+            const { page, url, act, expect } = ctx;
+            const S = '[Scenario: 另一個分頁按登出]';
+            await act(`${S} 分頁 A 以已登入的狀態開啟設定頁`, () => page.goto(url('/settings')));
+            await expect(`${S} 分頁 A 的帳號區是已登入`, signedInAccount);
+            const b = await ctx.sibling();
+            await b.act(`${S} 同一個瀏覽器開第二個分頁 B，開啟設定頁`, () => b.page.goto(b.url('/settings')));
+            await b.expect(`${S} 分頁 B 的帳號區是已登入`, signedInAccount);
+            // 切回分頁時每分鐘最多向伺服器確認一次：撥過這個間隔，等一下切到 B 才會真的去查
+            await b.act(`${S} 分頁 B 已經開了兩分鐘（時鐘撥 2 分鐘，權杖沒過期）`, () => advanceClock(b.page, 2));
+            await switchToTab(ctx, `${S} 切回分頁 A`);
+            await expect(`${S} 分頁 A 是前景分頁（visibilityState 是 visible）`, tabIsVisible);
+            // 120 毫秒：A 寫完紀錄後還握著鎖、B 還沒處理完廣播的那段時間。這時切到 B，B 會自己發現登入資料不見了
+            await b.act(`${S} 在分頁 A 按「登出」，120 毫秒後切到分頁 B（真的切分頁）`, async () => {
+                await page.clickEl(signOutButton);
+                await ctx.sleep(120);
+                await b.page.send('Page.bringToFront');
+            });
+            await b.expect(`${S} 分頁 B 的帳號區變成未登入卡片，沒有被踢提示`, signedOutNoHint);
+            await expectLogoutOnce(ctx, `${S} 兩個分頁合起來只送一次 logout：在 A、reason 是 user`, [['A', page], ['B', b.page]], 'user', 'A');
+            await b.expect(`${S} 分頁 B 仍然沒有被踢提示`, signedOutNoHint);
+        },
+    },
+    {
+        id: 'account-kicked-two-tabs',
+        feature: 'account',
+        signedIn: true,
+        desc: '同一個瀏覽器兩個已登入的分頁，登入被踢、只有 A 發現：兩個分頁都顯示被踢提示，logout 合計一次、reason kicked',
+        async run(ctx) {
+            const { page, url, act, expect } = ctx;
+            const S = '[Scenario: 另一個分頁也顯示提示／兩個分頁同時被踢]';
+            await act(`${S} 分頁 A 以已登入的狀態開啟設定頁`, () => page.goto(url('/settings')));
+            await expect(`${S} 分頁 A 的帳號區是已登入`, signedInAccount);
+            const b = await ctx.sibling();
+            await b.act(`${S} 同一個瀏覽器開第二個分頁 B，開啟設定頁（B 變成前景，A 變 hidden）`, () => b.page.goto(b.url('/settings')));
+            await b.expect(`${S} 分頁 B 的帳號區是已登入`, signedInAccount);
+            // 先切回 A 再讓後端踢人：切分頁時的 visibilitychange 不能搶在「權杖過期」之前就發現被踢
+            await switchToTab(ctx, `${S} 切回分頁 A`);
+            await expect(`${S} 分頁 A 是前景分頁（visibilityState 是 visible）`, tabIsVisible);
+            await act(`${S} 這個登入在別的裝置被踢掉（後端之後的續期與取使用者都回「登入不存在」）`, () => { ctx.server.authSession = 'kicked'; });
+            await act(`${S} 只在分頁 A：時鐘撥到權杖過期之後（改 Date.now 往後 31 天）`, () => advanceClock(page, PAST_TOKEN_EXPIRY_MIN));
+            await act(`${S} 只在分頁 A：切回分頁（對 document 送合成的 visibilitychange 事件）`, () => fireVisibilityChange(page));
+            await expect(`${S} 分頁 A 的帳號區變成未登入卡片，並顯示被踢提示`, signedOutWithHint);
+            await b.expect(`${S} 分頁 B（沒做任何事）的帳號區也變成未登入卡片，並顯示被踢提示`, signedOutWithHint);
+            await expectLogoutOnce(ctx, `${S} 兩個分頁合起來只送一次 logout，reason 是 kicked`, [['A', page], ['B', b.page]], 'kicked');
+        },
+    },
+    {
+        id: 'account-kicked-two-windows',
+        feature: 'account',
+        signedIn: true,
+        desc: '同一個瀏覽器兩個視窗都看得到，登入被踢、只有 A 發現：B 也顯示被踢提示，logout 合計一次、reason kicked',
+        async run(ctx) {
+            const { page, url, act, expect } = ctx;
+            const S = '[Scenario: 另一個分頁也顯示提示／兩個分頁同時被踢]';
+            await act(`${S} 視窗 A 以已登入的狀態開啟設定頁`, () => page.goto(url('/settings')));
+            await expect(`${S} 視窗 A 的帳號區是已登入`, signedInAccount);
+            // 另一個視窗：B 是前景（計時器不被延後），A 的 SIGNED_OUT 廣播一到就處理，比 localStorage 的同步還早
+            const b = await ctx.sibling({ newWindow: true });
+            await b.act(`${S} 同一個瀏覽器開第二個視窗 B，開啟設定頁`, () => b.page.goto(b.url('/settings')));
+            await b.expect(`${S} 視窗 B 的帳號區是已登入`, signedInAccount);
+            await expect(`${S} 視窗 A 看得到（visibilityState 是 visible）`, tabIsVisible);
+            await b.expect(`${S} 視窗 B 也看得到（visibilityState 是 visible）`, tabIsVisible);
+            await act(`${S} 這個登入在別的裝置被踢掉（後端之後的續期與取使用者都回「登入不存在」）`, () => { ctx.server.authSession = 'kicked'; });
+            await act(`${S} 只在視窗 A：時鐘撥到權杖過期之後（改 Date.now 往後 31 天）`, () => advanceClock(page, PAST_TOKEN_EXPIRY_MIN));
+            await act(`${S} 只在視窗 A：對 document 送合成的 visibilitychange 事件`, () => fireVisibilityChange(page));
+            await expect(`${S} 視窗 A 的帳號區變成未登入卡片，並顯示被踢提示`, signedOutWithHint);
+            await b.expect(`${S} 視窗 B（沒做任何事）的帳號區也變成未登入卡片，並顯示被踢提示`, signedOutWithHint);
+            await expectLogoutOnce(ctx, `${S} 兩個視窗合起來只送一次 logout，reason 是 kicked`, [['A', page], ['B', b.page]], 'kicked');
+        },
+    },
+];

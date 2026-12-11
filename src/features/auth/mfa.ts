@@ -2,6 +2,7 @@
 import { getSupabase } from '../../lib/supabase';
 import { getAccessToken } from './authStore';
 import { withTimeout } from '../favorites/cloudSync/remote';
+import { track } from '../../utils/analytics';
 
 const TIMEOUT_MS = 15_000;
 
@@ -34,11 +35,16 @@ export async function fetchMfaStatus(): Promise<MfaStatus | 'locked' | null> {
 }
 
 export const newBackupCodes = async () => (await callApi({ action: 'codes' })).codes ?? null;
-export const disableMfa = async () => (await callApi({ action: 'disable' })).ok;
+export async function disableMfa(): Promise<boolean> {
+    const { ok } = await callApi({ action: 'disable' });
+    if (ok) track.twoFactorDisable('settings');
+    return ok;
+}
 
 /** 用備援碼解除兩步驟驗證；已經不需要驗證（別處先解除了）也算成功 */
 export async function recoverWithBackupCode(code: string): Promise<'ok' | 'wrong' | 'limited' | 'failed'> {
     const r = await callApi({ action: 'recover', code });
+    if (r.ok) track.twoFactorDisable('backup_code');
     if (r.ok || r.error === 'not_needed') return 'ok';
     return r.error === 'invalid_code' || r.error === 'bad_request' ? 'wrong' : r.error === 'rate_limited' ? 'limited' : 'failed';
 }
@@ -66,7 +72,9 @@ export async function confirmEnroll(factorId: string, code: string): Promise<boo
     try {
         const sb = await getSupabase();
         const res = sb && await withTimeout(sb.auth.mfa.challengeAndVerify({ factorId, code }));
-        return !!res && !res.error;
+        const enabled = !!res && !res.error;
+        if (enabled) track.twoFactorEnable();
+        return enabled;
     } catch {
         return false;
     }

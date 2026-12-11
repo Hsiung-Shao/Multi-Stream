@@ -17,5 +17,3 @@ export const X_URL = 'https://x.com/Hsiungshao';
 export const COFFEE_URL = 'https://buymeacoffee.com/hsiung';
 export const PATREON_URL = 'https://www.patreon.com/HsiungShao';
 export const FEEDBACK_FORM_URL = 'https://forms.gle/AjG922YrXFbyAdBa6';
-/** ExitLag 聯盟連結（頁面上須附揭露，rel="sponsored"） */
-export const EXITLAG_AFFILIATE_URL = 'https://www.exitlag.com/refer/10318098';

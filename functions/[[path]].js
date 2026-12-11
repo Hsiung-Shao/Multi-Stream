@@ -12,6 +12,7 @@ import { HTML_SECURITY_HEADERS } from './lib/security-headers.js';
 import { resolveSchedulePerson, schedulePersonMeta, renderPersonBodyHtml } from './lib/schedule-person.js';
 import { DEFAULT_LANG, splitLangPath, withLang, alternates } from './lib/locale.js';
 import { resolveDirectory, renderDirectoryBodyHtml } from './lib/vtuber-directory.js';
+import { CANVAS_ROUTE, renderCanvasBodyHtml } from './lib/canvas-edge.js';
 
 /** 名錄頁：在 ROUTE_META 白名單裡（200、一般 meta），內文由 edge 注入（不預渲染；src/entry-server.tsx CSR_ONLY） */
 const DIRECTORY_ROUTE = '/vtubers';
@@ -197,6 +198,15 @@ export async function onRequest(context) {
                 },
             });
         }
+    }
+    if (rawPath === CANVAS_ROUTE) {
+        // 畫布頁：CSR-only 空殼，放靜態說明給不跑 JS 的爬蟲（functions/lib/canvas-edge.js）；React 掛載時整個換掉
+        const bodyHtml = renderCanvasBodyHtml(lang);
+        rewriter.on('div#root', {
+            element(el) {
+                el.setInnerContent(bodyHtml, { html: true });
+            },
+        });
     }
     if (person.kind === 'found') {
         // 個人頁 shell 是空的 index.html：把這一頁獨有的內文（名字、場次摘要、場次清單、頻道連結）放進 #root，

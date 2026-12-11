@@ -63,7 +63,7 @@ describe('U10 新登入會踢掉其他裝置', () => {
         const { signIn, initAuth } = await loadStore();
 
         await signIn('google');
-        expect(window.sessionStorage.getItem('ms_oauth_fresh')).toBe('1');
+        expect(window.sessionStorage.getItem('ms_oauth_fresh')).toBe('google');
 
         // 模擬 OAuth 回來：網址帶 code，SDK 發 SIGNED_IN
         window.history.replaceState(null, '', '/?code=abc');
@@ -122,7 +122,9 @@ describe('U10 新登入會踢掉其他裝置', () => {
     });
 });
 
-describe('U11 被踢的裝置切回頁面時登出並提示', () => {
+// 是不是被踢看伺服器的錯誤碼（fetch 那層記下），這裡的假 SDK 沒有那一層：只驗本機登出、沒有憑空顯示被踢提示。
+// 被踢時的提示與 logout 用真的 SDK 測，在 sessionEndedByServer.test.ts
+describe('U11 切回頁面時伺服器不認這個登入：本機登出', () => {
     const authed = async (client: ReturnType<typeof makeClient>) => {
         getSupabase.mockResolvedValue(client);
         const mod = await loadStore();
@@ -130,7 +132,7 @@ describe('U11 被踢的裝置切回頁面時登出並提示', () => {
         return mod;
     };
 
-    it('getUser 回 401：本機登出，狀態變 anon 且 kicked 為 true', async () => {
+    it('getUser 回 401：本機登出，狀態變 anon；伺服器沒說登入不存在，不顯示被踢提示', async () => {
         const client = makeClient(makeSession());
         client.auth.getUser.mockResolvedValue({ data: { user: null }, error: { status: 401, message: 'invalid JWT' } });
         const { checkSessionAlive, useAuthStore } = await authed(client);
@@ -138,20 +140,22 @@ describe('U11 被踢的裝置切回頁面時登出並提示', () => {
         await checkSessionAlive();
 
         expect(client.auth.signOut).toHaveBeenCalledWith({ scope: 'local' });
-        expect(useAuthStore.getState()).toMatchObject({ status: 'anon', user: null, kicked: true });
+        expect(useAuthStore.getState()).toMatchObject({ status: 'anon', user: null });
+        expect(useAuthStore.getState().kicked).toBeFalsy();
     });
 
-    it('getUser 回 403 也視為被踢', async () => {
+    it('getUser 回 403 也登出', async () => {
         const client = makeClient(makeSession());
         client.auth.getUser.mockResolvedValue({ data: { user: null }, error: { status: 403, message: 'forbidden' } });
         const { checkSessionAlive, useAuthStore } = await authed(client);
 
         await checkSessionAlive();
 
-        expect(useAuthStore.getState()).toMatchObject({ status: 'anon', user: null, kicked: true });
+        expect(useAuthStore.getState()).toMatchObject({ status: 'anon', user: null });
+        expect(useAuthStore.getState().kicked).toBeFalsy();
     });
 
-    it('SDK 把 session_not_found 轉成 AuthSessionMissingError（status 400）也視為被踢', async () => {
+    it('SDK 回 AuthSessionMissingError（本機的登入資料已經不在，status 400）也登出', async () => {
         const client = makeClient(makeSession());
         client.auth.getUser.mockResolvedValue({ data: { user: null }, error: new AuthSessionMissingError() });
         const { checkSessionAlive, useAuthStore } = await authed(client);
@@ -159,7 +163,8 @@ describe('U11 被踢的裝置切回頁面時登出並提示', () => {
         await checkSessionAlive();
 
         expect(client.auth.signOut).toHaveBeenCalledWith({ scope: 'local' });
-        expect(useAuthStore.getState()).toMatchObject({ status: 'anon', user: null, kicked: true });
+        expect(useAuthStore.getState()).toMatchObject({ status: 'anon', user: null });
+        expect(useAuthStore.getState().kicked).toBeFalsy();
     });
 
     it('網路錯誤（沒有 status）不登出、狀態維持已登入', async () => {
@@ -211,7 +216,7 @@ describe('U12 綁定不觸發踢人', () => {
         await linkProvider('discord');
 
         expect(window.sessionStorage.getItem('ms_oauth_provider')).toBe('discord');
-        expect(window.sessionStorage.getItem('ms_oauth_link')).toBe('1');
+        expect(window.sessionStorage.getItem('ms_oauth_link')).toBe('discord');
         expect(window.sessionStorage.getItem('ms_oauth_fresh')).toBeNull();
     });
 

@@ -13,6 +13,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useStreamStore, MAX_STREAMS, MAX_STREAMS_REACHED } from '../../store/useStreamStore';
 import { useUIStore } from '../../store/useUIStore';
+import { track } from '../../utils/analytics';
 
 const loadTwitch = () => import('../../features/twitch/TwitchService').then(m => m.twitchService);
 const loadYoutubeSearch = () => import('../../features/youtube/searchYoutubeChannels').then(m => m.searchYoutubeChannels);
@@ -40,6 +41,12 @@ export interface StreamSearchResult {
 }
 
 export const SEARCH_DEBOUNCE_MS = 500;
+
+/**
+ * 長得像 Email 或網址的查詢字不送進 GA4：@ 前面有字就算 Email（打到一半、全形 ＠ 都算；開頭是 @ 的 YouTube 代稱不算），
+ * 含斜線就算網址（isStreamUrl 沒認出來、被拿去搜尋的那些，例如開頭大寫的 Twitch.tv/…）
+ */
+const NOT_A_SEARCH_TERM = /\S[@＠]|\//;
 
 export const isStreamUrl = (text: string): boolean => {
     const trimmed = text.trim();
@@ -89,6 +96,8 @@ export function useStreamSearch({ targetWindowId, onSearch, onAdded, onError, re
     const reqIdRef = useRef(0);
     // 目前結果屬於哪一個查詢字：Enter 只取「這次查詢」的結果，不取還沒更新的上一次結果
     const resultsForRef = useRef('');
+    // 上一次送出 view_search_results 的（查詢字, 平台）：同一組連續查到結果只送一次；清空或切平台時清掉
+    const reportedSearchRef = useRef('');
 
     const isSearchFocused = useUIStore(s => s.isSearchFocused);
     const setSearchFocused = useUIStore(s => s.setSearchFocused);
@@ -112,6 +121,7 @@ export function useStreamSearch({ targetWindowId, onSearch, onAdded, onError, re
     const resetResults = useCallback(() => {
         reqIdRef.current++;
         resultsForRef.current = '';
+        reportedSearchRef.current = '';
         setResults([]);
         setShowResults(false);
         setIsSearching(false);
@@ -122,6 +132,7 @@ export function useStreamSearch({ targetWindowId, onSearch, onAdded, onError, re
         setIsSearching(true);
         try {
             let mapped: StreamSearchResult[];
+            let failed = false;
             if (p === 'twitch') {
                 const found = await (await loadTwitch()).searchChannels(q, 5);
                 mapped = (found || []).map((r: any) => ({
@@ -136,7 +147,8 @@ export function useStreamSearch({ targetWindowId, onSearch, onAdded, onError, re
                 }));
             } else {
                 const found = await (await loadYoutubeSearch())(q, 8);
-                mapped = found.map(r => ({
+                failed = found === null;
+                mapped = (found ?? []).map(r => ({
                     id: r.channelId,
                     platform: 'youtube' as const,
                     displayName: r.title,
@@ -148,6 +160,11 @@ export function useStreamSearch({ targetWindowId, onSearch, onAdded, onError, re
                 }));
             }
             if (myId !== reqIdRef.current) return;
+            const reportKey = `${p}\n${q}`;
+            if (!failed && !NOT_A_SEARCH_TERM.test(q) && reportedSearchRef.current !== reportKey) {
+                reportedSearchRef.current = reportKey;
+                track.viewSearchResults(q, mapped.length, p);
+            }
             resultsForRef.current = q;
             setResults(mapped);
             setShowResults(true);
@@ -175,6 +192,9 @@ export function useStreamSearch({ targetWindowId, onSearch, onAdded, onError, re
             if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
         };
     }, [query, platform, runSearch, resetResults]);
+
+    // 搜尋框離開畫面：作廢進行中的搜尋，晚回來的結果沒有地方顯示，也不算一次搜尋結果
+    useEffect(() => () => { reqIdRef.current++; }, []);
 
     // 點外面 → 收起結果（輸入保留）
     useEffect(() => {

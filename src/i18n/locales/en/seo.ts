@@ -19,7 +19,7 @@ export default {
     'instructions.description': 'Step-by-step MultiStream Hub guides: add Twitch and YouTube streams, arrange multi-stream layouts, manage chat and volume, save favorites and share your line-up.',
     'support.title': 'Support Us - MultiStream Hub',
     'support.description':
-        'MultiStream Hub is a free multi-stream viewer. Support the site through Buy Me a Coffee or our affiliate links to keep it free for everyone.',
+        'MultiStream Hub is a free multi-stream viewer. Support the site through Patreon or Buy Me a Coffee to keep it free for everyone.',
     // 教學文章頁（/instructions/<slug>，見 src/config/guides.ts）
     'instructions.quick-start.title': 'Quick Start: From Adding Streams to Auto Layout - MultiStream Hub',
     'instructions.quick-start.description': 'New to MultiStream Hub? Add your first Twitch or YouTube stream from a URL, then learn channel search, layouts and integrated chat.',
@@ -55,6 +55,12 @@ export default {
     'creator.description': 'Meet 宅熊 (HsiungShao), the independent developer behind MultiStream Hub: why it was built, and how to get in touch, partner or support it.',
     'compare.title': 'MultiTwitch Alternatives: 4 Multi-Stream Viewers Compared',
     'compare.description': 'MultiStream Hub vs MultiTwitch vs TwitchTheater vs Multistre.am: platforms, stream limits, layouts, multi-chat, share links, mobile support and price, side by side.',
+    'reports.title': 'Taiwanese VTuber Data Reports: Streaming Hours, Debuts, Growth - MultiStream Hub',
+    'reports.description': 'Original data reports built from MultiStream Hub’s own stream records, VTuber roster and daily channel stats, each with its method and limitations.',
+    'reportDebutTrends.title': 'Taiwanese VTuber Debuts by Year: 1,900+ Debuts Analyzed (2017–2026)',
+    'reportDebutTrends.description': 'Debut statistics for 1,900+ Taiwanese VTubers: debuts per year, the most popular months and weekdays, how many of each debut year still stream, corporate share and platforms.',
+    'reportSubscriberGrowth.title': 'Taiwanese VTuber Subscriber Growth: 8 Weeks of Data from 3,200+ Channels (Oct–Nov 2026)',
+    'reportSubscriberGrowth.description': 'How 3,200+ Taiwanese VTuber channels grew over 8 weeks: median subscriber and follower change, growth by channel size, streaming frequency and corporate vs independent.',
     'reportStreamHours.title': 'When Do Taiwanese VTubers Stream? 33,000+ Streams Analyzed (Oct–Nov 2026)',
     'reportStreamHours.description': 'Start times of 33,000+ Taiwanese VTuber live streams: the busiest hours, weekday vs weekend, stream length, corporate vs independent VTubers and top Twitch categories.',
     'schedule.title': 'Streamer Schedule: Who Is Live and Who Streams Next - MultiStream Hub',

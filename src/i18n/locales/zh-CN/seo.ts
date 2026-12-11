@@ -15,7 +15,7 @@ export default {
     'instructions.description': '一步步学会 MultiStream Hub：添加 Twitch 与 YouTube 直播、多直播排版、聊天室与音量、收藏与分享链接，完整功能指南。',
     'support.title': '支持我们 - MultiStream Hub',
     'support.description':
-        'MultiStream Hub 是免费的多直播观看工具。通过 Buy Me a Coffee 赞助或联盟链接支持网站运营，让服务持续免费。',
+        'MultiStream Hub 是免费的多直播观看工具。通过 Patreon 或 Buy Me a Coffee 赞助支持网站运营，让服务持续免费。',
     // 教學文章頁（/instructions/<slug>，見 src/config/guides.ts）
     'instructions.quick-start.title': '快速上手：添加串流到自动排版 - MultiStream Hub',
     'instructions.quick-start.description': '第一次使用 MultiStream Hub？从粘贴 Twitch / YouTube 网址添加直播开始，学会搜索频道、切换布局与整合聊天室。',

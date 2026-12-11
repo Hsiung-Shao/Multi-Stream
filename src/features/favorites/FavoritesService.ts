@@ -5,6 +5,7 @@ import { backupService } from '../backup/index';
 import { DEFAULT_TAG_TWITCH_ID, DEFAULT_TAG_YOUTUBE_ID } from './constants';
 import { youtubeApi } from '../../utils/youtubeApi';
 import { getCachedChannel } from '../youtube/YouTubeChannelRepository';
+import { track } from '../../utils/analytics';
 
 export class FavoritesService {
     private favRepo: FavoritesRepository;
@@ -284,6 +285,7 @@ export class FavoritesService {
 
         this.favRepo.add(newItem);
         this.emitChangeEvent('add', uniqueId, newItem);
+        track.addFavorite(platform);
 
         return { success: true, message: 'addedToFavorites', item: newItem };
     }

@@ -7,7 +7,7 @@
  * 3. 環境檢查：localhost / 127.0.0.1 / *.pages.dev → mock；multistreaming.org → live
  * 4. send_page_view: false — 由我們手動送 page_view，避免雙計、配合 SPA 路由
  * 5. 結構化 helper（track.*）為新事件首選；保留 logEvent() 為向後相容 wrapper
- * 6. user_id 一律 SHA-256 + salt，禁絕 PII（spec 強制）
+ * 6. 不設 user_id，事件不帶帳號的 id、Email、名稱；已登入與否只用使用者屬性 login_state 區分
  *
  * 與 GTM 的關係：
  * - GTM (GTM-WS5W6JWC) script 已從 index.html 移除，後台 3 個 stream_heartbeat 系列 tag 由本模組完整取代
@@ -32,6 +32,16 @@ let scriptInjected = false;
 /** 已同意但 gtag.js 還沒載好時送出的事件（sendEvent 排隊、initGA 進 live 後補送）；設上限防止載入失敗時無限累積 */
 const pendingEvents: Array<[string, Record<string, unknown>]> = [];
 const MAX_PENDING_EVENTS = 50;
+/** GA4 的工作階段在 30 分鐘沒有事件後結束，之後的第一個事件會開新的工作階段 */
+const SESSION_TIMEOUT_MS = 30 * 60_000;
+/** 分頁轉到背景或關閉時才送的事件。工作階段過期後才送，只會開出一個沒有人在看的工作階段 */
+const LEAVING_EVENTS = new Set(['session_pause', 'session_end']);
+/** GA4 的工作階段是整個瀏覽器共用的，所以「上一個事件的時間」也要跨分頁共用 */
+const LAST_EVENT_AT_KEY = 'ga_last_event_at';
+/** 這個分頁上一個事件的時間；0 表示還沒送過（進站的第一個事件不補 page_view） */
+let lastEventAt = 0;
+/** 目前的使用者屬性。登入狀態在開站時就定了，比 gtag.js 載好早，所以先記著，GA 啟動後套用 */
+const userProperties: Record<string, unknown> = {};
 
 // ===== Cookie 同意 =====
 
@@ -80,11 +90,12 @@ export const disableTracking = (): void => {
     try {
         localStorage.setItem(CONSENT_KEY, 'rejected');
         if (mode === 'live') {
-            sendEvent('tracking_disabled', { source: 'user_action' });
+            sendEvent('tracking_disabled', { entry_point: 'user_action' });
         }
         mode = 'disabled';
         setGtagOptOut(true);
         pendingEvents.length = 0;
+        localStorage.removeItem(LAST_EVENT_AT_KEY);
         // 最後才刪 cookie：送事件時 gtag 會再寫回來
         document.cookie.split(';').forEach((cookie) => {
             const name = cookie.split('=')[0].trim();
@@ -145,6 +156,23 @@ const installMockGtag = (): void => {
     };
 };
 
+// ===== 使用者屬性 =====
+
+const sendUserProperties = (properties: Record<string, unknown>): void => {
+    if (mode === 'mock') console.info('[GA4 Mock]', 'set user_properties', properties);
+    else if (mode === 'live') window.gtag('set', 'user_properties', properties);
+};
+
+/** 設定 GA4 使用者屬性（之後的事件都會帶）。GA 還沒啟動、或使用者還沒同意時先記著，啟動後套用 */
+export const setUserProperties = (properties: Record<string, unknown>): void => {
+    Object.assign(userProperties, properties);
+    sendUserProperties(properties);
+};
+
+const sendRememberedUserProperties = (): void => {
+    if (Object.keys(userProperties).length) sendUserProperties({ ...userProperties });
+};
+
 // ===== 初始化 =====
 
 /**
@@ -160,6 +188,7 @@ export const initGA = async (): Promise<void> => {
         mode = 'mock';
         installMockGtag();
         console.info('[GA4] Mock mode (internal environment, no requests sent)');
+        sendRememberedUserProperties();
         return;
     }
 
@@ -185,6 +214,7 @@ export const initGA = async (): Promise<void> => {
         });
         mode = 'live';
         console.info('[GA4] Live mode initialized');
+        sendRememberedUserProperties();
         // 載入期間排隊的事件補送（見 sendEvent）
         for (const [name, params] of pendingEvents.splice(0)) window.gtag('event', name, params);
     } catch (e) {
@@ -195,6 +225,18 @@ export const initGA = async (): Promise<void> => {
 };
 
 // ===== 事件送出（核心） =====
+
+const lastEventInAnyTab = (): number => {
+    try {
+        return Math.max(lastEventAt, Number(localStorage.getItem(LAST_EVENT_AT_KEY)) || 0);
+    } catch {
+        return lastEventAt;
+    }
+};
+
+/** web_vitals：CLS、INP 在分頁轉到背景時回報；LCP 在第一次點擊或按鍵時就定案，那時使用者還在 */
+const isLeavingEvent = (eventName: string): boolean =>
+    LEAVING_EVENTS.has(eventName) || (eventName === 'web_vitals' && document.visibilityState === 'hidden');
 
 /**
  * 送 GA4 event。所有 helper 最終都走這裡。
@@ -216,6 +258,21 @@ const sendEvent = (eventName: string, params?: Record<string, unknown>): void =>
         return;
     }
     if (mode === 'disabled') return;
+
+    // 分頁放在背景或電腦休眠超過 30 分鐘後，GA4 會把下一個事件算成新的工作階段。
+    // 新工作階段沒有 page_view 的話，到達網頁是 (not set)、瀏覽數是 0，所以先補一個。
+    const now = Date.now();
+    const sessionExpired = lastEventAt > 0 && now - lastEventInAnyTab() > SESSION_TIMEOUT_MS;
+    if (sessionExpired && isLeavingEvent(eventName)) return;
+    lastEventAt = now;
+    try {
+        localStorage.setItem(LAST_EVENT_AT_KEY, String(now));
+    } catch {
+        // 存不了就只看這個分頁
+    }
+    // tracking_disabled 是使用者關掉追蹤的那一下，不替它多送一個瀏覽
+    if (sessionExpired && eventName !== 'page_view' && eventName !== 'tracking_disabled') logPageView();
+
     if (mode === 'mock') {
         console.info('[GA4 Mock]', 'event', eventName, params);
         return;
@@ -234,7 +291,7 @@ const sendEvent = (eventName: string, params?: Record<string, unknown>): void =>
 export const logPageView = (): void => {
     sendEvent('page_view', {
         page_location: window.location.origin + window.location.pathname + window.location.search, // 不送 hash：舊 Twitch 回呼的 access_token 在 hash 裡
-        page_path: window.location.pathname + window.location.search,
+        page_path: window.location.pathname, // 不含查詢字串：GA4 會自己從 page_location 接上，帶了會重複
         page_title: document.title,
     });
 };
@@ -263,16 +320,16 @@ export const track = {
         sendEvent('change_chat_layout', { chat_position: chatPosition }),
 
     /** 新增收藏 */
-    addFavorite: (platform: string, channelName: string) =>
-        sendEvent('add_favorite', { platform, channel_name: channelName }),
+    addFavorite: (platform: string) =>
+        sendEvent('add_favorite', { platform }),
 
     /** 移除收藏 */
     removeFavorite: (platform: string, channelName: string) =>
         sendEvent('remove_favorite', { platform, channel_name: channelName }),
 
     /** 批量匯入 */
-    batchImport: (importCount: number, source: string) =>
-        sendEvent('batch_import', { import_count: importCount, source }),
+    batchImport: (importCount: number, entryPoint: string) =>
+        sendEvent('batch_import', { import_count: importCount, entry_point: entryPoint }),
 
     /** Twitch 匯入 */
     twitchImport: (importCount: number) =>
@@ -284,9 +341,10 @@ export const track = {
     /** 匯入 JSON 設定 */
     importJson: () => sendEvent('import_json'),
 
-    /** 換畫布外殼（source：prompt／settings） */
-    canvasShellSwitch: (from: string, to: string, source: 'prompt' | 'settings') =>
-        sendEvent('canvas_shell_switch', { from, to, source }),
+    // 來源一律放 entry_point：source、medium、campaign 是 GA4 的流量來源參數，帶了會改掉工作階段的來源
+    /** 換畫布外殼（entryPoint：prompt／settings） */
+    canvasShellSwitch: (from: string, to: string, entryPoint: 'prompt' | 'settings') =>
+        sendEvent('canvas_shell_switch', { from, to, entry_point: entryPoint }),
 
     /** 「試試新版畫布」提醒（action：shown／accept／dismiss） */
     roomPrompt: (action: 'shown' | 'accept' | 'dismiss') =>
@@ -300,9 +358,9 @@ export const track = {
     clickDonationCta: (location: string, paymentMethod: string) =>
         sendEvent('click_donation_cta', { location, payment_method: paymentMethod }),
 
-    /** 搜尋結果出現 */
-    viewSearchResults: (searchTerm: string, resultCount: number) =>
-        sendEvent('view_search_results', { search_term: searchTerm, result_count: resultCount }),
+    /** 搜尋結果出現（platform：twitch／youtube） */
+    viewSearchResults: (searchTerm: string, resultCount: number, platform: string) =>
+        sendEvent('view_search_results', { search_term: searchTerm, result_count: resultCount, platform }),
 
     /** 直播視窗開啟 */
     streamStart: (platform: string, isFirstStream: boolean) =>
@@ -312,9 +370,9 @@ export const track = {
     scheduleOpenMulti: (selectedCount: number, addedCount: number, tab: string, scope: string) =>
         sendEvent('schedule_open_multi', { selected_count: selectedCount, added_count: addedCount, tab, scope }),
 
-    /** 週表／個人頁點卡片在畫布觀看（result：added/switched/full/failed；source：board/person） */
-    scheduleWatch: (platform: string, status: string, source: string, result: string) =>
-        sendEvent('schedule_watch', { platform, status, source, result }),
+    /** 週表／個人頁點卡片在畫布觀看（result：added/switched/full/failed；entryPoint：board/person） */
+    scheduleWatch: (platform: string, status: string, entryPoint: string, result: string) =>
+        sendEvent('schedule_watch', { platform, status, entry_point: entryPoint, result }),
 
     /** 嵌入產生器：複製網址或嵌入碼 */
     embedCopy: (type: 'url' | 'code', o: { kind: string; theme: string; days: number; lang: string }) =>
@@ -326,16 +384,16 @@ export const track = {
 
     /** 週表篩選變更（filter：scope/nationality/group/platform/day） */
     scheduleFilterChange: (filter: string, value: string) =>
-        sendEvent('schedule_filter_change', { filter, value }),
+        sendEvent('schedule_filter_change', { filter, filter_value: value }), // value 是 GA4 的事件價值，只收數字
 
     /** 觀看里程碑（5/15/30/60 分鐘） */
     streamMilestone: (milestoneMinutes: number) =>
         sendEvent('stream_milestone', { milestone_minutes: milestoneMinutes }),
 
     // 歌單事件不送歌單名稱：名稱是使用者自填，可能含個資
-    /** 建立歌單（source：blank/queue/share/add_menu） */
-    songPlaylistCreate: (source: string, songCount: number) =>
-        sendEvent('song_playlist_create', { source, song_count: songCount }),
+    /** 建立歌單（entryPoint：blank/queue/share/add_menu） */
+    songPlaylistCreate: (entryPoint: string, songCount: number) =>
+        sendEvent('song_playlist_create', { entry_point: entryPoint, song_count: songCount }),
 
     /** 加入既有歌單 */
     songPlaylistAdd: (addedCount: number) =>
@@ -344,6 +402,56 @@ export const track = {
     /** 播放歌單（song_count：目錄裡還找得到的首數） */
     songPlaylistPlay: (songCount: number) =>
         sendEvent('song_playlist_play', { song_count: songCount }),
+
+    // 帳號事件不送 user id、Email、顯示名稱。method 是平台（twitch／google／discord／unknown）
+    /** 帳號是這次登入才建立的（GA4 建議事件），緊接著會再送 login */
+    signUp: (method: string) => sendEvent('sign_up', { method }),
+
+    /** 登入完成（GA4 建議事件）。還原既有的登入、切回分頁、綁定回來都不算 */
+    login: (method: string) => sendEvent('login', { method }),
+
+    /** 平台登入回來帶著錯誤（reason：顯示給使用者的同一個錯誤碼；自己按取消不算） */
+    loginError: (reason: string) => sendEvent('login_error', { reason }),
+
+    /** 已登入的人登出 */
+    logout: (reason: 'user' | 'kicked' | 'expired' | 'account_deleted') => sendEvent('logout', { reason }),
+
+    /** 綁定另一種登入方式成功 */
+    accountLink: (method: string) => sendEvent('account_link', { method }),
+
+    /** 綁定失敗（reason：錯誤碼，最常見是 identity_already_exists） */
+    accountLinkError: (reason: string) => sendEvent('account_link_error', { reason }),
+
+    /** 解除一種登入方式成功 */
+    accountUnlink: (method: string) => sendEvent('account_unlink', { method }),
+
+    /** 啟用兩步驟驗證成功 */
+    twoFactorEnable: () => sendEvent('two_factor_enable'),
+
+    /** 停用兩步驟驗證成功（settings：在設定頁停用；backup_code：用備援碼解除） */
+    twoFactorDisable: (entryPoint: 'settings' | 'backup_code') =>
+        sendEvent('two_factor_disable', { entry_point: entryPoint }),
+
+    /** 刪除帳號成功 */
+    accountDelete: () => sendEvent('account_delete'),
+
+    // 投稿、回報、歌回、公告事件只送種類與數量，不帶使用者填的內容、歌曲代碼或選項
+    /** 投稿成功，伺服器收下（kind：vtuber 推薦實況主／schedule 投稿週表） */
+    contributeSubmit: (kind: 'vtuber' | 'schedule') => sendEvent('contribute_submit', { kind }),
+
+    /** 資料回報成功，伺服器收下（kind：vtuber_info／stream／roster／missing_vtuber） */
+    reportSubmit: (kind: 'vtuber_info' | 'stream' | 'roster' | 'missing_vtuber') =>
+        sendEvent('report_submit', { kind }),
+
+    /** 歌回時間軸投稿成功（kind：new 新歌回／revision 修正既有歌回；songCount：這次送出的片段數） */
+    songSubmit: (kind: 'new' | 'revision', songCount: number) =>
+        sendEvent('song_submit', { kind, song_count: songCount }),
+
+    /** 一首歌聽滿門檻、記成一次播放（和站上播放次數同一套規則） */
+    songPlay: () => sendEvent('song_play'),
+
+    /** 回應公告成功，伺服器收下（kind：poll 投票／survey 問卷） */
+    announcementRespond: (kind: 'poll' | 'survey') => sendEvent('announcement_respond', { kind }),
 } as const;
 
 // ===== Web Vitals（真實使用者量測，見 utils/webVitals.ts） =====
@@ -457,16 +565,4 @@ export const logEvent = (category: string, action: string, label?: string, value
         event_label: label,
         value,
     });
-};
-
-/**
- * @deprecated 用於既有 ReactGA.set 呼叫。新程式請用 track.* helper。
- */
-export const setUserProperties = (properties: Record<string, unknown>): void => {
-    if (mode === 'mock') {
-        console.info('[GA4 Mock]', 'set user_properties', properties);
-        return;
-    }
-    if (mode !== 'live') return;
-    window.gtag('set', 'user_properties', properties);
 };
