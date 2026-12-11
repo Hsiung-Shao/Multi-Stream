@@ -4,6 +4,7 @@ import { StaticPageHeader } from '../StaticPageHeader';
 import { SiteFooter } from '../SiteFooter';
 import { RouteLink } from '../Navigation/RouteLink';
 import { GITHUB_REPO_URL } from '../../config/links';
+import { EmailLink } from '../EmailLink';
 
 const MAIL = 'feedback@multistreaming.org';
 const LINKS: Record<string, { key: string; href: string }[]> = {
@@ -43,7 +44,7 @@ export function TermsPage() {
                                 ))}
                             </ul>
                         )}
-                        {s === 's10' && <p className="mt-2"><a className={LINK_CLS} href={`mailto:${MAIL}`}>{MAIL}</a></p>}
+                        {s === 's10' && <p className="mt-2"><EmailLink className={LINK_CLS} address={MAIL} /></p>}
                     </section>
                 ))}
             </main>

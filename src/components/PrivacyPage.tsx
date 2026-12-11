@@ -9,6 +9,7 @@ import type { ReactNode } from 'react';
 import { ShieldCheck, Lock, HardDrive, CodeXml, BadgeDollarSign, BarChart3, Users, MousePointerClick, Clock, X, ShieldOff, CheckCircle2, Megaphone, Eye, Database, FileText, AlertCircle, Cookie, type LucideIcon, UserCheck } from 'lucide-react';
 import { SiteFooter } from './SiteFooter';
 import { StaticPageHeader } from './StaticPageHeader';
+import { EmailLink } from './EmailLink';
 import { useTranslation } from 'react-i18next';
 import { IconChip, BlurOrb, SectionHead } from './ui/ds-primitives';
 
@@ -219,7 +220,7 @@ export function PrivacyPage() {
           <PvList items={[tx('privacy:section6.item1'), tx('privacy:section6.item2'), tx('privacy:section6.item3'), tx('privacy:section6.item4')]} />
           <p className="pv-p" style={{ marginTop: 12 }}>
             {tx('privacy:section6.contact')}{' '}
-            <a className="pv-inline-link" href={`mailto:${FEEDBACK_MAIL}`}>{FEEDBACK_MAIL}</a>
+            <EmailLink className="pv-inline-link" address={FEEDBACK_MAIL} />
             {tx('privacy:section6.responseTime')}
           </p>
         </>
@@ -238,7 +239,7 @@ export function PrivacyPage() {
       body: (
         <p className="pv-p">
           {tx('privacy:section9.content')}{' '}
-          <a className="pv-inline-link" href={`mailto:${FEEDBACK_MAIL}`}>{FEEDBACK_MAIL}</a>
+          <EmailLink className="pv-inline-link" address={FEEDBACK_MAIL} />
         </p>
       ),
     },
