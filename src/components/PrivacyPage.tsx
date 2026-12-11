@@ -131,7 +131,8 @@ export function PrivacyPage() {
               tx('privacy:section2_5.item7'), tx('privacy:section2_5.item8'),
               tx('privacy:section2_5.item9'),
               tx('privacy:section2_5.item10'), tx('privacy:section2_5.item11'), tx('privacy:section2_5.item12'), tx('privacy:section2_5.item13'),
-              tx('privacy:section2_5.item14'), tx('privacy:section2_5.item15'), tx('privacy:section2_5.item16'), tx('privacy:section2_5.item17'),
+              tx('privacy:section2_5.item14'), tx('privacy:section2_5.item15'), tx('privacy:section2_5.item16'),
+              tx('privacy:section2_5.item18'), tx('privacy:section2_5.item19'), tx('privacy:section2_5.item17'),
             ]}
           />
         </>
