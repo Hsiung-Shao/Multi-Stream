@@ -1,11 +1,13 @@
 // Cloudflare Pages Function：意見回饋寫入
 //
 // 走 service_role 繞過 feedbacks 表的 RLS（不論 INSERT policy 是否存在都能寫）
-// 含基本驗證 + 簡易 IP rate limit（每 IP 每小時 5 次）
+// 含基本驗證 + IP rate limit（每 IP 每小時 5 次、每天 15 次）
+// 2026-12 資安稽核 L2：只接受本站頁面發出的請求（header 可偽造，真正防線仍是 WAF／配額）；
+// 沒有 RATE_LIMIT_KV 時回 503，不再默默放行（與 submit-guard 一致）。回饋表單沒有 Turnstile，所以不走 guardSubmission。
 
-import { jsonResponse, handleOptions } from '../../lib/cors.js';
+import { jsonResponse, handleOptions, isRequestFromAllowedSite } from '../../lib/cors.js';
 import { getSignedInUserId } from '../../lib/auth-helper.js';
-import { getVisitorIp, ipKey, isIpBanned } from '../../lib/rate-limit.js';
+import { checkQuotas, getVisitorIp, ipKey, isIpBanned, quotaWindow } from '../../lib/rate-limit.js';
 import { insert } from '../../lib/supabase-server.js';
 import { logError } from '../../lib/logger.js';
 import {
@@ -95,19 +97,26 @@ function isMissingColumn(errorText, columns) {
 
 const without = (row, columns) => Object.fromEntries(Object.entries(row).filter(([k]) => !columns.includes(k)));
 
+/** 個人配額：每小時 5 次、每天 15 次（沒有 IP 時不擋；KV 暫時讀寫失敗由 checkQuotas 放行） */
 async function checkFeedbackRateLimit(kv, ip) {
-    if (!ip || !kv) return true; // 沒 IP 或沒 KV 不擋（fail-open，因為 feedback 不是高風險）
-    const hour = new Date().toISOString().slice(0, 13).replace(/[-T]/g, '');
-    const key = `feedback:hour:${ipKey(ip)}:${hour}`;
-    const raw = await kv.get(key);
-    const count = parseInt(raw || '0', 10);
-    if (count >= 5) return false;
-    await kv.put(key, String(count + 1), { expirationTtl: 3700 });
-    return true;
+    if (!ip) return true;
+    const w = quotaWindow();
+    const id = ipKey(ip);
+    return (await checkQuotas(kv, [
+        { key: `feedback:hour:${id}:${w.hour}`, limit: 5, ttl: 3700 },
+        { key: `feedback:day:${id}:${w.day}`, limit: 15, ttl: 90000 },
+    ])).ok;
 }
 
 export async function onRequestPost(context) {
     const { request, env } = context;
+
+    if (!isRequestFromAllowedSite(request)) {
+        return jsonResponse({ success: false, error: 'forbidden' }, 403, request);
+    }
+    if (!env.RATE_LIMIT_KV) {
+        return jsonResponse({ success: false, error: 'not_configured' }, 503, request);
+    }
 
     if (request.headers.get('Content-Type')?.includes('application/json') !== true) {
         return jsonResponse({ success: false, error: 'Invalid Content-Type' }, 400, request);
@@ -140,12 +149,8 @@ export async function onRequestPost(context) {
         return jsonResponse({ success: false, error: validationError }, 400, request);
     }
 
-    // Rate limit (fail-open if KV 沒設)
-    if (env.RATE_LIMIT_KV) {
-        const allowed = await checkFeedbackRateLimit(env.RATE_LIMIT_KV, ip);
-        if (!allowed) {
-            return jsonResponse({ success: false, error: '本小時提交已達上限（5 次）' }, 429, request);
-        }
+    if (!(await checkFeedbackRateLimit(env.RATE_LIMIT_KV, ip))) {
+        return jsonResponse({ success: false, error: '提交次數已達上限，請稍後再試' }, 429, request);
     }
 
     // 取登入用戶 user_id（可選，匿名也允許）

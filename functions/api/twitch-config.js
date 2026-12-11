@@ -38,11 +38,10 @@ async function handleConfigRequest(request, env) {
       }
     );
   } catch (error) {
+    // 只記在伺服器端；不把 error.message 回給呼叫者
+    console.warn('[twitch-config] failed:', error?.message || error);
     return new Response(
-      JSON.stringify({
-        error: '伺服器錯誤',
-        message: error.message || '處理請求時發生未知錯誤'
-      }),
+      JSON.stringify({ error: 'server_error' }),
       {
         status: 500,
         headers: {

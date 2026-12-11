@@ -237,7 +237,13 @@ export async function onRequest(context) {
 
     const headers = new Headers(transformed.headers);
     for (const [key, value] of Object.entries(HTML_SECURITY_HEADERS)) headers.set(key, value);
-    if (['/admin', '/settings', '/login'].includes(rawPath)) headers.set('X-Robots-Tag', 'noindex, follow');
+    if (['/admin', '/settings', '/login'].includes(rawPath)) {
+        headers.set('X-Robots-Tag', 'noindex, follow');
+        // 資安稽核 L7：登入／設定／後台頁不該被嵌進別人的 iframe（clickjacking）；rawPath 已去掉語言前綴，/zh-TW/settings 也適用。
+        // 只限這三個路由：/embed 等頁面刻意允許被嵌入
+        headers.set('X-Frame-Options', 'DENY');
+        headers.set('Content-Security-Policy', "frame-ancestors 'none'");
+    }
 
     if (request.method === 'HEAD') return new Response(null, { status, headers });
     return new Response(transformed.body, { status, headers });

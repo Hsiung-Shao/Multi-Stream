@@ -30,7 +30,7 @@ describe('feedback submit 限流', () => {
         for (let i = 1; i <= 6; i++) {
             const req = new Request('https://multistreaming.org/api/feedback/submit', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': `2001:db8:1:2::${i}` },
+                headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': `2001:db8:1:2::${i}`, Origin: 'https://multistreaming.org' },
                 body: JSON.stringify({ feedbackType: 'bug', content: `第 ${i} 則` }),
             });
             statuses.push((await feedbackPost({ request: req, env })).status);

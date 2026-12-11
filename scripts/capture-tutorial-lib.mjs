@@ -71,7 +71,8 @@ export async function startVite(root, port) {
     child.stdout.on('data', (d) => { log += d; });
     child.stderr.on('data', (d) => { log += d; });
     const base = `http://127.0.0.1:${port}`;
-    const deadline = Date.now() + 60_000;
+    // 上限不是等待時間：lock 檔更新後第一次要重新最佳化依賴，機器忙時可超過一分鐘（2026-12-11 量到 126 秒）
+    const deadline = Date.now() + 180_000;
     while (Date.now() < deadline) {
         if (child.exitCode !== null) throw new Error(`vite 提早結束：\n${log}`);
         try {
@@ -81,7 +82,7 @@ export async function startVite(root, port) {
         await sleep(400);
     }
     child.kill();
-    throw new Error(`vite 60 秒內沒起來：\n${log}`);
+    throw new Error(`vite 180 秒內沒起來：\n${log}`);
 }
 
 export function stopProcess(child) {

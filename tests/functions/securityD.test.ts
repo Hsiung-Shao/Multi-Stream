@@ -134,10 +134,10 @@ describe('feedback 送出', () => {
         );
         const request = new Request('https://multistreaming.org/api/feedback/submit', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.10' },
+            headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.10', Origin: 'https://multistreaming.org' },
             body: JSON.stringify({ feedbackType: 'bug', content: '壞掉了', usageTime: ['z'.repeat(10 * 1024), '晚上'] }),
         });
-        const res = (await feedbackPost({ request, env: { SUPABASE_URL: 'http://sb', SUPABASE_SERVICE_ROLE_KEY: 'svc-key' } })) as Response;
+        const res = (await feedbackPost({ request, env: { SUPABASE_URL: 'http://sb', SUPABASE_SERVICE_ROLE_KEY: 'svc-key', RATE_LIMIT_KV: memoryKv() } })) as Response;
         expect(res.status).toBe(200);
         expect(inserts).toHaveLength(1);
         const usage = (inserts[0] as { usage_time: unknown }).usage_time;

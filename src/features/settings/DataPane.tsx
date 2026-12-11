@@ -6,6 +6,7 @@ import { Switch } from '../../components/ui/switch';
 import { AppConfirmDialog, dangerGhostClass } from '../../components/ui/app-dialog';
 import { CONSENT_CHANGE_EVENT, isTrackingEnabled, logEvent, setTrackingConsent } from '../../utils/analytics';
 import { loadAdSense } from '../../utils/adsense';
+import { isCmpManaged, openCmpChoices } from '../../utils/cmpConsent';
 import { useFavorites } from '../../hooks/useFavorites';
 import { useBackupActions } from '../favorites/components/BackupSection';
 import { BatchImportSection } from '../favorites/components/BatchImportSection';
@@ -22,6 +23,14 @@ function CookieRow() {
         window.addEventListener(CONSENT_CHANGE_EVENT, sync);
         return () => window.removeEventListener(CONSENT_CHANGE_EVENT, sync);
     }, []);
+    // 決定來自 Google CMP（歐洲三區）：改用 CMP 的選項視窗，避免兩邊各存一份選擇
+    if (isCmpManaged()) {
+        return (
+            <Line label={t('cookie.settings_label')} desc={t('cookie.cmp_desc')}>
+                <Button type="button" variant="outline" size="sm" onClick={openCmpChoices}>{t('cookie.cmp_manage')}</Button>
+            </Line>
+        );
+    }
     return (
         <Line label={t('cookie.settings_label')} desc={t('cookie.settings_desc')}>
             <Switch

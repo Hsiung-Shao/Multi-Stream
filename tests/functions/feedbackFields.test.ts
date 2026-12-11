@@ -59,10 +59,10 @@ describe('/api/feedback/submit', () => {
     const submit = (body: unknown) => onRequestPost({
         request: new Request('https://multistreaming.org/api/feedback/submit', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.7' },
+            headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.7', Origin: 'https://multistreaming.org' },
             body: JSON.stringify(body),
         }),
-        env: { SUPABASE_URL: 'http://sb', SUPABASE_SERVICE_ROLE_KEY: 'k' },
+        env: { SUPABASE_URL: 'http://sb', SUPABASE_SERVICE_ROLE_KEY: 'k', RATE_LIMIT_KV: { get: async () => null, put: async () => {} } },
     }) as Promise<Response>;
 
     it('使用體驗：只給分數就收，沒有文字一律不公開', async () => {
@@ -145,7 +145,7 @@ describe('/api/feedback/submit', () => {
     it('被退回的請求不扣每小時額度', async () => {
         const put = vi.fn();
         const res = await onRequestPost({
-            request: new Request('https://multistreaming.org/api/feedback/submit', { method: 'POST', headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.7' }, body: JSON.stringify({ feedbackType: 'bug', content: '' }) }),
+            request: new Request('https://multistreaming.org/api/feedback/submit', { method: 'POST', headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.7', Origin: 'https://multistreaming.org' }, body: JSON.stringify({ feedbackType: 'bug', content: '' }) }),
             env: { SUPABASE_URL: 'http://sb', SUPABASE_SERVICE_ROLE_KEY: 'k', RATE_LIMIT_KV: { get: async () => null, put } },
         }) as Response;
         expect(res.status).toBe(400);

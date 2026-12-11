@@ -12,8 +12,11 @@
 import { jsonResponse, handleOptions, isRequestFromAllowedSite } from '../../lib/cors.js';
 import { parseYoutubeChannelInput, lookupYoutubeChannel } from '../../lib/vtuber-submit.js';
 import { findExisting } from '../../lib/submit-guard.js';
+import { checkQuotas, getVisitorIp, ipKey, quotaWindow } from '../../lib/rate-limit.js';
 
 const NO_STORE = { 'Cache-Control': 'no-store' };
+// 2026-12 資安稽核 L1：每次請求（即使頻道頁命中快取）都會查資料庫確認「是否已在站上」，所以每個請求都計入個人額度
+const HOURLY_LIMIT_PER_IP = 60;
 
 export async function onRequestGet(context) {
     const { request, env } = context;
@@ -22,6 +25,14 @@ export async function onRequestGet(context) {
 
     const parsed = parseYoutubeChannelInput(new URL(request.url).searchParams.get('url'));
     if (parsed.error) return reply({ ok: false, error: `youtube_${parsed.error}` }, 400);
+
+    const ip = getVisitorIp(request);
+    if (ip) {
+        const quota = await checkQuotas(env?.RATE_LIMIT_KV, [
+            { key: `vtuber-channel-lookup:${ipKey(ip)}:${quotaWindow().hour}`, limit: HOURLY_LIMIT_PER_IP, ttl: 3700 },
+        ]);
+        if (!quota.ok) return reply({ ok: false, error: 'rate_limited' }, 429);
+    }
 
     const found = await cachedLookup(parsed, context);
     if (!found.ok) return reply({ ok: false, error: found.error }, found.error === 'not_found' ? 404 : 502);

@@ -23,6 +23,7 @@ export const PRESERVED_KEYS = [
     'theme',                 // Theme preference (if stored separately)
     'i18nextLng',            // 介面語言（補）
     'cookie_consent',        // Cookie 同意（補；刪掉會重新跳橫幅，同意者的 GA 也會中斷）
+    'consent_source',        // 同意來自 Google CMP（歐洲三區）；刪掉的話設定頁會改顯示本站開關
     'app_version',           // The version key itself (will be updated)
     'adConfig',              // Ad preferences
     'adLastShown',           // Ad timing state

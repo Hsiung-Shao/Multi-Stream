@@ -451,6 +451,10 @@ export function AboutPage() {
               );
             })}
           </div>
+          <RouteLink to="terms" className="ab-privacy-link">
+            {tx('about:termsLinkText')}
+            <ArrowRight size={15} />
+          </RouteLink>
         </section>
 
         {/* ---------- Privacy ---------- */}
