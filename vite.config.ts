@@ -135,9 +135,16 @@ export default defineConfig(({ isSsrBuild }) => ({
   build: {
     target: 'esnext',
     outDir: 'build',
-    rollupOptions: isSsrBuild ? {} : {
+    // vite 8 改用 Rolldown。不能沿用 manualChunks：Rolldown 把它轉成 codeSplitting 群組，
+    // 而群組預設 includeDependenciesRecursively=true，vendor-charts 認領 recharts 時會把它依賴的 react
+    // 一起拉進去，結果每一頁都要先下載整包圖表庫（2026-12-11 量到首屏 192→320 KB）。
+    // 關掉它就回到 Rollup 的語意：只有 vendorChunkOf 點名的套件進指定 chunk。
+    rolldownOptions: isSsrBuild ? {} : {
       output: {
-        manualChunks: vendorChunkOf,
+        codeSplitting: {
+          includeDependenciesRecursively: false,
+          groups: [{ name: (id: string) => vendorChunkOf(id) ?? null }],
+        },
       },
     },
     // 啟用代碼分割優化
