@@ -357,9 +357,10 @@ async function detectLiveOg(context) {
         }), { status: 200, headers: jsonHeaders() });
 
     } catch (err) {
+        // 只記在伺服器端；不把 err.message 回給呼叫者
+        console.warn('[youtube-channel-live-og] failed:', err?.message || err);
         return new Response(JSON.stringify({
-            error: 'Internal Error',
-            message: err.message
+            error: 'Internal Error'
         }), { status: 500, headers: jsonHeaders() });
     } finally {
         clearTimeout(timer);

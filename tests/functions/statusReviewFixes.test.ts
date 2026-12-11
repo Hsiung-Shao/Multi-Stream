@@ -377,10 +377,10 @@ describe('/api/feedback/submit：還沒套 migration（沒有 public_notice 欄�
     const submit = (content: string) => feedbackSubmit({
         request: new Request('https://multistreaming.org/api/feedback/submit', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.9' },
+            headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.9', Origin: 'https://multistreaming.org' },
             body: JSON.stringify({ feedbackType: 'bug', content, publicNotice: true }),
         }),
-        env: ENV(),
+        env: { ...ENV(), RATE_LIMIT_KV: { get: async () => null, put: async () => {} } },
     });
     const posts = () => calls.filter((c) => c.method === 'POST' && c.url.includes('/feedbacks'));
 
@@ -408,10 +408,10 @@ describe('/api/feedback/submit：還沒套 migration（沒有 public_notice 欄�
         const res = await feedbackSubmit({
             request: new Request('https://multistreaming.org/api/feedback/submit', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.9' },
+                headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.9', Origin: 'https://multistreaming.org' },
                 body: JSON.stringify({ feedbackType: 'bug', content: '聊天室空白', publicNotice: true }),
             }),
-            env: ENV(),
+            env: { ...ENV(), RATE_LIMIT_KV: { get: async () => null, put: async () => {} } },
         });
         expect(res.status).toBe(200);
         const posts = calls.filter((c) => c.method === 'POST' && c.url.includes('/feedbacks'));

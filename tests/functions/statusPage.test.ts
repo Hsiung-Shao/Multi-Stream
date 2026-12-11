@@ -306,10 +306,10 @@ describe('/api/feedback/submit：公開告知旗標', () => {
     const submit = (body: Record<string, unknown>) => feedbackSubmit({
         request: new Request('https://multistreaming.org/api/feedback/submit', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.9' },
+            headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.9', Origin: 'https://multistreaming.org' },
             body: JSON.stringify({ feedbackType: 'bug', content: '聊天室空白', ...body }),
         }),
-        env: ENV(),
+        env: { ...ENV(), RATE_LIMIT_KV: { get: async () => null, put: async () => {} } },
     });
     const inserted = () => calls.filter((c) => c.method === 'POST' && c.url.includes('/feedbacks')).at(-1)!.body as Record<string, unknown>;
 

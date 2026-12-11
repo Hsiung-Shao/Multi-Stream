@@ -212,6 +212,19 @@ describe('catch-all：語言前綴網址', () => {
         expect(nope.text).not.toContain('rel="alternate"');
         expect(nope.canonical).toBeNull();
     });
+
+    it('L7b /login、/settings、/admin（含 /zh-TW 前綴）禁止被嵌進 iframe；其他頁面與 /embed 不受影響', async () => {
+        for (const path of ['/login', '/settings', '/admin', '/zh-TW/login', '/zh-TW/settings', '/zh-TW/admin']) {
+            const r = await callEdge(path);
+            expect(r.res.headers.get('X-Frame-Options'), path).toBe('DENY');
+            expect(r.res.headers.get('Content-Security-Policy'), path).toBe("frame-ancestors 'none'");
+        }
+        for (const path of ['/about', '/zh-TW/about', '/']) {
+            const r = await callEdge(path);
+            expect(r.res.headers.has('X-Frame-Options'), path).toBe(false);
+            expect(r.res.headers.has('Content-Security-Policy'), path).toBe(false);
+        }
+    });
 });
 
 // ── 預渲染 ───────────────────────────────────────────────────────────────────

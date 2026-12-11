@@ -14,6 +14,35 @@ const CACHE_TTL_SECONDS = 86400;
 const NOT_FOUND_CACHE_TTL_SECONDS = 3600;
 const HOURLY_LIMIT_PER_IP = 30;
 const YOUTUBE_TIMEOUT_MS = 8000;
+// 2026-12 資安稽核 M3：handle 會被串進 https://www.youtube.com/@<handle>，
+// 不能含 / ? # 等字元（例如 x/../../playlist?list=… 會讓伺服器改抓別的頁面）。
+// YouTube handle 規則：字母、數字、底線、連字號、句點（含各語言文字），3～30 字；這裡放寬到 100 字，至少要有一個字母或數字。
+const HANDLE_RE = /^(?=.*[\p{L}\p{N}])[\p{L}\p{N}._-]{3,100}$/u;
+const CHANNEL_ID_RE = /^UC[a-zA-Z0-9_-]{22}$/;
+
+/**
+ * 頁面的 canonical 是否真的指向我們要的頻道：/@<同一個 handle> 或 /channel/<解析出的 channelId>。
+ * 通過才能寫進共用的 youtube_channels（用 service_role）。
+ */
+function isCanonicalForChannel(html, handle, channelId) {
+  const match = html.match(/<link[^>]*rel="canonical"[^>]*href="([^"]+)"/);
+  if (!match) return false;
+  let u;
+  try {
+    u = new URL(match[1], 'https://www.youtube.com');
+  } catch {
+    return false;
+  }
+  if (u.hostname !== 'www.youtube.com' && u.hostname !== 'youtube.com') return false;
+  let path;
+  try {
+    path = decodeURIComponent(u.pathname);
+  } catch {
+    return false;
+  }
+  if (CHANNEL_ID_RE.test(channelId || '') && path === `/channel/${channelId}`) return true;
+  return path.toLowerCase() === `/@${handle}`.toLowerCase();
+}
 
 function toClientResponse(response, request, cacheStatus) {
   const out = new Response(response.body, response);
@@ -35,7 +64,7 @@ export async function onRequestGet(context) {
   const url = new URL(request.url);
   const handle = (url.searchParams.get('username') || url.searchParams.get('handle') || '').replace(/^@/, '').trim().toLowerCase();
   // 格式不合交給原邏輯回 400，不進快取
-  if (!handle || handle.length > 100) return toClientResponse(await handleChannelPageRequest(request, env), request);
+  if (!HANDLE_RE.test(handle)) return toClientResponse((await handleChannelPageRequest(request, env)).response, request);
 
   const cache = typeof caches !== 'undefined' ? caches.default : null;
   const cacheKey = new Request(`${url.origin}/api/youtube-channel-page?handle=${encodeURIComponent(handle)}`);
@@ -54,8 +83,9 @@ export async function onRequestGet(context) {
     }
   }
 
-  const response = await handleChannelPageRequest(request, env);
-  if (response.status === 200) {
+  const { response, verified } = await handleChannelPageRequest(request, env);
+  // 只有頁面 canonical 確實指向這個頻道才寫進共用表；其餘情況只回給呼叫者，不落地
+  if (verified && response.status === 200) {
     const data = await response.clone().json().catch(() => null);
     context.waitUntil?.(writeChannelCacheBackground(env, data?.channelId, data?.channelTitle));
   }
@@ -68,6 +98,12 @@ export async function onRequestGet(context) {
 }
 
 async function handleChannelPageRequest(request, env) {
+  const state = { verified: false };
+  const response = await scrapeChannelPage(request, env, state);
+  return { response, verified: state.verified };
+}
+
+async function scrapeChannelPage(request, env, state) {
   try {
     const url = new URL(request.url);
     const username = url.searchParams.get('username') || url.searchParams.get('handle');
@@ -88,8 +124,8 @@ async function handleChannelPageRequest(request, env) {
     // 移除 @ 符號（如果有的話）
     const cleanUsername = username.replace(/^@/, '').trim();
     
-    // 驗證 username 格式（允許 Unicode 字符，因為有些頻道名稱包含中文等）
-    if (!cleanUsername || cleanUsername.length > 100) {
+    // 驗證 username 格式（允許 Unicode 字母數字與 . _ -；不得含 / ? # 等會改變 URL 路徑的字元）
+    if (!HANDLE_RE.test(cleanUsername)) {
       return new Response(
         JSON.stringify({ error: '無效的 username 格式' }),
         {
@@ -103,7 +139,7 @@ async function handleChannelPageRequest(request, env) {
     }
     
     // 構建 YouTube 頻道頁面 URL（使用主頁面，因為它包含更多資訊）
-    const channelUrl = `https://www.youtube.com/@${cleanUsername}`;
+    const channelUrl = `https://www.youtube.com/@${encodeURIComponent(cleanUsername)}`;
     
     // 從 YouTube 獲取頻道頁面 HTML
     const response = await fetch(channelUrl, {
@@ -138,6 +174,8 @@ async function handleChannelPageRequest(request, env) {
     // 從 HTML 中提取 channelId（多種可能的模式，優先使用最準確的方法）
     let channelId = null;
     let channelTitle = null;
+    // 只靠「頁面第一個 /channel/UC…」或「多個候選挑第一個」猜出來的 channelId 不夠可靠，不寫進共用表
+    let weakId = false;
     
     // 優先方法1: 從 ytInitialData 中提取（最準確，因為這是頻道的主要數據）
     try {
@@ -255,6 +293,7 @@ async function handleChannelPageRequest(request, env) {
         // 如果沒有找到匹配的，使用第一個（fallback）
         if (!channelId && matches.length > 0) {
           channelId = matches[0][1];
+          weakId = true;
         }
       }
     }
@@ -276,6 +315,7 @@ async function handleChannelPageRequest(request, env) {
         // 優先選擇出現在 canonical、og:url 或 JSON-LD 中的
         // 如果沒有，使用第一個出現的
         channelId = matches[0][1];
+        weakId = true;
       }
     }
     
@@ -333,6 +373,8 @@ async function handleChannelPageRequest(request, env) {
       }
     }
     
+    state.verified = !!channelId && !weakId && isCanonicalForChannel(htmlText, cleanUsername, channelId);
+
     // 返回 JSON 格式的響應，包含 channelId 和 channelTitle
     return new Response(
       JSON.stringify({
@@ -354,11 +396,10 @@ async function handleChannelPageRequest(request, env) {
       }
     );
   } catch (error) {
+    // 只記在伺服器端；不把 error.message 回給呼叫者
+    console.warn('[youtube-channel-page] failed:', error?.message || error);
     return new Response(
-      JSON.stringify({ 
-        error: '伺服器錯誤', 
-        message: error.message || '處理請求時發生未知錯誤'
-      }),
+      JSON.stringify({ error: 'server_error' }),
       {
         status: 500,
         headers: {
