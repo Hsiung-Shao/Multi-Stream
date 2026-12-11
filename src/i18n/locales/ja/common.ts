@@ -594,6 +594,8 @@ const common = {
   'cookie.privacyNote': 'お客様のプライバシーは私たちにとって重要です。設定でいつでも変更できます。',
   'cookie.settings_label': '分析・広告 Cookie',
   'cookie.settings_desc': 'オンのときだけ Google アナリティクスと広告を使用します。オフにすると、読み込み済みの広告は再読み込み後に消えます。',
+  'cookie.cmp_manage': 'Cookie の設定を管理',
+  'cookie.cmp_desc': 'ヨーロッパ・英国・スイスからのアクセスは Google の同意ツールで設定します。開いて選択を変更できます。',
   // Brave Detect Dialog
   'braveDetect.title': 'Brave ブラウザ互換性のお知らせ',
   'braveDetect.body': 'Brave ブラウザをお使いのようです。Brave のプライバシー保護機能により、Twitch ストリームが正常に再生できない場合があります（画面がフリーズまたはエラー表示）。',

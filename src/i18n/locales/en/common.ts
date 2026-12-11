@@ -592,6 +592,8 @@ const common = {
   'cookie.privacyNote': 'Your privacy is important to us. You can change your preferences at any time in settings.',
   'cookie.settings_label': 'Analytics and ad cookies',
   'cookie.settings_desc': 'Google Analytics and ads run only when this is on. After turning it off, ads already loaded disappear when you reload.',
+  'cookie.cmp_manage': 'Manage cookie choices',
+  'cookie.cmp_desc': 'Visitors in Europe, the UK and Switzerland choose through Google\'s consent tool. Open it to change your choice.',
   // Brave Detect Dialog
   'braveDetect.title': 'Brave Browser Compatibility Notice',
   'braveDetect.body': 'We detected you are using Brave browser. Due to Brave\'s privacy protection features, Twitch streams may not play correctly (frozen screen or errors).',

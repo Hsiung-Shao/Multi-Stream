@@ -594,6 +594,8 @@ const common = {
   'cookie.privacyNote': '귀하의 개인정보는 저희에게 중요합니다. 설정에서 언제든지 변경할 수 있습니다.',
   'cookie.settings_label': '분석 및 광고 쿠키',
   'cookie.settings_desc': '켜져 있을 때만 Google 애널리틱스와 광고를 사용합니다. 끄면 이미 로드된 광고는 새로고침 후 사라집니다.',
+  'cookie.cmp_manage': '쿠키 선택 관리',
+  'cookie.cmp_desc': '유럽·영국·스위스 방문자는 Google 동의 도구에서 설정합니다. 열어서 선택을 변경할 수 있습니다.',
   // Brave Detect Dialog
   'braveDetect.title': 'Brave 브라우저 호환성 안내',
   'braveDetect.body': 'Brave 브라우저를 사용 중입니다. Brave의 개인정보 보호 기능으로 인해 Twitch 스트림이 정상적으로 재생되지 않을 수 있습니다(화면 멈춤 또는 오류).',

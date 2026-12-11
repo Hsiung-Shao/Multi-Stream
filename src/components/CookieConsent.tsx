@@ -10,7 +10,10 @@ import { useTranslation } from 'react-i18next';
 import { Cookie, X, Check, Shield } from 'lucide-react';
 import { CONSENT_CHANGE_EVENT, hasConsentRecord, isTrackingEnabled, setTrackingConsent } from '../utils/analytics';
 import { RouteLink } from './Navigation/RouteLink';
-import { loadAdSense } from '../utils/adsense';
+import { loadAdSense, onAdSenseBlocked } from '../utils/adsense';
+import { fetchConsentRegion, isCmpManaged, startCmpSync } from '../utils/cmpConsent';
+
+const BANNER_DELAY_MS = 1500;
 
 interface CookieConsentProps {
     onConsentChange?: (accepted: boolean) => void;
@@ -22,23 +25,37 @@ export function CookieConsent({ onConsentChange }: CookieConsentProps) {
     const [isAnimating, setIsAnimating] = useState(false);
 
     useEffect(() => {
-        // 檢查是否已有同意記錄
         if (hasConsentRecord()) {
-            // 已決定過：若先前接受過，補注入 AdSense（橫幅不會再出現）
-            if (isTrackingEnabled()) {
-                loadAdSense();
-            }
+            // 已決定過：先前接受過、或決定來自 Google CMP（要讓 CMP 在，才能改選項、同步撤回），載入 AdSense
+            if (isTrackingEnabled() || isCmpManaged()) loadAdSense();
             return;
         }
-        // 尚未決定：延遲顯示橫幅，避免干擾首次載入
+        // 尚未決定：先問地區。歐洲經濟區、英國、瑞士交給 Google CMP，本站橫幅不出現，避免同意兩次
+        let disposed = false;
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const startedAt = Date.now();
+        const show = () => {
+            if (disposed || hasConsentRecord()) return;
+            setShowBanner(true);
+            setIsAnimating(true);
+        };
         // 橫幅還在時到設定頁選了：橫幅跟著收掉，不然之後再按會蓋掉剛選的
         const hide = () => { clearTimeout(timer); setShowBanner(false); };
         window.addEventListener(CONSENT_CHANGE_EVENT, hide);
-        const timer = setTimeout(() => {
-            setShowBanner(true);
-            setIsAnimating(true);
-        }, 1500);
-        return () => { clearTimeout(timer); window.removeEventListener(CONSENT_CHANGE_EVENT, hide); };
+        fetchConsentRegion().then(region => {
+            if (disposed) return;
+            if (region === 'local') {
+                // 延遲顯示橫幅，避免干擾首次載入
+                timer = setTimeout(show, Math.max(0, BANNER_DELAY_MS - (Date.now() - startedAt)));
+            } else if (region === 'cmp') {
+                // CMP 隨 AdSense 載入；Google 判斷不適用、或腳本被擋（CMP 不會出現）時才退回本站橫幅
+                startCmpSync(show);
+                onAdSenseBlocked(show);
+                loadAdSense();
+            }
+            // null（查不到）：這次不問也不追蹤，下次進站再查
+        });
+        return () => { disposed = true; clearTimeout(timer); window.removeEventListener(CONSENT_CHANGE_EVENT, hide); };
     }, []);
 
     const handleAccept = () => {

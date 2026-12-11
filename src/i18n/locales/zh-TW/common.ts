@@ -587,6 +587,8 @@ const common = {
   'cookie.privacyNote': '您的隱私對我們很重要。您可以隨時在設定中變更您的選擇。',
   'cookie.settings_label': '分析與廣告 Cookie',
   'cookie.settings_desc': '開啟後才會使用 Google Analytics 與廣告。關閉後，已載入的廣告在重新整理後消失。',
+  'cookie.cmp_manage': '管理 Cookie 選項',
+  'cookie.cmp_desc': '歐洲、英國、瑞士的訪客由 Google 的同意工具設定，打開它即可更改選擇。',
   // Brave Detect Dialog
   'braveDetect.title': 'Brave 瀏覽器相容性提醒',
   'braveDetect.body': '偵測到您正在使用 Brave 瀏覽器。由於 Brave 的隱私保護功能，Twitch 串流可能無法正常播放（畫面卡住或出現錯誤）。',
