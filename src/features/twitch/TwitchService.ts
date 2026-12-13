@@ -254,7 +254,7 @@ export class TwitchService implements TwitchApiContract {
     }
 
     public setConfig(config: Partial<TwitchApiConfig>): void {
-        const newConf = this.configResolver.update(config);
+        this.configResolver.update(config);
         // If secrets changed, clear token
         if (config.clientSecret || config.clientId) {
             this.tokenProvider.clearToken();

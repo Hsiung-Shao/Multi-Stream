@@ -18,8 +18,8 @@
   新工作從 `origin/next` 開 worktree。
 - 資料庫:`main`、`next`、`dev` 共用同一個正式 Supabase 資料庫。碰資料庫先備份、先在本機 Supabase 驗證;
   migration 與 Edge Function 部署要先問。根目錄的 `.dev.vars` 指向正式站,不要在根目錄跑 `wrangler pages dev`。
-- 檢查指令:`npm run build`(含 sitemap、SSR 預渲染;專案沒裝 typescript,沒有獨立的型別檢查指令)、
-  `npm run test -- --run`(vitest;不加 `--run` 會停在 watch 模式)。新 worktree 先 `npm ci`。
+- 檢查指令:`npm run build`(含 sitemap、SSR 預渲染)、`npm run typecheck`(tsc,2026-12-11 起 0 錯誤,
+  要保持 0)、`npm run test -- --run`(vitest;不加 `--run` 會停在 watch 模式)。新 worktree 先 `npm ci`。
 - 驗證:`.claude/skills/verify/`(`/verify`)。先讀它的 `SKILL.md` 與 `features/README.md`;
   預設的 hermetic 層不會連到任何正式後端,需要真的 `/api` 或資料庫時用它的 fullstack 層(本機 Supabase)。
 - 介面有 en、zh-TW、zh-CN、ja、ko 五種語言(`src/i18n/locales/`);新增文案至少要同時有 en 與 zh-TW。

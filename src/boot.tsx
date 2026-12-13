@@ -9,6 +9,8 @@ import { splitLangPath } from "../functions/lib/locale.js";
 import { checkAppVersion } from "./utils/versionCheck.ts";
 import { tagsService } from "./features/favorites/TagsService";
 import { listenForClearAllData } from "./utils/clearAllDataSignal";
+import { AppErrorBoundary } from "./components/AppErrorBoundary";
+import { installStaleChunkReload } from "./utils/staleChunkReload";
 
 // Perform version check and cleanup BEFORE anything else
 checkAppVersion();
@@ -80,16 +82,19 @@ const canHydrate = (root: HTMLElement): boolean => {
   return baked === toHtmlLang(i18n.language) && bakedTheme === useUIStore.getState().theme;
 };
 
+// 部署後的舊分頁切頁抓不到舊 chunk → 自動重整一次（另見 AppErrorBoundary）
+installStaleChunkReload();
+
 // 翻譯一律依語言動態載入（見 i18n.ts），先載好再 render，否則畫面是 key；
 // 第二次呼叫：已載入時立即 resolve，第一次失敗（如部署切版瞬間 404）則重試一次。
 ensureLanguageLoaded(i18n.language).then(() => ensureLanguageLoaded(i18n.language)).finally(() => {
   const root = document.getElementById("root")!;
   const app = (
-    <QueryClientProvider client={queryClient}>
-      {/* <I18nProvider> removed, using global i18next instance */}
-      <App />
-      {/* </I18nProvider> */}
-    </QueryClientProvider>
+    <AppErrorBoundary>
+      <QueryClientProvider client={queryClient}>
+        <App />
+      </QueryClientProvider>
+    </AppErrorBoundary>
   );
   if (canHydrate(root)) {
     // 先把當頁與 DeferredGlobals 的 chunk 載好再 hydrate：否則 lazy 邊界會留在 dehydrated 狀態，

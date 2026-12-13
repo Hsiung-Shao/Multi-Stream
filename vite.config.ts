@@ -106,38 +106,22 @@ export default defineConfig(({ isSsrBuild }) => ({
   resolve: {
     extensions: ['.js', '.jsx', '.ts', '.tsx', '.json'],
     alias: {
-      'sonner@2.0.3': 'sonner',
-      'recharts@2.15.2': 'recharts',
-      'react-hook-form@7.55.0': 'react-hook-form',
-      'lucide-react@0.487.0': 'lucide-react',
-      'cmdk@1.1.1': 'cmdk',
-      'class-variance-authority@0.7.1': 'class-variance-authority',
-      '@radix-ui/react-tabs@1.1.3': '@radix-ui/react-tabs',
-      '@radix-ui/react-switch@1.1.3': '@radix-ui/react-switch',
-      '@radix-ui/react-slot@1.1.2': '@radix-ui/react-slot',
-      '@radix-ui/react-slider@1.2.3': '@radix-ui/react-slider',
-      '@radix-ui/react-select@2.1.6': '@radix-ui/react-select',
-      '@radix-ui/react-scroll-area@1.2.3': '@radix-ui/react-scroll-area',
-      '@radix-ui/react-radio-group@1.2.3': '@radix-ui/react-radio-group',
-      '@radix-ui/react-progress@1.1.2': '@radix-ui/react-progress',
-      '@radix-ui/react-popover@1.1.6': '@radix-ui/react-popover',
-      '@radix-ui/react-label@2.1.2': '@radix-ui/react-label',
-      '@radix-ui/react-dropdown-menu@2.1.6': '@radix-ui/react-dropdown-menu',
-      '@radix-ui/react-dialog@1.1.6': '@radix-ui/react-dialog',
-      '@radix-ui/react-collapsible@1.1.3': '@radix-ui/react-collapsible',
-      '@radix-ui/react-checkbox@1.1.4': '@radix-ui/react-checkbox',
-      '@radix-ui/react-avatar@1.1.3': '@radix-ui/react-avatar',
-      '@radix-ui/react-alert-dialog@1.1.6': '@radix-ui/react-alert-dialog',
-      '@radix-ui/react-accordion@1.2.3': '@radix-ui/react-accordion',
       '@': path.resolve(__dirname, './src'),
     },
   },
   build: {
     target: 'esnext',
     outDir: 'build',
-    rollupOptions: isSsrBuild ? {} : {
+    // vite 8 改用 Rolldown。不能沿用 manualChunks：Rolldown 把它轉成 codeSplitting 群組，
+    // 而群組預設 includeDependenciesRecursively=true，vendor-charts 認領 recharts 時會把它依賴的 react
+    // 一起拉進去，結果每一頁都要先下載整包圖表庫（2026-12-11 量到首屏 192→320 KB）。
+    // 關掉它就回到 Rollup 的語意：只有 vendorChunkOf 點名的套件進指定 chunk。
+    rolldownOptions: isSsrBuild ? {} : {
       output: {
-        manualChunks: vendorChunkOf,
+        codeSplitting: {
+          includeDependenciesRecursively: false,
+          groups: [{ name: (id: string) => vendorChunkOf(id) ?? null }],
+        },
       },
     },
     // 啟用代碼分割優化

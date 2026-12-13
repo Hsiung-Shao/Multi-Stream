@@ -245,5 +245,4 @@ export const apiLoader = new ApiLoader();
 // 為了向後兼容，也導出原有的函數
 export const loadTwitchPlayerApi = () => apiLoader.loadTwitchPlayerApi();
 export const loadYouTubeIframeApi = () => apiLoader.loadYouTubePlayerApi();
-export const loadAllPlayerApis = () => apiLoader.loadAllPlayerApis();
 

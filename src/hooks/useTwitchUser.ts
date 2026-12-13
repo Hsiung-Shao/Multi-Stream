@@ -125,7 +125,7 @@ export function useTwitchUser(): UseTwitchUserReturn {
 
                 if (usersRes.ok) {
                     const usersData = await usersRes.json();
-                    const userMap = new Map(usersData.data.map((u: any) => [u.id, u.profile_image_url]));
+                    const userMap = new Map<string, string>(usersData.data.map((u: { id: string; profile_image_url: string }) => [u.id, u.profile_image_url]));
 
                     newChannels = newChannels.map(c => ({
                         ...c,
