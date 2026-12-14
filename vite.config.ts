@@ -9,6 +9,7 @@ import pkg from './package.json';
 import { SEO_DEFAULT_TITLE, SEO_DEFAULT_DESCRIPTION, SEO_ROBOTS_INDEX } from './src/seo/defaults';
 // vendor 分包規則（為什麼改成依套件名分類見該檔）
 import { vendorChunkOf } from './src/buildConfig/vendorChunks';
+import { findChunkCycle } from './src/buildConfig/chunkCycles';
 
 const escapeHtml = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -78,6 +79,19 @@ function preloadBootPlugin(): Plugin {
   };
 }
 
+/** chunk 互相引用就讓 build 失敗（原因見 chunkCycles.ts） */
+function noChunkCyclesPlugin(): Plugin {
+  return {
+    name: 'no-chunk-cycles',
+    apply: (_config, { command, isSsrBuild }) => command === 'build' && !isSsrBuild,
+    generateBundle(_options, bundle) {
+      const chunks = Object.values(bundle).filter((c) => c.type === 'chunk');
+      const cycle = findChunkCycle(Object.fromEntries(chunks.map((c) => [c.fileName, c.imports])));
+      if (cycle) this.error(`chunk 循環引用：${cycle.join(' → ')}`);
+    },
+  };
+}
+
 /**
  * 教學內容的 git 最後修改日（供 TechArticle.dateModified）。與 scripts/generate-sitemap.js 的
  * /instructions lastmod 同一組來源檔、同一退回策略（無 git 歷史/失敗 → build 日），兩邊自洽。
@@ -102,7 +116,7 @@ export default defineConfig(({ isSsrBuild }) => ({
     '__APP_VERSION__': JSON.stringify(process.env.npm_package_version ?? pkg.version),
     '__GUIDES_DATE_MODIFIED__': JSON.stringify(guidesDateModified()),
   },
-  plugins: [seoHtmlPlugin(), preloadBootPlugin(), react(), tailwindcss()],
+  plugins: [seoHtmlPlugin(), preloadBootPlugin(), noChunkCyclesPlugin(), react(), tailwindcss()],
   resolve: {
     extensions: ['.js', '.jsx', '.ts', '.tsx', '.json'],
     alias: {
@@ -113,9 +127,10 @@ export default defineConfig(({ isSsrBuild }) => ({
     target: 'esnext',
     outDir: 'build',
     // vite 8 改用 Rolldown。不能沿用 manualChunks：Rolldown 把它轉成 codeSplitting 群組，
-    // 而群組預設 includeDependenciesRecursively=true，vendor-charts 認領 recharts 時會把它依賴的 react
-    // 一起拉進去，結果每一頁都要先下載整包圖表庫（2026-12-11 量到首屏 192→320 KB）。
+    // 而群組預設 includeDependenciesRecursively=true，會把點名套件的依賴一起拉進去：當時的 vendor-charts
+    // 連 react 都拿走，結果每一頁都要先下載整包圖表庫（2026-12-11 量到首屏 192→320 KB）。
     // 關掉它就回到 Rollup 的語意：只有 vendorChunkOf 點名的套件進指定 chunk。
+    // 代價：點名的套件若有沒點名的依賴，可能形成 chunk 循環引用，由 noChunkCyclesPlugin 把關。
     rolldownOptions: isSsrBuild ? {} : {
       output: {
         codeSplitting: {
