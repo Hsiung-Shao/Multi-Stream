@@ -13,9 +13,9 @@ describe('vendorChunkOf', () => {
         expect(vendorChunkOf(nm('@tanstack/query-core/build/modern/index.js'))).toBe('vendor-react');
     });
 
-    it('圖表庫與 d3 在 vendor-charts', () => {
-        expect(vendorChunkOf(nm('recharts/es6/index.js'))).toBe('vendor-charts');
-        expect(vendorChunkOf(nm('d3-scale/src/linear.js'))).toBe('vendor-charts');
+    it('圖表庫與 d3 不指定，跟著後台頁打包（單獨分包會和 AdminPage 循環引用）', () => {
+        expect(vendorChunkOf(nm('recharts/es6/index.js'))).toBeUndefined();
+        expect(vendorChunkOf(nm('d3-scale/src/linear.js'))).toBeUndefined();
     });
 
     it('Radix 與未列出的套件不指定（交給 Rollup 依使用點分配）；專案原始碼不指定', () => {
