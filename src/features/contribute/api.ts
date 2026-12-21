@@ -70,7 +70,8 @@ export interface ContributionInput {
     name: string;
     nationality: string;
     nationalityEvidenceUrl?: string;
-    affiliation: { type: AffiliationType; groupName?: string };
+    /** groupUrl：新團體的官網或 X（選填） */
+    affiliation: { type: AffiliationType; groupName?: string; groupUrl?: string };
     bio?: string;
     avatarUrl?: string;
     subscriberCount?: string;
