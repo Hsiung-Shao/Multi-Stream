@@ -18,6 +18,7 @@
 //   routeState（物件，或 (lang) => 物件；假後端的狀態，ctx.fresh() 開的分頁共用同一份）：
 //     apiResponses：以「方法 路徑」（例 'POST /api/report'）為鍵，值是 { status?, body }，或 (url) => { status?, body }（函式也可回傳 Promise 來模擬伺服器慢）。
 //                   沒指定時，寫入一律回 403（tutorial_capture_readonly）。要「第一次失敗、第二次成功」就在函式裡用閉包計數。
+//     groups：假 Supabase 的 vtuber_groups 內容（陣列），或 'error'（讀取失敗）。沒指定時是空清單。
 //     onApiRequest：(method, url) => void，每個 /api 請求先通知它（用來記頁面打了哪些 API，不影響回應）。
 // 不會卡死：act／expect／check 進行中若跳出沒被預期的 prompt／alert／confirm（沒走 actTakingPrompt／waitForPrompt），
 //   harness 會關掉它並讓該步驟失敗（訊息含對話框類型與內容）；journey 超過 timeout 記為失敗，照樣寫 report.json，再跑下一條。
@@ -242,6 +243,64 @@ const noTwitchChats = () => {
     const players = srcs.filter((u) => u.includes('player.twitch.tv')).length;
     return players > 0 && !srcs.some((u) => /\/embed\/[^/]+\/chat/.test(u)) ? { players, chats: 0 } : null;
 };
+
+// ---------------------------------------------------------------------------
+// 推薦 VTuber（/schedule/submit）的所屬團體
+// ---------------------------------------------------------------------------
+
+const CONTRIB_API = {
+    'POST /api/vtuber/contribute': { body: { ok: true, id: 'demo' } },
+    'GET /api/vtuber/channel-lookup': { body: { channel: { channelId: 'UCverifyDemoChannel0000000', title: 'Verify Demo', avatarUrl: null, handle: '@verifydemo' }, exists: null, pending: false } },
+};
+const GROUPS = [
+    { name: 'hololive -Myth-', kind: 'agency', nationality: 'JP', parent_id: 'holo' },
+    { name: 'hololive production', kind: 'agency', nationality: 'JP', parent_id: null },
+    { name: 'ぶいすぽっ！（VSPO）', kind: 'agency', nationality: 'JP', parent_id: null },
+    { name: '未查證小團', kind: 'unverified', nationality: null, parent_id: null },
+];
+// 說明文字：團體名稱欄下方的 live region；連結欄位：#cf-group-url
+const newGroupShown = () => (document.getElementById('cf-group-url') && document.querySelector('form p[aria-live=polite]')?.innerText.trim()) || null;
+const newGroupHidden = () => (document.getElementById('cf-group') && !document.querySelector('form p[aria-live=polite]')?.innerText.trim() && !document.getElementById('cf-group-url') ? true : null);
+const submittedShown = () => document.querySelector('[role=status] h2')?.innerText.trim() || null;
+
+/** 開表單、填頻道、選「企業勢」；等團體清單請求結束才往下（否則「沒有說明」會在清單讀完前誤判通過） */
+async function openContributeForm(ctx, S) {
+    const { page, url, act, expect, check, server } = ctx;
+    await act(`${S} 開啟 /schedule/submit`, () => page.goto(url('/schedule/submit')));
+    await expect(`${S} 表單出現`, () => !!document.getElementById('cf-youtube'));
+    await act(`${S} 貼上頻道網址`, async () => {
+        await page.clickEl('#cf-youtube');
+        await page.type('https://www.youtube.com/@verifydemo');
+    });
+    await expect(`${S} 名稱自動帶入`, () => document.getElementById('cf-name')?.value || null);
+    await act(`${S} 所屬選「企業勢」`, async () => {
+        await page.eval(() => document.querySelector('form [role=radio][value=agency]').scrollIntoView({ block: 'center' }));
+        await page.clickEl('form [role=radio][value=agency]');
+    });
+    await expect(`${S} 出現團體名稱欄`, () => !!document.getElementById('cf-group'));
+    await check(`${S} 頁面已經讀過團體清單`, () => (server.groupsServed ? true : null));
+}
+
+/** 捲到欄位、全選、改填 text（空字串＝清空） */
+async function fillField(ctx, label, selector, text) {
+    const { page, act } = ctx;
+    await act(label, async () => {
+        await page.eval((sel) => document.querySelector(sel).scrollIntoView({ block: 'center' }), selector);
+        await page.clickEl(selector);
+        await page.eval((sel) => document.querySelector(sel).select(), selector);
+        if (text) await page.type(text);
+        else await page.key('Backspace', { code: 'Backspace', keyCode: 8 });
+    });
+}
+
+async function submitContributeForm(ctx, label) {
+    const { page, act, expect } = ctx;
+    await expect(`${label}：送出鈕可按`, () => { const b = document.querySelector('form button[type=submit]'); return b && !b.disabled ? true : null; });
+    await act(label, async () => {
+        await page.eval(() => document.querySelector('form button[type=submit]').scrollIntoView({ block: 'center' }));
+        await page.clickEl('form button[type=submit]');
+    });
+}
 
 export const JOURNEYS = [
     {
@@ -1522,6 +1581,99 @@ export const JOURNEYS = [
             await expect(`${S} 視窗 A 的帳號區變成未登入卡片，並顯示被踢提示`, signedOutWithHint);
             await b.expect(`${S} 視窗 B（沒做任何事）的帳號區也變成未登入卡片，並顯示被踢提示`, signedOutWithHint);
             await expectLogoutOnce(ctx, `${S} 兩個視窗合起來只送一次 logout，reason 是 kicked`, [['A', page], ['B', b.page]], 'kicked');
+        },
+    },
+    {
+        id: 'contribute-new-group',
+        feature: 'contribute',
+        desc: '推薦 VTuber：團體不在資料庫時說明可以送出並多一個連結欄位；既有與未查證團體不出現；連結格式錯誤擋下；連結留空送得出去',
+        routeState: () => {
+            const posts = [];
+            return { groups: GROUPS, posts, apiResponses: CONTRIB_API, onApiRequest: (m, u) => { if (m === 'POST' && u.pathname === '/api/vtuber/contribute') posts.push(u.pathname); } };
+        },
+        async run(ctx) {
+            const { expect, check, sleep, server } = ctx;
+            const NEW = '[Scenario: 填入資料庫沒有的團體]';
+            await openContributeForm(ctx, NEW);
+            await fillField(ctx, `${NEW} 填入「全新的公司」`, '#cf-group', '全新的公司');
+            await expect(`${NEW} 出現說明與團體連結欄位`, newGroupShown);
+            const OLD = '[Scenario: 填入既有團體]';
+            await fillField(ctx, `${OLD} 填入大小寫與空白不同的既有名稱`, '#cf-group', '  HOLOLIVE Production ');
+            await expect(`${OLD} 說明與連結欄位都消失`, newGroupHidden);
+            const UNV = '[Scenario: 填入未查證的既有團體]';
+            await fillField(ctx, `${UNV} 先填新名稱`, '#cf-group', '另一間公司');
+            await expect(`${UNV} 說明出現（對照）`, newGroupShown);
+            await fillField(ctx, `${UNV} 改填「未查證小團」`, '#cf-group', '未查證小團');
+            await expect(`${UNV} 沒有說明`, newGroupHidden);
+            const BAD = '[Scenario: 團體連結格式錯誤]';
+            await fillField(ctx, `${BAD} 填入新團體`, '#cf-group', '全新的公司');
+            await expect(`${BAD} 連結欄位出現`, newGroupShown);
+            await fillField(ctx, `${BAD} 連結填「不是網址」`, '#cf-group-url', '不是網址');
+            await submitContributeForm(ctx, `${BAD} 按送出`);
+            await expect(`${BAD} 連結欄位標示錯誤`, () => (document.getElementById('cf-group-url')?.getAttribute('aria-invalid') === 'true' ? document.getElementById('cf-group-url').parentElement.innerText : null));
+            await sleep(800);
+            await check(`${BAD} 沒有送出請求`, () => { if (server.posts.length) throw new Error('送出了'); return '0 次'; });
+            const OK = '[Scenario: 不填團體連結也能送出]';
+            await fillField(ctx, `${OK} 清空連結`, '#cf-group-url', '');
+            await submitContributeForm(ctx, `${OK} 按送出`);
+            await expect(`${OK} 畫面變成「已收到」`, submittedShown);
+            await check(`${OK} 剛好送出一次`, () => (server.posts.length === 1 ? '1 次' : null));
+        },
+    },
+    {
+        id: 'contribute-similar-group',
+        feature: 'contribute',
+        desc: '推薦 VTuber：名稱相近時列出既有團體，公司在子團前面，點了就填入；縮寫也找得到',
+        routeState: () => ({ groups: GROUPS, apiResponses: CONTRIB_API }),
+        async run(ctx) {
+            const { page, act, expect } = ctx;
+            const S = '[Scenario: 改用相近的既有團體]';
+            await openContributeForm(ctx, S);
+            await fillField(ctx, `${S} 填入「hololive」`, '#cf-group', 'hololive');
+            await expect(`${S} 第一個相近團體是公司 hololive production，名稱欄沒被改掉`, () => {
+                const b = [...document.querySelectorAll('[role=group][aria-labelledby=cf-group-similar] button')].map((x) => x.innerText.trim());
+                return b[0] === 'hololive production' && document.getElementById('cf-group').value === 'hololive' ? b.join('、') : null;
+            });
+            await act(`${S} 點「hololive production」`, () => page.clickEl(() => document.querySelector('[role=group][aria-labelledby=cf-group-similar] button')));
+            await expect(`${S} 名稱欄變成 hololive production`, () => (document.getElementById('cf-group').value === 'hololive production' ? true : null));
+            await expect(`${S} 說明消失`, newGroupHidden);
+            const A = '[Scenario: 用縮寫找到既有團體]';
+            await fillField(ctx, `${A} 填入「vspo」`, '#cf-group', 'vspo');
+            await expect(`${A} 列出「ぶいすぽっ！（VSPO）」`, () => ([...document.querySelectorAll('[role=group][aria-labelledby=cf-group-similar] button')].some((b) => b.innerText.trim() === 'ぶいすぽっ！（VSPO）') ? true : null));
+        },
+    },
+    {
+        id: 'contribute-groups-unavailable',
+        feature: 'contribute',
+        desc: '推薦 VTuber：團體清單讀不到時不說是新團體，照樣送得出去',
+        routeState: () => ({ groups: 'error', apiResponses: CONTRIB_API }),
+        async run(ctx) {
+            const S = '[Scenario: 團體清單讀不到]';
+            await openContributeForm(ctx, S);
+            await fillField(ctx, `${S} 填入「全新的公司」`, '#cf-group', '全新的公司');
+            await ctx.sleep(1000);
+            await ctx.expect(`${S} 沒有新團體的說明`, newGroupHidden);
+            await submitContributeForm(ctx, `${S} 按送出`);
+            await ctx.expect(`${S} 畫面變成「已收到」`, submittedShown);
+        },
+    },
+    {
+        id: 'contribute-new-group-mobile',
+        feature: 'contribute',
+        desc: '推薦 VTuber：375px 寬時新團體說明、相近團體與連結欄位不造成橫向捲動',
+        viewport: { width: 375, height: 812 },
+        routeState: () => ({ groups: GROUPS, apiResponses: CONTRIB_API }),
+        async run(ctx) {
+            const S = '[手機寬度]';
+            await openContributeForm(ctx, S);
+            await fillField(ctx, `${S} 填入「hololive」`, '#cf-group', 'hololive');
+            await ctx.expect(`${S} 說明與連結欄位出現`, newGroupShown);
+            await ctx.expect(`${S} 頁面沒有橫向捲動，團體區塊沒有超出畫面`, () => {
+                const w = document.documentElement.clientWidth;
+                const over = [...document.querySelectorAll('#cf-group, #cf-group-url, [aria-labelledby=cf-group-similar] button')].filter((e) => e.getBoundingClientRect().right > w);
+                if (document.documentElement.scrollWidth > w || over.length) throw new Error(`scrollWidth=${document.documentElement.scrollWidth} w=${w} over=${over.length}`);
+                return `寬 ${w}`;
+            });
         },
     },
 ];

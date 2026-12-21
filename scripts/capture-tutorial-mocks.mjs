@@ -378,6 +378,11 @@ function supabaseMock(url, method, state) {
         const rows = demoStreamRows(state.lang);
         return json(url.searchParams.get('status') === 'eq.ended' ? rows.past : rows.active);
     }
+    // 驗證 journey 指定的團體清單（verify.mjs 的 routeState.groups）：陣列照回；'error'＝讀取失敗
+    if (table === 'vtuber_groups' && state.groups) {
+        state.groupsServed = true;
+        return state.groups === 'error' ? json({ message: 'demo failure' }, 500) : json(state.groups);
+    }
     if (table === 'embed_usage') return json(state.embedUsageSites ? [{ sites: state.embedUsageSites, last_seen: new Date().toISOString() }] : []);
     if (table === 'rpc/schedule_person_related') return json({ agency: null, siblings: [], neighbors: [] });
     if (table === 'rpc/my_submissions') {
