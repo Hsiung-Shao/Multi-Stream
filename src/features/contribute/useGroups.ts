@@ -1,4 +1,4 @@
-// 團體清單（名稱、類型、地區，含所有類型）：投稿表單與後台審核用來判斷團體是否已在資料庫。
+// 團體清單（名稱、類型、地區、所屬公司，含所有類型）：投稿表單與後台審核用來判斷團體是否已在資料庫。
 // 不必為此下載整份週表 snapshot。名冊變動很慢，同一個頁面只查一次（後台核准後會讓它重查）。
 
 import { useQuery } from '@tanstack/react-query';
@@ -17,7 +17,7 @@ export function useGroups(): { groups: GroupInfo[]; status: GroupsStatus } {
         queryKey: GROUPS_QUERY_KEY,
         queryFn: async ({ signal }) => {
             const cfg = await resolveRestConfig({ signal });
-            return restGet<GroupInfo[]>(cfg, 'vtuber_groups?select=name,kind,nationality&order=name.asc&limit=1000', { signal });
+            return restGet<GroupInfo[]>(cfg, 'vtuber_groups?select=name,kind,nationality,parent_id&order=name.asc&limit=1000', { signal });
         },
         staleTime: Infinity,
         refetchOnWindowFocus: false,

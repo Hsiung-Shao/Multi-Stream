@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import { matchGroup, type GroupInfo } from '../../src/features/contribute/groupMatch';
 
-const g = (name: string, kind = 'agency'): GroupInfo => ({ name, kind, nationality: null });
+const g = (name: string, kind = 'agency'): GroupInfo => ({ name, kind, nationality: null, parent_id: null });
 const similarNames = (input: string, names: string[]) => {
     const m = matchGroup(input, names.map((n) => g(n)));
     return m.state === 'new' ? m.similar.map((s) => s.name) : m.state;
@@ -37,6 +37,13 @@ describe('matchGroup', () => {
         expect(similarNames('h!', ['hololive'])).toEqual([]);
         expect(similarNames('春日工房', ['春', '（春）'])).toEqual([]);
         expect(similarNames('春魚', ['春魚創意'])).toEqual(['春魚創意']);
+    });
+
+    it('子團再多、名稱再短，也不會把公司擠出清單', () => {
+        const units = ['Myth', 'Advent', 'AREA15', 'holoro', 'Justice', 'Promise'].map((u) => ({ ...g(`hololive -${u}-`), parent_id: 'p' }));
+        const m = matchGroup('hololive', [...units, g('hololive production')]);
+        expect(m.state === 'new' && m.similar[0].name).toBe('hololive production');
+        expect(m.state === 'new' && m.similar).toHaveLength(5);
     });
 
     it('最多 5 個，長度差小的在前，同長度差依名稱排；與清單順序無關', () => {

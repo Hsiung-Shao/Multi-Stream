@@ -55,7 +55,7 @@ const report = {
     group: null,
 };
 
-const COMPANY = { name: '某公司', kind: 'agency', nationality: 'TW' };
+const COMPANY = { name: '某公司', kind: 'agency', nationality: 'TW', parent_id: null };
 
 beforeEach(() => {
     calls = [];
@@ -174,7 +174,7 @@ describe('投稿審核', () => {
     });
 
     it('點相近的既有團體就改用，核准送 group_name', async () => {
-        groups = [{ name: '某公司（ABC）', kind: 'agency', nationality: 'JP' }];
+        groups = [{ name: '某公司（ABC）', kind: 'agency', nationality: 'JP', parent_id: null }];
         wrap(<ContributionsTab />);
         await screen.findByText('新團體');
         fireEvent.click(screen.getByRole('button', { name: '某公司（ABC）' }));

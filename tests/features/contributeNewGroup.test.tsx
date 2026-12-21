@@ -8,10 +8,10 @@ import { resetTurnstileConfigCache } from '../../src/features/contribute/api';
 import { resetRestConfigCache } from '../../src/features/schedule/restClient';
 
 const GROUPS = [
-    { name: 'hololive production', kind: 'agency', nationality: 'JP' },
-    { name: 'ぶいすぽっ！（VSPO）', kind: 'agency', nationality: 'JP' },
-    { name: '小圈圈', kind: 'unverified', nationality: null },
-    { name: '某社團', kind: 'circle', nationality: 'TW' },
+    { name: 'hololive production', kind: 'agency', nationality: 'JP', parent_id: null },
+    { name: 'ぶいすぽっ！（VSPO）', kind: 'agency', nationality: 'JP', parent_id: null },
+    { name: '小圈圈', kind: 'unverified', nationality: null, parent_id: null },
+    { name: '某社團', kind: 'circle', nationality: 'TW', parent_id: null },
 ];
 const NEW_GROUP_NOTE = '目前沒有這個團體，可以直接送出，審核時會一併建立。';
 const URL_LABEL = /團體官網或 X/;
