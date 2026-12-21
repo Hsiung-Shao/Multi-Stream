@@ -114,6 +114,26 @@ describe('validateContribution', () => {
     ])('%j → %s', (over, error) => expect(validateContribution(goodContribution(over)).error).toBe(error));
 });
 
+describe('validateContribution：團體連結', () => {
+    const agency = (groupUrl?: unknown, type = 'agency') => validateContribution(goodContribution({ affiliation: { type, groupName: '新公司', groupUrl } }));
+
+    it('留空 → null；有填就正規化', () => {
+        expect(agency().value.affiliation.groupUrl).toBeNull();
+        expect(agency('   ').value.affiliation.groupUrl).toBeNull();
+        expect(agency(' x.com/newco ').value.affiliation.groupUrl).toBe('https://x.com/newco');
+        expect(agency('http://newco.example', 'circle').value.affiliation.groupUrl).toBe('http://newco.example/');
+    });
+
+    it.each(['not a url', 'javascript:alert(1)', 'ftp://newco.example'])('%s → invalid_group_url', (url) => {
+        expect(agency(url).error).toBe('invalid_group_url');
+    });
+
+    it('個人勢不存團體連結，殘留的壞值也不擋投稿', () => {
+        expect(agency('https://newco.example', 'personal').value.affiliation.groupUrl).toBeNull();
+        expect(agency('not a url', 'personal').value.affiliation.groupUrl).toBeNull();
+    });
+});
+
 describe('validateReport', () => {
     it('依類型要求對象', () => {
         expect(validateReport({ kind: 'vtuber_info', reasons: ['name'] }).error).toBe('invalid_target');
@@ -255,6 +275,16 @@ describe('POST /api/vtuber/contribute', () => {
         expect(row.payload).toMatchObject({ name: '新人', youtube_channel_id: UC, handle: 'newbie_vt', channel_title: '新人 & 測試', x_url: 'https://x.com/abc', twitch_login: 'newbie' });
         expect(row.ip_hash).toMatch(/^[0-9a-f]{64}$/);
         expect(JSON.stringify(row)).not.toContain('203.0.113.9');
+    });
+
+    it('團體名稱與團體連結存進 payload；沒填連結存 null', async () => {
+        const written = async (affiliation: Record<string, string>) => {
+            calls = [];
+            expect((await run(goodContribution({ affiliation }))).status).toBe(201);
+            return (calls.find((c) => c.method === 'POST' && c.url.includes('vtuber_contributions'))!.body as { payload: Record<string, unknown> }).payload;
+        };
+        expect(await written({ type: 'agency', groupName: '新公司', groupUrl: 'x.com/newco' })).toMatchObject({ group_name: '新公司', group_url: 'https://x.com/newco' });
+        expect(await written({ type: 'circle', groupName: '新社團' })).toMatchObject({ group_name: '新社團', group_url: null });
     });
 
     it('已在站上 → 409 exists 附個人頁；已有待審 → 409 pending_exists', async () => {

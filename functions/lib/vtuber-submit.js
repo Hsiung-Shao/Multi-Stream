@@ -290,6 +290,10 @@ export function validateContribution(body) {
     const groupName = str(aff.groupName);
     if (groupName.length > LIMITS.groupName) return { error: 'invalid_affiliation' };
     if (aff.type !== 'personal' && !groupId && !groupName) return { error: 'affiliation_name_required' };
+    // 新團體的官網或 X（選填，給審核者查證）；個人勢沒有團體，一律不存
+    const groupUrlRaw = aff.type === 'personal' ? '' : str(aff.groupUrl);
+    const groupUrl = groupUrlRaw ? normalizeHttpUrl(groupUrlRaw) : null;
+    if (groupUrlRaw && !groupUrl) return { error: 'invalid_group_url' };
 
     const bio = str(body.bio);
     if (bio.length > LIMITS.bio) return { error: 'invalid_bio' };
@@ -324,7 +328,7 @@ export function validateContribution(body) {
             name,
             nationality: body.nationality,
             nationalityEvidenceUrl: evidence,
-            affiliation: { type: aff.type, groupId: groupId || null, groupName: groupName || null },
+            affiliation: { type: aff.type, groupId: groupId || null, groupName: groupName || null, groupUrl },
             bio: bio || null,
             avatarUrl,
             subscriberClaim: subscriberClaim || null,
