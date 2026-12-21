@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch, ApiError, GATE_ERRORS } from './useAdminAnnouncements';
+import { GROUPS_QUERY_KEY } from '../../contribute/useGroups';
 
 export interface ContributionPayload {
     name?: string;
@@ -14,6 +15,8 @@ export interface ContributionPayload {
     affiliation_type?: 'personal' | 'agency' | 'circle';
     group_id?: string | null;
     group_name?: string | null;
+    /** 投稿者填的團體官網或 X（新團體查證用） */
+    group_url?: string | null;
     bio?: string | null;
     x_url?: string | null;
     facebook_url?: string | null;
@@ -95,6 +98,8 @@ export interface ReportRecord {
 /** 補充資料可套用的欄位（與後端 SUGGESTED_KEYS 一致） */
 export type ApplyField = 'x' | 'facebook' | 'instagram' | 'youtube' | 'twitch' | 'bio';
 
+export type NewGroupKind = 'agency' | 'circle' | 'unverified';
+
 /** 核准時的覆蓋欄位（與後端 validateOverrides 白名單一致） */
 export interface ApproveOverrides {
     name?: string;
@@ -107,7 +112,7 @@ export interface ApproveOverrides {
     twitch_login?: string;
     affiliation_type?: 'personal' | 'agency' | 'circle';
     group_name?: string;
-    new_group?: { name: string; kind: 'agency' | 'circle'; nationality?: string | null };
+    new_group?: { name: string; kind: NewGroupKind; nationality?: string | null };
     reviewer_notes?: string;
 }
 
@@ -132,6 +137,10 @@ export function useApproveContribution() {
                 body: JSON.stringify({ overrides }),
             }),
         onSuccess: () => qc.invalidateQueries({ queryKey: [CONTRIB_KEY] }),
+        // 剛建的團體、或 group_exists／group_unresolved 代表清單過時：重查，但不讓按鈕等它
+        onSettled: () => {
+            void qc.invalidateQueries({ queryKey: GROUPS_QUERY_KEY });
+        },
     });
 }
 
@@ -195,8 +204,8 @@ const ERRORS: Record<string, string> = {
     not_pending: '這筆已經審核過了',
     exists: '這個 YouTube 頻道已經在站上',
     twitch_exists: '這個 Twitch 帳號已經屬於站上另一位 VTuber',
-    group_exists: '已有同名團體：請取消「建立新團體」，改用既有團體名稱',
-    group_unresolved: '找不到這個團體：請確認名稱，或勾選「建立新團體」',
+    group_exists: '已有同名團體，不能再建立：請用「既有團體」核准',
+    group_unresolved: '找不到這個團體：請確認名稱，或用「新團體」核准',
     group_not_found: '指定的團體不存在',
     invalid_name: '名稱無效（必填、最多 100 字）',
     invalid_nationality: '地區無效',
