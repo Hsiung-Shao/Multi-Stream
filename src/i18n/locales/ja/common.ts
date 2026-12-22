@@ -670,6 +670,7 @@ const common = {
   'layout.save_dialog_placeholder': '例：FPS 観戦モード',
   'media.mute_stream': 'ミュート',
   'media.unmute_stream': 'ミュート解除',
+  'media.volume_in_player': '音量はプレーヤーで調整してください',
   'media.stream_fallback_name': '配信 #{{id}}',
   'chat.not_configured': 'このウィンドウにはチャットが設定されていません',
   'common.got_it': 'わかりました',

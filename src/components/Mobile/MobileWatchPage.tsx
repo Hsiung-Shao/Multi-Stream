@@ -5,8 +5,8 @@ import { useUIStore } from '../../store/useUIStore';
 import { Volume2, VolumeX, X, Tv, ChevronDown, ChevronUp } from 'lucide-react';
 import { Slider } from '../ui/slider';
 import { StreamIframe } from '../Canvas/WindowParts/StreamIframe';
-import { streamLevel } from '../../utils/audioLevels';
-import { PLATFORM_STYLE } from '../../utils/platforms';
+import { streamLevel, supportsVolume } from '../../utils/audioLevels';
+import { PLATFORM_STYLE, type StreamPlatform } from '../../utils/platforms';
 import { setMasterLevel } from '../../store/audioLevelActions';
 
 interface MobileWatchPageProps {
@@ -31,6 +31,13 @@ export function MobileWatchPage({ isLandscape = false }: MobileWatchPageProps) {
         const volume = masterMuted ? 0 : streamLevel(stream, masterVolume);
         return { volume, muted: masterMuted || (stream.isMuted ?? false) || volume === 0 };
     };
+
+    /** 本站調不了音量的平台：在卡片上標出平台並說明 */
+    const volumeNote = ({ platform }: { platform: StreamPlatform }) => (supportsVolume(platform) ? null : (
+        <p className="shrink-0 px-3 pb-1.5 text-[11px] leading-4 text-muted-foreground">
+            {PLATFORM_STYLE[platform].name} · {t('media.volume_in_player')}
+        </p>
+    ));
 
     if (activeStreams.length === 0) {
         return (
@@ -114,6 +121,7 @@ export function MobileWatchPage({ isLandscape = false }: MobileWatchPageProps) {
                                         <X className="w-3.5 h-3.5" />
                                     </button>
                                 </div>
+                                {volumeNote(stream)}
                             </div>
                         );
                     })}
@@ -187,6 +195,7 @@ export function MobileWatchPage({ isLandscape = false }: MobileWatchPageProps) {
                                 <X className="w-4 h-4" />
                             </button>
                         </div>
+                        {volumeNote(stream)}
                     </div>
                 );
             })}

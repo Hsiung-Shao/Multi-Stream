@@ -44,11 +44,18 @@ export function useIslandQuickActions() {
         }
 
         let successCount = 0;
+        let kickSkipped = 0;
 
         try {
             const targetCategoryId: string | null = null;
 
             for (const stream of streams) {
+                // 收藏還沒有 Kick 平台值：先存成 'other' 之後得轉換使用者的資料，所以略過並告訴使用者
+                if (stream.platform === 'kick') {
+                    kickSkipped++;
+                    continue;
+                }
+
                 let url = '';
                 if (stream.platform === 'twitch') {
                     url = `https://twitch.tv/${stream.channelId}`;
@@ -68,7 +75,13 @@ export function useIslandQuickActions() {
                 }
             }
 
-            toast.success(t('favorites:batch_save_success_simple', { count: successCount }));
+            // 只有 Kick 時什麼都沒收藏，不能顯示成功
+            if (successCount > 0 || kickSkipped === 0) {
+                toast.success(t('favorites:batch_save_success_simple', { count: successCount }));
+            }
+            if (kickSkipped > 0) {
+                toast.info(successCount > 0 ? t('favorites:kick_skipped', { count: kickSkipped }) : t('favorites:kick_only'));
+            }
 
         } catch {
             console.error('Quick save failed');

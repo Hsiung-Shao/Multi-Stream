@@ -114,3 +114,45 @@ describe('MediaControlPanel 行為', () => {
         expect(names()).toEqual(['A', 'C']);
     });
 });
+
+// Kick 播放器沒有控制介面：沒有推桿與數字框，其他功能照常
+describe('MediaControlPanel 的 Kick 那一路', () => {
+    const kick = (extra: Partial<StreamData> = {}) => mk(2, 'demo_kick', { platform: 'kick', volume: undefined, level: 50, ...extra });
+    const setupMixed = () => {
+        useUIStore.setState({ masterVolume: 50 });
+        setup([mk(1, 'demo_channel', { volume: undefined, level: 40 }), kick()]);
+    };
+
+    it('沒有推桿與數字框，顯示說明並保留 M 鈕；其他平台照舊', () => {
+        setupMixed();
+        const other = group('demo_channel');
+        expect(within(other).getByRole('slider')).toBeTruthy();
+        expect(within(other).getByRole('textbox')).toBeTruthy();
+
+        const k = group('demo_kick');
+        expect(within(k).queryByRole('slider')).toBeNull();
+        expect(within(k).queryByRole('textbox')).toBeNull();
+        expect(within(k).getByText('音量請在播放器調整')).toBeTruthy();
+        fireEvent.click(within(k).getByRole('button', { name: '靜音' }));
+        expect(streams()[1].isMuted).toBe(true);
+        expect(streams()[0].isMuted).toBe(false);
+    });
+
+    it('選取 Kick 那一路：左移、右移、重新整理、移除照常', () => {
+        setupMixed();
+        fireEvent.click(within(group('demo_kick')).getByRole('button', { name: 'demo_kick' }));
+        fireEvent.click(screen.getByRole('button', { name: '重新整理' }));
+        expect(streams()[1]._reloadKey).toBe(1);
+        fireEvent.click(screen.getByRole('button', { name: '移除' }));
+        expect(names()).toEqual(['demo_channel']);
+    });
+
+    it('總音量調到 0 時 Kick 跟著靜音，調回時恢復', () => {
+        setupMixed();
+        const input = within(group('總音量')).getByLabelText('總音量數值');
+        commit(input, '0');
+        expect(streams()[1].isMuted).toBe(true);
+        commit(input, '50');
+        expect(streams()[1].isMuted).toBe(false);
+    });
+});

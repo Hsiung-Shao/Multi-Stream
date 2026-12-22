@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { MobileWatchPage } from '../../src/components/Mobile/MobileWatchPage';
+import i18n from '../../src/i18n/i18n';
 import type { StreamData } from '../../src/utils/streamUtils';
 
 // jsdom 沒有 ResizeObserver，Radix 的 Slider（主音量）在掛載時會用到
@@ -105,5 +106,21 @@ describe('MobileWatchPage 音量傳遞', () => {
 
         expect(iframeProps).toHaveLength(2);
         expect(iframeProps.find(p => p.id === 1)!.volume).toBe(40);
+    });
+});
+
+describe('MobileWatchPage 的 Kick 卡片', () => {
+    beforeEach(() => {
+        uiState = { masterVolume: 100, masterMuted: false };
+        streams.push({
+            id: 3, platform: 'kick', channelId: 'demo_kick', videoId: '',
+            originalUrl: '', level: 50, chatVisible: false, isMuted: false, displayName: 'demo_kick',
+        });
+    });
+    afterEach(() => { streams.pop(); });
+
+    it.each([false, true])('橫向＝%s：只有 Kick 卡片標示平台並說明音量在播放器調整', (isLandscape) => {
+        render(<MobileWatchPage isLandscape={isLandscape} />);
+        expect(screen.getAllByText(`Kick · ${i18n.t('common:media.volume_in_player')}`)).toHaveLength(1);
     });
 });

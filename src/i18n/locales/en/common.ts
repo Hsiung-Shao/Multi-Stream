@@ -668,6 +668,7 @@ const common = {
   'layout.save_dialog_placeholder': 'e.g. FPS spectator mode',
   'media.mute_stream': 'Mute',
   'media.unmute_stream': 'Unmute',
+  'media.volume_in_player': 'Adjust volume in the player',
   'media.stream_fallback_name': 'Stream #{{id}}',
   'chat.not_configured': 'No chat for this window',
   'common.got_it': 'Got it',

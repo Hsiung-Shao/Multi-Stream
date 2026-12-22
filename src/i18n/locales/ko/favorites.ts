@@ -235,6 +235,8 @@ export default {
   no_streams_to_save: '저장할 스트림이 없습니다',
   save_entire_canvas: '현재 캔버스 저장',
   batch_save_success_simple: '스트림 {{count}}개를 저장했습니다',
+  'kick_skipped': '즐겨찾기에 저장되지 않은 Kick 방송: {{count}}개',
+  'kick_only': '현재 Kick 방송은 즐겨찾기에 추가할 수 없습니다',
   'tagWellPlaceholder': '태그 선택 또는 검색…',
 
   // Manager toasts / bulk load

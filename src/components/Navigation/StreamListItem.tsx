@@ -3,7 +3,7 @@ import { Slider } from '../ui/slider';
 import { VolumeNumberInput } from './VolumeNumberInput';
 import { cn } from '../ui/utils';
 import { StreamData } from '../../utils/streamUtils';
-import { streamLevel } from '../../utils/audioLevels';
+import { streamLevel, supportsVolume } from '../../utils/audioLevels';
 import { platformStyle } from '../../utils/platforms';
 import { TFunction } from 'i18next';
 
@@ -88,27 +88,36 @@ export const StreamListItem = ({
                 <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full" style={{ background: platformStyle(stream.platform)?.soft ?? '#85858b' }} />
                 <span className="truncate">{name}</span>
             </button>
-            <Slider
-                orientation="vertical"
-                thumbLabel={`${name} ${t('controlPanel:volume')}`}
-                value={[volume]}
-                onValueChange={(vals) => onVolumeChange(stream.id, vals[0])}
-                min={0}
-                max={100}
-                step={1}
-                className={cn(
-                    faderClass(compact ? 'short' : 'tall', selected ? '[&_[data-slot=slider-range]]:bg-[#ededed]' : '[&_[data-slot=slider-range]]:bg-[#a1a1a6]'),
-                    (muted || masterMuted) && 'opacity-40',
-                )}
-            />
-            {/* 總靜音時仍顯示這一路自己的音量，以變暗表示目前聽不到 */}
-            <VolumeNumberInput
-                value={volume}
-                dimmed={masterMuted || muted}
-                label={t('controlPanel:streamVolumeValue', { index: index + 1, name })}
-                onCommit={(v) => onVolumeChange(stream.id, v)}
-                className={selected ? 'border-[#7c3aed]' : undefined}
-            />
+            {supportsVolume(stream.platform) ? (
+                <>
+                    <Slider
+                        orientation="vertical"
+                        thumbLabel={`${name} ${t('controlPanel:volume')}`}
+                        value={[volume]}
+                        onValueChange={(vals) => onVolumeChange(stream.id, vals[0])}
+                        min={0}
+                        max={100}
+                        step={1}
+                        className={cn(
+                            faderClass(compact ? 'short' : 'tall', selected ? '[&_[data-slot=slider-range]]:bg-[#ededed]' : '[&_[data-slot=slider-range]]:bg-[#a1a1a6]'),
+                            (muted || masterMuted) && 'opacity-40',
+                        )}
+                    />
+                    {/* 總靜音時仍顯示這一路自己的音量，以變暗表示目前聽不到 */}
+                    <VolumeNumberInput
+                        value={volume}
+                        dimmed={masterMuted || muted}
+                        label={t('controlPanel:streamVolumeValue', { index: index + 1, name })}
+                        onCommit={(v) => onVolumeChange(stream.id, v)}
+                        className={selected ? 'border-[#7c3aed]' : undefined}
+                    />
+                </>
+            ) : (
+                // 高度比照推桿＋數字框，M 鈕和其他路對齊
+                <p className={cn('flex items-center justify-center px-1 text-center text-[11px] leading-4 text-[#85858b]', compact ? 'h-[156px]' : 'h-[216px]')}>
+                    {t('media.volume_in_player')}
+                </p>
+            )}
             <button
                 type="button"
                 aria-pressed={muted}

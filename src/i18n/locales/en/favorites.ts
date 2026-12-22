@@ -204,6 +204,8 @@ export default {
   no_streams_to_save: 'No streams to save',
   save_entire_canvas: 'Save current canvas',
   batch_save_success_simple: 'Saved {{count}} streams',
+  'kick_skipped': 'Kick streams not saved to favorites: {{count}}',
+  'kick_only': 'Kick streams can\'t be added to favorites yet',
   // Layout Manager
   'layout_manager.delete_confirm': 'Delete',
   'layout_manager.apply': 'Apply',

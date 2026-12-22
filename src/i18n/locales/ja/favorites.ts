@@ -235,6 +235,8 @@ export default {
   no_streams_to_save: '保存できるストリームがありません',
   save_entire_canvas: '現在のキャンバスを保存',
   batch_save_success_simple: '{{count}} 個のストリームを保存しました',
+  'kick_skipped': 'お気に入りに保存されなかった Kick の配信：{{count}} 件',
+  'kick_only': 'Kick の配信は現在お気に入りに追加できません',
   'tagWellPlaceholder': 'タグを選択または検索…',
 
   // Manager toasts / bulk load
