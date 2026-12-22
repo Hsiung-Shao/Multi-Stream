@@ -135,8 +135,8 @@ describe('X 這一輪要掃誰', () => {
     expect(dueXPeople([p('stuck', true), p('waiting')], accounts, opts).map((x) => x.handle)).toEqual(['waiting', 'stuck']);
   });
 
-  it('連續三輪查無才降為一週一次，兩輪以內照常重試', () => {
-    const accounts = { gone: { triedAt: hoursAgo(48), notFound: 3 }, maybe: { triedAt: hoursAgo(48), notFound: 2 } };
+  it('連續六輪查無才降為一週一次，之前照常重試', () => {
+    const accounts = { gone: { triedAt: hoursAgo(48), notFound: 6 }, maybe: { triedAt: hoursAgo(48), notFound: 5 } };
     expect(dueXPeople([p('gone'), p('maybe')], accounts, opts).map((x) => x.handle)).toEqual(['maybe']);
     accounts.gone.triedAt = hoursAgo(24 * 8);
     expect(dueXPeople([p('gone')], accounts, opts)).toHaveLength(1);

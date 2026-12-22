@@ -79,6 +79,11 @@ export class Rest {
     });
   }
 
+  /** 呼叫資料庫函式 */
+  async rpc(name, args = {}) {
+    return (await this.request(`rpc/${name}`, { method: 'POST', body: JSON.stringify(args) })).data;
+  }
+
   /** 回更新的列數 */
   async patch(table, filter, body) {
     const r = await this.request(`${table}?${filter}`, {

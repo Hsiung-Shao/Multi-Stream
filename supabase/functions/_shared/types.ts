@@ -37,6 +37,8 @@ export interface StreamRow extends Record<string, unknown> {
   fetched_at: string;
   /** 時間未定（2026-10-14）：scheduled_start 存台北當天 00:00；只有 community_post／user_submission 會是 true。舊資料／寫入端可省略（資料庫預設 false） */
   time_tbd?: boolean;
+  /** 平台未定（2026-12-23）：週表圖看不出平台，platform 是佔位值；只有 community_post／user_submission 會是 true */
+  platform_tbd?: boolean;
   /** VOD（2026-11-04）：ended 後由 _shared/vod.ts 補；寫入端可省略（資料庫預設 unknown） */
   vod_id?: string | null;
   vod_status?: 'unknown' | 'ok' | 'missing' | 'expired';

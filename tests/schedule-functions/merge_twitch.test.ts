@@ -215,6 +215,17 @@ describe('snapshot 合併與 slug', () => {
     expect(snap.channels.v1.slug).toBe('one');
   });
 
+  it('併入的週表預告不掛 also：那是同一場的公告，不是另一個平台也在播', () => {
+    const snap = buildSnapshot([srow({ id: 'yt' }), srow({ id: 'post', external_id: 'post:x:1', source: 'community_post', merged_with: 'yt' })], vt, new Map(), T0, null);
+    expect(snap.upcoming).toHaveLength(1);
+    expect('also' in snap.upcoming[0]).toBe(false);
+  });
+
+  it('平台未定只在 true 時輸出', () => {
+    const snap = buildSnapshot([srow({ id: 'a' }), srow({ id: 'b', external_id: 'post:x:1', source: 'community_post', platform_tbd: true })], vt, new Map(), T0, null);
+    expect(snap.upcoming.map((s) => s.platform_tbd)).toEqual([undefined, true]);
+  });
+
   it('直播中超過 2 小時沒被確認（fetched_at 太舊）不輸出；直播中依開播時間新的在前、沒有開播時間的排最後', () => {
     const snap = buildSnapshot(
       [

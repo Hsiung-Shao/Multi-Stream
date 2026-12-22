@@ -104,6 +104,8 @@ export interface SnapshotStream {
   actual_end?: string;
   /** 時間未定（只在 true 時輸出）：scheduled_start 是台北當天 00:00，前端顯示「時間未定」、排在當天最後 */
   time_tbd?: true;
+  /** 平台未定（只在 true 時輸出）：platform 是佔位值，前端不能拿來顯示 */
+  platform_tbd?: true;
   /** VOD（只在 ended 列、且已查到結果時輸出）：ok 帶 vod_id（Twitch 為 Helix videos id）、missing 前端退回頻道影片列表 */
   vod_id?: string;
   vod_status?: 'ok' | 'missing';
@@ -168,6 +170,8 @@ export function buildSnapshot(
     const primary = byId.get(s.merged_with);
     if (!primary || !visible(primary)) continue;
     merged.add(s.id);
+    // 週表預告只是同一場的公告，不是另一個平台的直播：不掛 also，否則會顯示不實的「也在 YouTube」
+    if (s.source === 'community_post' || s.source === 'user_submission') continue;
     const list = alsoOf.get(primary.id) ?? [];
     list.push({ platform: s.platform, external_id: s.external_id, source: s.source });
     alsoOf.set(primary.id, list);
@@ -186,6 +190,7 @@ export function buildSnapshot(
       actual_start: s.actual_start,
       actual_end: s.actual_end,
       time_tbd: s.time_tbd === true ? true : null,
+      platform_tbd: s.platform_tbd === true ? true : null,
       vod_id: s.status === 'ended' && s.vod_status === 'ok' && s.vod_id ? s.vod_id : null,
       vod_status: s.status === 'ended' && (s.vod_status === 'ok' || s.vod_status === 'missing') ? s.vod_status : null,
       also: alsoOf.get(s.id) ?? null,

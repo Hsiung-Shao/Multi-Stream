@@ -51,7 +51,7 @@ export function resumeIndex(roster, cursor) {
 }
 
 /** 連續這麼多輪都 404 才當成帳號真的不在了，改成一週查一次（單次 404 不可靠，見 xposts.mjs） */
-const X_NOT_FOUND_ROUNDS = 3;
+const X_NOT_FOUND_ROUNDS = 6;
 const X_NOT_FOUND_RECHECK_MS = 7 * 86400e3;
 
 /**

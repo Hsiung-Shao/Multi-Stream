@@ -212,7 +212,7 @@ DO $$
 DECLARE r json;
 BEGIN
   r := public.schedule_snapshot_source(now() - interval '12 hours');
-  IF (r->'active'->'cols')::text <> '["id","vtuber_id","platform","external_id","source","status","scheduled_start","actual_start","actual_end","title","category","is_schedule_frame","fetched_at","merged_with"]' THEN
+  IF (r->'active'->'cols')::text <> '["id","vtuber_id","platform","external_id","source","status","scheduled_start","actual_start","actual_end","title","category","is_schedule_frame","fetched_at","merged_with","time_tbd","vod_id","vod_status","platform_tbd"]' THEN
     RAISE EXCEPTION 'V7 失敗：active 欄位不符：%', r->'active'->'cols';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM json_array_elements(r->'active'->'rows') x WHERE x->>3 = 'zzV2Strm001') THEN

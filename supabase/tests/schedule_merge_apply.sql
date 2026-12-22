@@ -346,7 +346,8 @@ BEGIN
   PERFORM pg_temp.zz_chk('C3 社群週表（a）不併入其他社群／投稿場次', 23, 1, NULL);
   PERFORM pg_temp.zz_chk('C3 使用者投稿與社群週表彼此不合併（b）', 23, 2, NULL);
   PERFORM pg_temp.zz_chk('C3 兩個社群場次也不合併（c）', 23, 3, NULL);
-  PERFORM pg_temp.zz_chk('C4 超過 30 分鐘就不併', 24, 2, NULL);
+  -- 3 小時內的一對一改時間規則（其餘情境見 schedule_autopublish.sql）
+  PERFORM pg_temp.zz_chk('C4 超過 30 分鐘、同日一對一 → 併入待機室', 24, 2, 1);
 
   PERFORM pg_temp.zz_chk('T10 時間未定社群場次併入同人同台北日期的待機室', 25, 1, 2, 'scheduled');
   PERFORM pg_temp.zz_chk('T10 投稿來源的時間未定場次同樣併入同日待機室', 26, 1, 2, 'scheduled');
