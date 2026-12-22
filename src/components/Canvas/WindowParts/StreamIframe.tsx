@@ -4,6 +4,8 @@ import { apiLoader } from '../../../utils/apiLoader';
 import { StreamData } from '../../../utils/streamUtils';
 import { detectAudioDrift, isUserDrift, type AudioState, type DriftState } from './audioDrift';
 import { playerVolume } from '../../../utils/audioLevels';
+import { KickPlayer } from './KickPlayer';
+import { hasUserActivation, useFirstInteraction } from './useFirstInteraction';
 
 interface StreamIframeProps {
     streamData: StreamData;
@@ -26,7 +28,16 @@ declare global {
     }
 }
 
-export function StreamIframe({
+export function StreamIframe(props: StreamIframeProps) {
+    // Kick 沒有 player 物件可呼叫。要在元件層分流：同一個元件裡看平台再決定呼叫哪些 hook 會違反 hook 規則
+    if (props.streamData.platform === 'kick') {
+        return <KickPlayer streamData={props.streamData} isMuted={props.isMuted} className={props.className} />;
+    }
+    return <SdkStreamIframe {...props} />;
+}
+
+/** Twitch、YouTube：用官方嵌入 API 建立 player 物件並登記到 playerStore */
+function SdkStreamIframe({
     streamData,
     volume,
     isMuted,
@@ -54,7 +65,7 @@ export function StreamIframe({
         applyVolume(player, v, m, streamData.platform);
         // 記下播放器真正收到的值（取整、最低 1），讀回來比對才不會把取整當成使用者調整
         driftRef.current = { applied: { volume: playerVolume(v), muted: m }, appliedAt: Date.now(), pending: null };
-        appliedActivatedRef.current = navigator.userActivation?.hasBeenActive ?? true;
+        appliedActivatedRef.current = hasUserActivation();
     };
 
     // Track initialization state to prevent double creation
@@ -161,32 +172,19 @@ export function StreamIframe({
             driftRef.current = next;
             if (!report) return;
             // 套用時頁面還沒被互動過（瀏覽器擋開聲音）：這個靜音不是使用者按的，不寫回；等第一次互動時重新套用（下方 effect）
-            if (!isUserDrift(report, state.applied, appliedActivatedRef.current, navigator.userActivation?.hasBeenActive ?? true)) return;
+            if (!isUserDrift(report, state.applied, appliedActivatedRef.current, hasUserActivation())) return;
             onAudioDriftRef.current?.(report);
         }, DRIFT_POLL_MS);
         return () => clearInterval(timer);
     }, [pollDrift, streamData.platform]);
 
     // 頁面第一次被使用者點擊或按鍵時重新套用一次：載入時被瀏覽器擋下的開聲音，這時才會成功（不用定時重試）
-    useEffect(() => {
-        if (!pollDrift || (navigator.userActivation?.hasBeenActive ?? true)) return;
-        // 觸控的 pointerdown、Esc 這類事件瀏覽器不算互動：還沒被標成已互動就繼續等（用 pointerup，觸控放開才算）
-        const onFirst = () => {
-            if (!(navigator.userActivation?.hasBeenActive ?? true)) return;
-            remove();
-            const player = playerRef.current;
-            if (!player || !readyRef.current) return;
-            const { volume: v, isMuted: m } = latestAudioRef.current;
-            apply(player, v, m);
-        };
-        const remove = () => {
-            window.removeEventListener('pointerup', onFirst, true);
-            window.removeEventListener('keydown', onFirst, true);
-        };
-        window.addEventListener('pointerup', onFirst, true);
-        window.addEventListener('keydown', onFirst, true);
-        return remove;
-    }, [pollDrift]);
+    useFirstInteraction(pollDrift, () => {
+        const player = playerRef.current;
+        if (!player || !readyRef.current) return;
+        const { volume: v, isMuted: m } = latestAudioRef.current;
+        apply(player, v, m);
+    });
 
     // Fix: Handle Page Visibility (Twitch Background Throttling & Resource Spike)
     useEffect(() => {
