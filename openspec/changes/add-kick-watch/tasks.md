@@ -32,20 +32,20 @@
 
 - [x] 6.1 `_headers` 兩段與 `functions/lib/security-headers.js` 的 `frame-src` 加入 Kick，`tests/functions/seoEdge.test.ts` 通過
 - [x] 6.2 五語介面文案：錯誤訊息、輸入框提示、空白狀態、音量說明、聊天室按鈕、快速收藏；跑 `node scripts/local/i18n-audit.mjs`
-- [ ] 6.3 五語內容頁：常見問題的平台支援改寫並新增 Kick 的限制（音量、靜音要重新載入、發言要另開視窗、不能收藏）；隱私權第 3 節與服務條款補 Kick；`functions/lib/canvas-edge.js` 的介紹補 Kick，不改 SEO 標題與描述
+- [x] 6.3 五語內容頁：常見問題的平台支援改寫並新增 Kick 的限制（音量、靜音要重新載入、發言要另開視窗、不能收藏）；隱私權第 3 節與服務條款補 Kick；`functions/lib/canvas-edge.js` 的介紹補 Kick，不改 SEO 標題與描述
 - [x] 6.4 `docs/ga4-event-dictionary.md`：`stream_start`、`stream_heartbeat` 的平台值加 `kick`
 
 ## 7. 自動驗證
 
-- [ ] 7.1 verify 第 1 層加入 Kick 假播放器與假聊天室，能讀出每一路的靜音參數、載入次數與內部寬度
-- [ ] 7.2 新增功能檔 `.claude/skills/verify/features/kick.md` 與 `kick-*` journey，涵蓋 `kick-streams` 的每個 Scenario；靜音相關的 journey 要先確認「拿掉實作會失敗」
-- [ ] 7.3 `share-link-*` journey 補上 `canvas-share-link` 新增的 5 個 Scenario
+- [x] 7.1 verify 第 1 層加入 Kick 假播放器與假聊天室，能讀出每一路的靜音參數、載入次數與內部寬度
+- [x] 7.2 新增功能檔 `.claude/skills/verify/features/kick.md` 與 `kick-*` journey，涵蓋 `kick-streams` 的每個 Scenario；靜音相關的 journey 要先確認「拿掉實作會失敗」
+- [x] 7.3 `share-link-*` journey 補上 `canvas-share-link` 新增的 5 個 Scenario
 - [ ] 7.4 `npm run typecheck`（0 錯誤）、`npm run test -- --run`、`npm run build`、`verify.mjs run all`（繁中與 `--lang=en`）都通過
 
 ## 8. 真實 Kick 驗證
 
 - [ ] 8.1 桌機 Chrome，2 個 Kick＋1 個 Twitch＋1 個 YouTube 同時播放 10 分鐘：都持續前進，靜音、全部靜音、拖小放大、劇院模式與房間模式的結果符合規格
-- [ ] 8.2 桌機 Chrome：Kick 聊天室會跳出新訊息，另開視窗能開
+- [x] 8.2 桌機 Chrome：Kick 聊天室會跳出新訊息，另開視窗能開
 - [ ] 8.3 推 `next`（先問使用者）後，由使用者在真的 iPhone Safari 與 Android Chrome 確認播放、靜音與播放器音量鈕；結果寫回 design 的 Open Questions
 
 ## 9. 收尾
