@@ -166,3 +166,43 @@ describe('IslandLayoutPicker', () => {
         expect(onOpenSettings).toHaveBeenCalled();
     });
 });
+
+// 「Twitch 一邊、其他平台一邊」的預覽與文字，Kick 也算另一邊
+describe('IslandLayoutPicker 有 Kick 時', () => {
+    const streamsOf = (...platforms: StreamData['platform'][]) =>
+        useStreamStore.setState({ streams: platforms.map((p, i) => ({ ...mk(i + 1, 'twitch'), platform: p })) });
+    const stripes = (root: HTMLElement, preset: string) =>
+        [...root.querySelectorAll(`[data-preset="${preset}"] [data-platform]`)].map(el => el.getAttribute('data-platform'));
+
+    beforeEach(async () => {
+        await i18n.changeLanguage('zh-TW');
+        setWindow(1920, 1080);
+        useUIStore.setState({ chatMerge: true });
+        useStreamStore.setState({ canvasItems: [], customLayouts: [], chatColumnWidth: 4 });
+    });
+
+    it('Twitch＋Kick：兩個聊天室的版型、分頁色線與合併說明都把 Kick 算在另一邊', () => {
+        streamsOf('twitch', 'kick', 'twitch');
+        const { container } = renderPicker();
+        click('含聊天室');
+
+        // 直播格各自的平台色；共用聊天室的色線同時標出兩個平台
+        expect(stripes(container, 'LS3a')).toEqual(['twitch', 'kick', 'twitch', 'twitch kick']);
+        expect(screen.getByText('只合併 Twitch，其他平台用原生聊天室')).toBeInTheDocument();
+
+        fireEvent.click(container.querySelector('[data-preset="LS3a"]')!);
+        click('其他另開');
+        expect(container.querySelector('[data-preset="LM3a"]')).toHaveAttribute('aria-pressed', 'true');
+        expect(stripes(container, 'LM3a').slice(-2)).toEqual(['twitch', 'kick']);
+    });
+
+    it('三個平台：另一邊的色線同時有 YouTube 與 Kick', () => {
+        streamsOf('twitch', 'youtube', 'kick');
+        const { container } = renderPicker();
+        click('含聊天室');
+
+        expect(stripes(container, 'LS3a').at(-1)).toBe('twitch youtube kick');
+        click('其他另開');
+        expect(stripes(container, 'LM3a').slice(-2)).toEqual(['twitch', 'youtube kick']);
+    });
+});

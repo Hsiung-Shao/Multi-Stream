@@ -19,6 +19,7 @@ import {
     type PickerTab, type ThumbCell,
 } from './layoutPickerModel';
 import { FN, ISLAND_PANEL_STYLE, islandHeaderChipStyle } from './islandTokens';
+import { PLATFORM_STYLE, platformStyle } from '../../utils/platforms';
 
 // Layout 面板主題色(對齊設計 FN.layout = violet)
 const LAYOUT_ACCENT = FN.layout.c;
@@ -52,10 +53,11 @@ const segClass = (on: boolean) => cn(
     on ? 'bg-white/12 text-white' : 'text-white/60 hover:text-white',
 );
 
-const STRIPE: Record<NonNullable<ThumbCell['stripe']>, string> = {
-    twitch: 'linear-gradient(#be8cff, #be8cff)',
-    youtube: 'linear-gradient(#ff6e6e, #ff6e6e)',
-    both: 'linear-gradient(90deg, #be8cff 50%, #ff6e6e 50%)',
+/** 色線平分給在場的平台 */
+const stripeGradient = (platforms: NonNullable<ThumbCell['stripe']>) => {
+    const share = 100 / platforms.length;
+    const stops = platforms.map((p, i) => `${PLATFORM_STYLE[p].stripe} ${i * share}% ${(i + 1) * share}%`);
+    return `linear-gradient(90deg, ${stops.join(', ')})`;
 };
 
 /** 版型縮圖：24×24 格照比例擺；直播格依平台分色，聊天格是條紋加上緣的平台色線 */
@@ -66,10 +68,10 @@ function LayoutThumb({ cells, className }: { cells: ThumbCell[]; className: stri
                 <i
                     key={i}
                     data-thumb={c.kind}
-                    data-platform={c.platform ?? c.stripe}
+                    data-platform={c.platform ?? c.stripe?.join(' ')}
                     className={cn(
                         'absolute flex items-center justify-center overflow-hidden rounded-[2px] border text-[10px] not-italic leading-3 tabular-nums text-white',
-                        c.kind === 'live' && (c.platform === 'youtube' ? 'border-red-400/75 bg-red-500/25' : 'border-purple-300/70 bg-purple-500/30'),
+                        c.kind === 'live' && platformStyle(c.platform)?.thumbCell,
                         c.kind === 'empty' && 'border-dashed border-white/30 text-white/50',
                         c.kind === 'chat' && 'border-slate-400/45 [text-shadow:0_0_2px_#000]',
                     )}
@@ -79,7 +81,7 @@ function LayoutThumb({ cells, className }: { cells: ThumbCell[]; className: stri
                         width: `calc(${(c.rect.w / 24) * 100}% - 2px)`,
                         height: `calc(${(c.rect.h / 24) * 100}% - 2px)`,
                         ...(c.kind === 'chat' ? {
-                            background: `${c.stripe ? `${STRIPE[c.stripe]} top / 100% 3px no-repeat, ` : ''}repeating-linear-gradient(180deg, transparent 0 3px, rgba(148,163,184,0.28) 3px 4px), rgba(148,163,184,0.12)`,
+                            background: `${c.stripe ? `${stripeGradient(c.stripe)} top / 100% 3px no-repeat, ` : ''}repeating-linear-gradient(180deg, transparent 0 3px, rgba(148,163,184,0.28) 3px 4px), rgba(148,163,184,0.12)`,
                         } : {}),
                     }}
                 >
@@ -117,7 +119,9 @@ export const IslandLayoutPicker = ({ isExpanded, onMouseLeave, onOpenSettings, o
     const count = Math.min(pickedCount ?? defaultCount(tab, live), tab === 'video' ? 7 : 6);
     const hasTwitch = platforms.includes('twitch');
     const hasYouTube = platforms.includes('youtube');
-    const mixed = hasTwitch && hasYouTube;
+    const hasKick = platforms.includes('kick');
+    // Twitch 以外的平台（聊天室併不進合併聊天室）都算另一邊
+    const mixed = hasTwitch && (hasYouTube || hasKick);
     const split = mixed && (pickedSplit ?? isSplitChat(canvasItems));
 
     const canvasKey = useMemo(() => geometryKey(canvasItems), [canvasItems]);
@@ -178,7 +182,7 @@ export const IslandLayoutPicker = ({ isExpanded, onMouseLeave, onOpenSettings, o
         : count < 2 ? 'layout.merge_one_stream'
             : !merge ? 'layout.merge_off'
                 : needsTwitch ? (authStatus === 'authed' ? 'layout.merge_read_only' : 'layout.merge_need_login')
-                    : hasYouTube ? 'layout.merge_twitch_only' : 'layout.merge_all';
+                    : hasKick ? 'layout.merge_twitch_only_other' : hasYouTube ? 'layout.merge_twitch_only' : 'layout.merge_all';
     const login = () => {
         if (authStatus === 'authed') useUIStore.getState().openModal('favorites', 'global_settings');
         else goToLogin();
@@ -323,10 +327,12 @@ export const IslandLayoutPicker = ({ isExpanded, onMouseLeave, onOpenSettings, o
                                             <div className="flex min-h-6 items-center justify-between gap-2">
                                                 <h4 className="text-xs text-white/60">{groupTitle(group.id)}</h4>
                                                 {group.id === 'shared' && mixed && (
-                                                    <span role="group" aria-label={t('layout.youtube_chat')} className="flex shrink-0 gap-0.5 rounded-lg border border-white/10 bg-black/30 p-0.5">
+                                                    <span role="group" aria-label={t(hasKick ? 'layout.other_chat' : 'layout.youtube_chat')} className="flex shrink-0 gap-0.5 rounded-lg border border-white/10 bg-black/30 p-0.5">
                                                         {[false, true].map(on => (
                                                             <button key={String(on)} type="button" aria-pressed={split === on} onClick={() => chooseSplit(on)} className={cn('h-5 rounded-md px-2 text-[11px]', split === on ? 'bg-white/15 text-white' : 'text-white/55 hover:text-white')}>
-                                                                {t(on ? 'layout.youtube_separate' : 'layout.youtube_in_tabs')}
+                                                                {t(hasKick
+                                                                    ? (on ? 'layout.other_separate' : 'layout.other_in_tabs')
+                                                                    : (on ? 'layout.youtube_separate' : 'layout.youtube_in_tabs'))}
                                                             </button>
                                                         ))}
                                                     </span>
