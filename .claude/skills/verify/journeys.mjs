@@ -343,6 +343,17 @@ const linkState = ({ active = LINK_UPCOMING, ended = LINK_ENDED, catalog = linkC
         },
     },
 });
+const recentState = () => ({
+    apiResponses: {
+        'GET /api/songs/catalog': linkCatalog,
+        'GET /api/schedule/snapshot': () => ({ body: {
+            version: 1, generated_at: new Date().toISOString(), heavy_refreshed_at: new Date().toISOString(),
+            channels: { [LINK_VTUBER]: { name: 'Mira Demo', nationality: 'TW', youtube: 'UCdemoTutorialChannel00', slug: 'mira-demo' } },
+            live: [], upcoming: [],
+            recent: [missingId(1), LISTED_VIDEO].map((id, i) => ({ vtuber_id: LINK_VTUBER, platform: 'youtube', external_id: id, source: 'yt_waiting_room', status: 'ended', title: `【歌回】剛結束 ${id}`, actual_start: hoursFromNow(-4 - i), actual_end: hoursFromNow(-1 - i) })),
+        } }),
+    },
+});
 const noSideScroll = () => {
     const w = document.documentElement.clientWidth;
     const over = [...document.querySelectorAll('main *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.right > w + 1 && !e.closest('[data-radix-scroll-area-viewport], .overflow-x-auto, .overflow-hidden'); });
@@ -1808,17 +1819,7 @@ export const JOURNEYS = [
         id: 'link-schedule-recent',
         feature: 'schedule-songs',
         desc: '週表的「剛結束」：沒有時間軸的歌回顯示「補時間軸」',
-        routeState: () => ({
-            apiResponses: {
-                'GET /api/songs/catalog': linkCatalog,
-                'GET /api/schedule/snapshot': () => ({ body: {
-                    version: 1, generated_at: new Date().toISOString(), heavy_refreshed_at: new Date().toISOString(),
-                    channels: { [LINK_VTUBER]: { name: 'Mira Demo', nationality: 'TW', youtube: 'UCdemoTutorialChannel00', slug: 'mira-demo' } },
-                    live: [], upcoming: [],
-                    recent: [missingId(1), LISTED_VIDEO].map((id, i) => ({ vtuber_id: LINK_VTUBER, platform: 'youtube', external_id: id, source: 'yt_waiting_room', status: 'ended', title: `【歌回】剛結束 ${id}`, actual_start: hoursFromNow(-4 - i), actual_end: hoursFromNow(-1 - i) })),
-                } }),
-            },
-        }),
+        routeState: recentState,
         async run(ctx) {
             const S = '[Scenario: 週表的剛結束也能補]';
             await ctx.act(`${S} 開啟週表`, () => ctx.page.goto(ctx.url('/schedule')));
@@ -1826,6 +1827,27 @@ export const JOURNEYS = [
                 const add = [...document.querySelectorAll('main a[href*="/songs/submit?v="]')].map((a) => a.href.split('?')[1]);
                 const list = document.querySelectorAll('main a[href*="/songs?list="]').length;
                 return add.join() === 'v=missingSng1' && list === 1 ? add : null;
+            });
+        },
+    },
+    {
+        id: 'link-schedule-recent-mobile',
+        feature: 'schedule-songs',
+        desc: '375px 寬：「剛結束」有「補時間軸」時，名字與標題仍看得清楚（日文，文字最長）',
+        lang: 'ja',
+        viewport: { width: 375, height: 812 },
+        routeState: recentState,
+        async run(ctx) {
+            const S = '[Scenario: 週表的剛結束也能補]';
+            await ctx.act(`${S} 開啟週表`, () => ctx.page.goto(ctx.url('/schedule')));
+            await ctx.expect(`${S} 名字與標題寬度`, () => {
+                const row = document.querySelector('main a[href*="/songs/submit?v="]')?.closest('li');
+                if (!row) return null;
+                row.scrollIntoView({ block: 'center' });
+                const name = row.querySelector('a[href*="/schedule/mira-demo"]').getBoundingClientRect().width;
+                const title = row.querySelector('a[href*="watch?v="]').getBoundingClientRect().width;
+                if (name < 60 || title < 60) throw new Error(`name=${name} title=${title}`);
+                return { name, title };
             });
         },
     },
@@ -1918,6 +1940,8 @@ export const JOURNEYS = [
                 const links = [...document.querySelectorAll('[aria-labelledby=songs-catalog-h] a')].map((a) => new URL(a.href).pathname);
                 return links.some((p) => p.endsWith('/schedule/submit')) && links.some((p) => p.endsWith('/songs/submit')) ? links : null;
             });
+            await act(`${T} 點推薦 VTuber`, () => page.clickEl('[aria-labelledby=songs-catalog-h] a[href$="/schedule/submit"]'));
+            await expect(`${T} 推薦表單已填搜尋的字`, () => (document.getElementById('cf-name')?.value === 'zzzz沒有這個人' ? 'zzzz沒有這個人' : null));
         },
     },
     {

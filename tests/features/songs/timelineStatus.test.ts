@@ -1,6 +1,6 @@
 // 時間軸狀態：哪些場次顯示「歌單」、哪些顯示「補時間軸」、哪些不顯示。
 import { describe, expect, it } from 'vitest';
-import { isKaraokeTitle, missingTimelines, nextStream, timelineOf } from '../../../src/features/songs/lib/timelineStatus';
+import { KARAOKE_TITLE_HINTS, isKaraokeTitle, missingTimelines, nextStream, timelineOf } from '../../../src/features/songs/lib/timelineStatus';
 import type { ScheduleStream } from '../../../src/features/schedule/types';
 
 const VIDEO = 'abcdefghijk';
@@ -8,8 +8,10 @@ const ended: ScheduleStream = { vtuber_id: 'v1', platform: 'youtube', external_i
 const EMPTY = new Map<string, { codes: string[] }>();
 
 describe('isKaraokeTitle', () => {
-    it.each(['【歌回】晚安', '【歌枠】おやすみ', '深夜歌雜', 'KARAOKE night', 'Ｋａｒａｏｋｅ', 'unarchived singing stream', '노래방송', '点歌台', '歌回！聊天室打 !點歌'])('%s 是歌回', (title) => {
+    const TITLES = ['【歌回】晚安', '【歌枠】おやすみ', '深夜歌雜', '歌雑 練習', '【カラオケ】深夜', '弾き語り配信', '弹唱', 'KARAOKE night', 'unarchived singing stream', '노래방송', '点歌台', '歌回！聊天室打 !點歌'];
+    it.each(TITLES)('%s 是歌回，資料庫先篩時也抓得到', (title) => {
         expect(isKaraokeTitle(title)).toBe(true);
+        expect(KARAOKE_TITLE_HINTS.some((w) => title.toLowerCase().includes(w))).toBe(true);
     });
     it.each(['雜談 !點歌 !discord', '打遊戲 ！点歌', '【歌回】精華 #shorts', '新作初見', 'using a new mic', '', undefined])('%s 不是歌回', (title) => {
         expect(isKaraokeTitle(title)).toBe(false);

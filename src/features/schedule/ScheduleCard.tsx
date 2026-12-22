@@ -69,7 +69,8 @@ function SongsBadge({ stream, songs }: { stream: ScheduleStream; songs?: Timelin
                 className={cn(songsBadgeClass, 'border-dashed border-foreground/30 text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground')}
             >
                 <ListPlus size={11} aria-hidden="true" />
-                {t('addTimeline')}
+                {/* 手機的列放不下文字，只留圖示 */}
+                <span className="max-sm:sr-only">{t('addTimeline')}</span>
             </a>
         );
     }

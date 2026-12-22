@@ -32,11 +32,13 @@ export function VtuberPicker({ value, onChange, id, suggest = false }: {
         if (!q) {
             setResults([]);
             setError(false);
+            setSearching(false);
             return;
         }
+        // 等待輸入停下來的這段也算搜尋中，否則會先閃一下「找不到」
+        setSearching(true);
         const ctrl = new AbortController();
         const timer = setTimeout(() => {
-            setSearching(true);
             searchVtubers(q, ctrl.signal)
                 .then((rows) => { setResults(rows); setError(false); })
                 .catch(() => { if (!ctrl.signal.aborted) setError(true); })

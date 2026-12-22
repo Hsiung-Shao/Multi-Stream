@@ -9,6 +9,7 @@
 - `link-person-empty` 沒有場次時「幫忙補資料」仍在。
 - `link-catalog-unavailable` 歌回目錄讀不到時不顯示「補時間軸」。
 - `link-schedule-recent` 週表「剛結束」的「補時間軸」。
+- `link-schedule-recent-mobile` 375px 寬時名字與標題不被擠掉。
 - `link-songs-vtuber` 下一場歌回優先、缺時間軸清單、單場頁進 VTuber 頁與個人週表。
 - `link-songs-live` 正在直播。
 - `link-songs-schedule-unavailable` 週表資料讀不到時整塊不顯示。
@@ -28,7 +29,7 @@ Preconditions:
 - `node .claude/skills/verify/verify.mjs doctor` 回 `DOCTOR OK`。
 - 場次與 `/songs` 用的 `vtubers` 內嵌查詢由 journey 的 `routeState.restResponses` 指定，歌回目錄由 `apiResponses['GET /api/songs/catalog']` 指定。
 
-- **整組跑。** `node .claude/skills/verify/verify.mjs run link-person-missing link-person-only-missing link-person-empty link-catalog-unavailable link-schedule-recent link-songs-vtuber link-songs-live link-songs-schedule-unavailable link-suggest-vtuber link-mobile`。最後一行 `VERIFY PASS（10/10）`。
+- **整組跑。** `node .claude/skills/verify/verify.mjs run link-person-missing link-person-only-missing link-person-empty link-catalog-unavailable link-schedule-recent link-schedule-recent-mobile link-songs-vtuber link-songs-live link-songs-schedule-unavailable link-suggest-vtuber link-mobile`。最後一行 `VERIFY PASS（11/11）`。
 - **場次列。** 「補時間軸」是 `a[href*="/songs/submit?v="]`，「歌單」是 `a[href*="/songs?list="]`。
 - **補資料區塊。** `[aria-labelledby=person-help]` 有三列，每列第二行是生效方式。
 - **缺時間軸清單。** `[data-missing-timelines]`。個人頁先列 3 場，`/songs` 先收合。

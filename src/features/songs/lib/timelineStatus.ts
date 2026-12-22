@@ -12,7 +12,9 @@ export type TimelineStatus = { codes: string[] } | 'missing' | null;
 export type TimelineIndex = ReadonlyMap<string, { codes: string[] }> | undefined;
 
 const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
-const KARAOKE = /歌回|歌枠|歌雜|歌杂|唱歌|點歌|点歌|彈唱|弹唱|弾き語り|karaoke|\bsinging\b|노래\s?방/;
+const KARAOKE = /歌回|歌枠|歌雜|歌杂|歌雑|唱歌|點歌|点歌|彈唱|弹唱|弾き語り|カラオケ|karaoke|\bsinging\b|노래\s?방/;
+/** 給資料庫先篩一輪用的字（ilike，不分大小寫），要涵蓋 KARAOKE 的每一種寫法；多抓到的由 isKaraokeTitle 濾掉 */
+export const KARAOKE_TITLE_HINTS = ['歌', '唱', '弾き語り', 'カラオケ', 'karaoke', 'singing', '노래'] as const;
 /** 「!點歌」是聊天室指令，雜談與遊戲台的標題也會寫 */
 const REQUEST_COMMAND = /!\s*[點点]歌/g;
 

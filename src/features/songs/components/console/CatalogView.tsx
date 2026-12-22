@@ -10,6 +10,7 @@ import { Search } from 'lucide-react';
 import { Button } from '../../../../components/ui/button';
 import { Input } from '../../../../components/ui/input';
 import { RouteLink } from '../../../../components/Navigation/RouteLink';
+import { setContributePrefill } from '../../../contribute/prefill';
 import { cn } from '../../../../components/ui/utils';
 import type { SongSegment, SongVideo } from '../../songsSource';
 import type { Playlist } from '../../store/usePlaylistStore';
@@ -113,7 +114,16 @@ export function CatalogView({
                 <p>{t('catalog.noResults', { query: search?.deferredQuery.trim() ?? '' })}</p>
                 <p className="mt-3 flex flex-wrap justify-center gap-x-5 gap-y-2">
                     <RouteLink to="songsSubmit" className={emptyLinkClass}>{t('catalog.submitLink')}</RouteLink>
-                    <RouteLink to="scheduleSubmit" className={emptyLinkClass}>{tSchedule('contribute.entry')}</RouteLink>
+                    <RouteLink
+                        to="scheduleSubmit"
+                        className={emptyLinkClass}
+                        onClick={(e) => {
+                            // 只有同分頁才預填：開新分頁時留著，會填進之後打開的投稿頁
+                            if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) setContributePrefill(search?.deferredQuery ?? '');
+                        }}
+                    >
+                        {tSchedule('contribute.entry')}
+                    </RouteLink>
                 </p>
             </div>
         ) : shown.length === 0 ? (

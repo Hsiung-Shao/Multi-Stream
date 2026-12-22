@@ -2,11 +2,12 @@
  * /songs 的 VTuber 頁與週表的連結：直播中或下一場、個人週表連結、還沒有時間軸的歌回。
  * 附屬資訊：讀不到就整塊不顯示。載入中先留高度，資料到了不把下面的歌單往下推（CLS）。
  */
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CalendarDays } from 'lucide-react';
 import { RouteLink } from '../../../../components/Navigation/RouteLink';
 import { schedulePersonPage } from '../../../../config/schedulePerson';
+import { isPastScheduled } from '../../../schedule/filters';
 import { formatDayHeading, formatDayTime } from '../../../schedule/formatTime';
 import { taipeiDate } from '../../../schedule/restClient';
 import { useVtuberSchedule } from '../../../schedule/usePersonSchedule';
@@ -35,11 +36,17 @@ function whenText(stream: ScheduleStream, locale: string): string {
 export function VtuberScheduleCard({ vtuberId, catalogVideos }: { vtuberId: string; catalogVideos: SongVideo[] }) {
     const { t, i18n } = useTranslation('songs');
     const { data, isPending } = useVtuberSchedule(vtuberId);
+    const [now, setNow] = useState(() => Date.now());
+    useEffect(() => {
+        // 播放頁常開著很久：時間到了的場次要從「下一場」拿掉
+        const id = setInterval(() => setNow(Date.now()), 60_000);
+        return () => clearInterval(id);
+    }, []);
     const index = useMemo(() => buildVideoIndex(catalogVideos), [catalogVideos]);
     const missing = useMemo(() => missingTimelines(data?.recent ?? [], index), [data, index]);
     if (isPending) return <div aria-hidden="true" className="h-[118px] rounded-xl bg-muted/40 sm:h-[90px]" />;
     if (!data) return null;
-    const next = nextStream(data.live, data.upcoming);
+    const next = nextStream(data.live, data.upcoming.filter((s) => !isPastScheduled(s, now)));
     return (
         <section aria-label={t('vtuber.schedule')} data-vtuber-schedule className="rounded-xl border border-border px-4 py-2.5">
             <div className="flex min-h-8 flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
