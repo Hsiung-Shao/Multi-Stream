@@ -417,6 +417,9 @@ function supabaseMock(url, method, state) {
 
     // ---- REST ----
     const table = p.replace(/^\/rest\/v1\//, '');
+    // 驗證 journey 指定的資料表回應（verify.mjs 的 routeState.restResponses）：鍵是表名，值是 (url) => ({ status?, body })；回傳 undefined 就照預設
+    const override = state.restResponses?.[table]?.(url);
+    if (override) return json(override.body, override.status ?? 200);
     if (table === 'vtubers') {
         return json([{
             id: DEMO_VTUBER_ID, name: DEMO_NAME, img_url: null, nationality: 'TW', youtube_channel_id: 'UCdemoTutorialChannel00', twitch_channel_id: state.platformTbd?.twitch ?? null,

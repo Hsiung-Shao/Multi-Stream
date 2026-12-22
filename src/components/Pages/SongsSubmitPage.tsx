@@ -1,4 +1,4 @@
-// 投稿歌回時間軸（/songs/submit）：任何人都能投新歌回或修正既有時間軸，送出立即生效（社群共同編輯，站方可在後台還原）。
+// 補歌回時間軸（/songs/submit）：任何人都能投新歌回或修正既有時間軸，送出立即生效（社群共同編輯，站方可在後台還原）。
 //
 // 流程：貼網址 → 播放器（≥200×200、不遮擋）→ 標題用 YouTube oEmbed、VTuber／開台時間用週表資料自動帶入（只補空欄位）
 //      → 讀 /api/songs/timeline（即時資料，不走目錄快取）：已發布就切到「修正既有時間軸」並預填現有片段（每列帶 code）、記下 rev，
@@ -11,7 +11,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CheckCircle2, ChevronRight, Loader2 } from 'lucide-react';
+import { ChevronRight, Loader2 } from 'lucide-react';
 import { StaticPageHeader } from '../StaticPageHeader';
 import { RouteLink } from '../Navigation/RouteLink';
 import { SiteFooter } from '../SiteFooter';
@@ -22,6 +22,7 @@ import { Textarea } from '../ui/textarea';
 import { TurnstileWidget, type TurnstileHandle } from '../turnstile/TurnstileWidget';
 import { PAGE_PATHS, pageToPath } from '../../config/routes';
 import { urlLangOf } from '../../../functions/lib/locale.js';
+import { SubmitDone, SubmitEffect } from '../../features/contribute/SubmitNotice';
 import { extractVideoId } from '../../features/songs/lib/youtubeUrl';
 import { mergePrefill } from '../../features/songs/lib/streamPrefill';
 import { formatTimecode, parseTimecode } from '../../features/songs/lib/timecode';
@@ -324,20 +325,14 @@ export function SongsSubmitPage() {
                 <header className="pb-6 pt-4">
                     <h1 className="text-[1.75rem] font-extrabold leading-tight tracking-tight sm:text-[2.125rem]">{t('submit.heading')}</h1>
                     <p className="mt-2 max-w-[62ch] text-[15px] leading-relaxed text-muted-foreground">{t('submit.subtitle')}</p>
+                    <SubmitEffect kind="instant" className="mt-3" />
                 </header>
 
                 {done ? (
-                    <section role="status" className="rounded-2xl border border-emerald-500/30 bg-emerald-500/[0.07] p-6">
-                        <p className="flex items-center gap-2 text-lg font-bold">
-                            <CheckCircle2 className="size-5 text-emerald-500" aria-hidden="true" />
-                            {t('submit.success')}
-                        </p>
-                        <p className="mt-1 text-sm text-muted-foreground">{t('submit.successHint')}</p>
-                        <div className="mt-4 flex flex-wrap gap-2">
-                            <Button asChild variant="outline"><RouteLink to="songs">{t('submit.backToSongs')}</RouteLink></Button>
-                            <Button variant="ghost" onClick={reset}>{t('submit.another')}</Button>
-                        </div>
-                    </section>
+                    <SubmitDone title={t('submit.success')} body={t('submit.successHint')}>
+                        <Button variant="outline" onClick={reset}>{t('submit.another')}</Button>
+                        <Button asChild><RouteLink to="songs">{t('submit.backToSongs')}</RouteLink></Button>
+                    </SubmitDone>
                 ) : (
                     <div className="space-y-6">
                         <section aria-labelledby="songs-submit-video-h" className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
@@ -375,7 +370,7 @@ export function SongsSubmitPage() {
                                 </div>
                                 <div className="space-y-1.5">
                                     <Label htmlFor="songs-submit-vtuber">{t('submit.vtuber')}</Label>
-                                    <VtuberPicker id="songs-submit-vtuber" value={vtuberId} onChange={setVtuberId} />
+                                    <VtuberPicker id="songs-submit-vtuber" value={vtuberId} onChange={setVtuberId} suggest />
                                     {needVtuber && <p className="text-[12px] text-destructive">{t('submit.vtuberRequired')}</p>}
                                     {vtuberCleared && <p className="text-[12px] text-destructive">{t('submit.vtuberCannotClear')}</p>}
                                 </div>

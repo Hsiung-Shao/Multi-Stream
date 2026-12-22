@@ -7,6 +7,7 @@ import { cn } from '../../components/ui/utils';
 import { groupByDay, groupByHour, localDayKey, nowDividerIndex, pickDefaultDay } from './filters';
 import { formatClock } from './formatTime';
 import { SlotRow } from './ScheduleCard';
+import { timelineOf } from '../songs/lib/timelineStatus';
 import { DayBands } from './DayBands';
 import { platformOptions } from './streamLinks';
 import { streamKey, type ScheduleChannel, type SchedulePlatform, type ScheduleStream } from './types';
@@ -149,7 +150,7 @@ export function DayTimeline({ streams, channels, now, selected, onToggle, onSele
                                                     selected={selected.has(streamKey(s))}
                                                     onToggle={onToggle}
                                                     personLinks={personLinks}
-                                                    songs={s.platform === 'youtube' ? songsByVideo?.get(s.external_id) ?? null : null}
+                                                    songs={timelineOf(s, songsByVideo)}
                                                 />
                                             ))}
                                         </ul>

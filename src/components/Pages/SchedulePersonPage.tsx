@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { AlertTriangle, CalendarPlus, ChevronDown, ChevronRight, Code2, ExternalLink, Facebook, Flag, Heart, Instagram, ListMusic, MonitorPlay, Music2, Play, RefreshCw, SearchX } from 'lucide-react';
+import { AlertTriangle, CalendarPlus, ChevronDown, ChevronRight, Code2, ExternalLink, Facebook, Flag, Heart, Instagram, ListMusic, ListPlus, MonitorPlay, Music2, Play, RefreshCw, SearchX } from 'lucide-react';
 import { StaticPageHeader } from '../StaticPageHeader';
 import { RouteLink } from '../Navigation/RouteLink';
 import { SiteFooter } from '../SiteFooter';
@@ -23,7 +23,7 @@ import { useFavoriteChannel } from '../../features/schedule/useFavoriteChannel';
 import { DayTimeline } from '../../features/schedule/DayTimeline';
 import { SelectionBar } from '../../features/schedule/SelectionBar';
 import { fetchPersonRelated, type PersonRelated, type SchedulePerson } from '../../features/schedule/personSource';
-import { streamKey } from '../../features/schedule/types';
+import { streamKey, type ScheduleStream } from '../../features/schedule/types';
 import { isPastScheduled } from '../../features/schedule/filters';
 import { isPlatformUndecided, largerAvatar, watchUrl } from '../../features/schedule/streamLinks';
 import { schedulePersonPage, schedulePersonPath } from '../../config/schedulePerson';
@@ -36,15 +36,18 @@ import { ReportDialogProvider, useReportDialog } from '../../features/report/Rep
 import { ScheduleEntriesDialogProvider, useScheduleEntriesDialog } from '../../features/contribute/ScheduleEntriesDialogProvider';
 import { useSongCatalog, type SongVideo } from '../../features/songs/songsSource';
 import { buildVideoIndex, songsForVtuber } from '../../features/songs/lib/catalogIndex';
+import { missingTimelines, timelineOf } from '../../features/songs/lib/timelineStatus';
 import { serializeSongShare } from '../../features/songs/lib/songShareLink';
 import { formatTimecode } from '../../features/songs/lib/timecode';
 import { paginate, PERSON_SONGS_PAGE_SIZE } from '../../features/songs/lib/pagination';
+import { MissingTimelines } from '../../features/songs/components/MissingTimelines';
 import { Pager } from '../../features/songs/components/Pager';
 import { EmbedScheduleDialog } from '../../features/schedule/EmbedScheduleDialog';
 import { EMBED_BANNER_DISMISSED_KEY } from '../../features/schedule/embedUsage';
 import { edgeBodyFor } from '../../features/schedule/edgeBody';
 
 const RECENT_PREVIEW = 10;
+const MISSING_PREVIEW = 3;
 
 function SectionTitle({ id, children, count }: { id: string; children: React.ReactNode; count?: number }) {
     return (
@@ -102,37 +105,63 @@ function DiscordLogo({ size = 15 }: { size?: number }) {
     );
 }
 
-function ReportPersonButton({ person }: { person: SchedulePerson }) {
+/** 開「提供週表」對話框；不在 Provider 內時回 null */
+function useSubmitSchedule(person: SchedulePerson): (() => void) | null {
+    const dialog = useScheduleEntriesDialog();
+    if (!dialog) return null;
+    return () => dialog.openScheduleEntries({ vtuberId: person.id, name: person.channel.name, hasTwitch: !!person.channel.twitch });
+}
+
+/** 「接下來」空狀態的提供週表連結 */
+function SubmitScheduleLink({ person }: { person: SchedulePerson }) {
     const { t } = useTranslation('schedule');
-    const report = useReportDialog();
-    if (!report) return null;
+    const open = useSubmitSchedule(person);
+    if (!open) return null;
     return (
-        <Button variant="ghost" size="sm" className="gap-1.5 text-muted-foreground" onClick={() => report.openReport({ kind: 'vtuber_info', vtuberId: person.id, name: person.channel.name })}>
-            <Flag size={14} aria-hidden="true" />
-            {t('report.button')}
+        <Button variant="link" size="sm" className="h-auto gap-1.5 px-0 text-sm" onClick={open}>
+            <CalendarPlus size={14} aria-hidden="true" />
+            {t('scheduleEntries.emptyCta')}
         </Button>
     );
 }
 
-/** 「提供週表」：使用者手動填這位 VTuber 接下來的開台，後台審核後才上週表。variant=link 用在「接下來」的空狀態 */
-function SubmitScheduleButton({ person, variant = 'button' }: { person: SchedulePerson; variant?: 'button' | 'link' }) {
-    const { t } = useTranslation('schedule');
-    const dialog = useScheduleEntriesDialog();
-    if (!dialog) return null;
-    const open = () => dialog.openScheduleEntries({ vtuberId: person.id, name: person.channel.name, hasTwitch: !!person.channel.twitch });
-    if (variant === 'link') {
-        return (
-            <Button variant="link" size="sm" className="h-auto gap-1.5 px-0 text-sm" onClick={open}>
-                <CalendarPlus size={14} aria-hidden="true" />
-                {t('scheduleEntries.emptyCta')}
-            </Button>
-        );
-    }
+const helpRowClass = 'flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors hover:bg-foreground/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+
+function HelpRowText({ label, effect }: { label: string; effect: string }) {
     return (
-        <Button variant="ghost" size="sm" className="gap-1.5 text-muted-foreground" onClick={open}>
-            <CalendarPlus size={14} aria-hidden="true" />
-            {t('scheduleEntries.button')}
-        </Button>
+        <span className="min-w-0">
+            <span className="block text-sm font-medium text-foreground">{label}</span>
+            <span className="block text-xs text-muted-foreground">{effect}</span>
+        </span>
+    );
+}
+
+/** 「幫忙補資料」：提供週表、補歌回時間軸、回報資料錯誤，各自寫明送出後會怎樣 */
+function PersonHelp({ person }: { person: SchedulePerson }) {
+    const { t } = useTranslation('schedule');
+    const { t: tSongs } = useTranslation('songs');
+    const submitSchedule = useSubmitSchedule(person);
+    const report = useReportDialog();
+    return (
+        <section aria-labelledby="person-help" className="rounded-2xl border border-border bg-card p-3">
+            <h2 id="person-help" className="px-2 pb-1 pt-1.5 text-[13px] font-bold text-muted-foreground">{t('person.help.title')}</h2>
+            {submitSchedule && (
+                <button type="button" className={helpRowClass} onClick={submitSchedule}>
+                    <CalendarPlus size={16} className="shrink-0 text-muted-foreground" aria-hidden="true" />
+                    <HelpRowText label={t('scheduleEntries.button')} effect={t('submitEffect.review')} />
+                </button>
+            )}
+            <RouteLink to="songsSubmit" className={helpRowClass}>
+                <ListPlus size={16} className="shrink-0 text-muted-foreground" aria-hidden="true" />
+                <HelpRowText label={tSongs('catalog.submitLink')} effect={t('submitEffect.instant')} />
+            </RouteLink>
+            {report && (
+                <button type="button" className={helpRowClass} onClick={() => report.openReport({ kind: 'vtuber_info', vtuberId: person.id, name: person.channel.name })}>
+                    <Flag size={16} className="shrink-0 text-muted-foreground" aria-hidden="true" />
+                    <HelpRowText label={t('report.button')} effect={t('person.help.reportEffect')} />
+                </button>
+            )}
+        </section>
     );
 }
 
@@ -241,7 +270,7 @@ function PersonHeader({ person, slug, onWatchLive, busy, favorite, onToggleFavor
     const ch = person.channel;
     const live = person.live.length > 0;
     const iconBtn = 'inline-grid size-9 place-items-center rounded-lg border border-border text-muted-foreground transition-colors hover:bg-foreground/[0.05] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
-    // 設計稿「個人頁 A」：左欄資料卡——頭像、名字、所屬、簡介、主按鈕、收藏＋嵌入、社群、頻道、回報／投稿
+    // 設計稿「個人頁 A」：左欄資料卡——頭像、名字、所屬、簡介、主按鈕、收藏＋嵌入、社群、頻道
     return (
         <header className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5">
             <div className="relative w-fit">
@@ -312,10 +341,6 @@ function PersonHeader({ person, slug, onWatchLive, busy, favorite, onToggleFavor
                     </a>
                 ))}
             </div>
-            <div className="flex flex-wrap items-center gap-1 border-t border-border pt-3">
-                <ReportPersonButton person={person} />
-                <SubmitScheduleButton person={person} />
-            </div>
         </header>
     );
 }
@@ -343,17 +368,25 @@ function PersonStats({ person, upcoming, live }: { person: SchedulePerson; upcom
 }
 
 /**
- * 這位實況主的歌回（已發布、有時間軸）：沒有就整段不渲染。「全部播放」整頁導到 /songs?list=…；
+ * 這位實況主的歌回：已發布的歌單，以及還沒有時間軸的歌回；兩種都沒有就整段不渲染。「全部播放」整頁導到 /songs?list=…；
  * 「完整歌單」整頁導到 /songs?vtuber=<id>（歌回播放清單的 VTuber 個人頁）。
  * 區塊限高、在裡面捲動，超過一頁時分頁；換實況主由呼叫端用 key 重掛（回到第 1 頁）。
  */
-function PersonSongs({ videos, vtuberId }: { videos: SongVideo[]; vtuberId: string }) {
+function PersonSongs({ videos, missing, vtuberId }: { videos: SongVideo[]; missing: ScheduleStream[]; vtuberId: string }) {
     const { t, i18n } = useTranslation('schedule');
     const locale = i18n.language || 'zh-TW';
     // 整頁導向也要留在同一語言版（/zh-TW/songs），不然中文使用者會先落到英文版再被轉址
     const songsPath = withLang(urlLangOf(i18n.language), PAGE_PATHS.songs);
     const [page, setPage] = useState(1);
-    if (videos.length === 0) return null;
+    if (videos.length === 0) {
+        if (missing.length === 0) return null;
+        return (
+            <section aria-labelledby="person-songs">
+                <SectionTitle id="person-songs">{t('person.songs.title')}</SectionTitle>
+                <MissingTimelines streams={missing} preview={MISSING_PREVIEW} />
+            </section>
+        );
+    }
     const current = paginate(videos, page, PERSON_SONGS_PAGE_SIZE);
     return (
         <section aria-labelledby="person-songs">
@@ -421,6 +454,7 @@ function PersonSongs({ videos, vtuberId }: { videos: SongVideo[]; vtuberId: stri
                 </ul>
             </ScrollArea>
             <Pager page={current.page} pageCount={current.pageCount} onPageChange={setPage} className="mt-3" />
+            <MissingTimelines streams={missing} preview={MISSING_PREVIEW} className="mt-4" />
         </section>
     );
 }
@@ -486,6 +520,7 @@ function PersonBody({ person, slug, related }: { person: SchedulePerson; slug: s
     const songCatalog = useSongCatalog();
     const songVideos = useMemo(() => (songCatalog.data ? songsForVtuber(songCatalog.data.videos, person.id) : []), [songCatalog.data, person.id]);
     const songsByVideo = useMemo(() => (songCatalog.data ? buildVideoIndex(songCatalog.data.videos) : undefined), [songCatalog.data]);
+    const missing = useMemo(() => missingTimelines(person.recent, songsByVideo), [person.recent, songsByVideo]);
     const sel = useScheduleSelection(channels, 'person');
     // 預定時間已過的場次會從「接下來」消失：也從勾選拿掉；已開台的照留
     const { prune } = sel;
@@ -569,7 +604,7 @@ function PersonBody({ person, slug, related }: { person: SchedulePerson; slug: s
                         {upcoming.length === 0 ? (
                             <div className="space-y-1">
                                 <p className="text-sm text-muted-foreground">{t('person.noneUpcoming')}</p>
-                                <SubmitScheduleButton person={person} variant="link" />
+                                <SubmitScheduleLink person={person} />
                             </div>
                         ) : (
                             <DayTimeline
@@ -599,7 +634,7 @@ function PersonBody({ person, slug, related }: { person: SchedulePerson; slug: s
                                             channel={person.channel}
                                             now={now}
                                             personLinks={false}
-                                            songs={s.platform === 'youtube' ? songsByVideo?.get(s.external_id) ?? null : null}
+                                            songs={timelineOf(s, songsByVideo)}
                                         />
                                     ))}
                                 </ul>
@@ -617,12 +652,13 @@ function PersonBody({ person, slug, related }: { person: SchedulePerson; slug: s
                         )}
                     </section>
 
-                    <PersonSongs key={person.id} videos={songVideos} vtuberId={person.id} />
+                    <PersonSongs key={person.id} videos={songVideos} missing={missing} vtuberId={person.id} />
                 </div>
             )}
             </div>
             <div className="mt-3 flex flex-col gap-4 lg:col-start-1 lg:row-start-2 lg:mt-0">
                 {!nothing && <PersonStats person={person} upcoming={upcoming.length} live={person.live.length} />}
+                <PersonHelp person={person} />
                 <div className="space-y-6"><PersonRelatedSections related={related} /></div>
             </div>
             </div>

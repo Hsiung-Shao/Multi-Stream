@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { fetchPerson } from './personSource';
+import { fetchPerson, fetchVtuberSchedule } from './personSource';
 
 /**
  * 個人週表：有效 1 分鐘、每 5 分鐘背景更新（與公共週表 snapshot 相同節奏）。
@@ -13,6 +13,16 @@ export function usePersonSchedule(slug: string) {
         staleTime: 60_000,
         refetchInterval: 5 * 60_000,
         refetchIntervalInBackground: false,
+        retry: 1,
+    });
+}
+
+/** /songs 的 VTuber 頁用。附屬資訊：不定時更新，減少資料庫流量 */
+export function useVtuberSchedule(vtuberId: string) {
+    return useQuery({
+        queryKey: ['vtuber-schedule', vtuberId],
+        queryFn: ({ signal }) => fetchVtuberSchedule(vtuberId, { signal }),
+        staleTime: 5 * 60_000,
         retry: 1,
     });
 }

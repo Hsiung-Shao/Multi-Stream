@@ -138,7 +138,7 @@ describe('SongsSubmitPage 新歌回', () => {
 
     it('沒有片段時送出鍵停用', async () => {
         renderPage();
-        expect(screen.getByRole('heading', { level: 1, name: '投稿歌回時間軸' })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { level: 1, name: '補歌回時間軸' })).toBeInTheDocument();
         fireEvent.change(screen.getByRole('textbox', { name: 'YouTube 網址' }), { target: { value: VIDEO } });
         await waitFor(() => expect(screen.getByRole('textbox', { name: '歌回標題' })).toHaveValue('測試歌回 #1'));
         expect(screen.getByRole('button', { name: SEND })).toBeDisabled();

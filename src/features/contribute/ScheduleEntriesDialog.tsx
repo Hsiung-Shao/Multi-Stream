@@ -5,7 +5,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { useFieldArray, useForm, Controller } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
 import { Loader2, Plus, Trash2 } from 'lucide-react';
 import { Dialog } from '../../components/ui/dialog';
 import { AppDialogBody, AppDialogContent, AppDialogFooter, AppDialogHeader } from '../../components/ui/app-dialog';
@@ -18,6 +17,7 @@ import { cn } from '../../components/ui/utils';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
 import { TurnstileWidget, type TurnstileHandle } from '../../components/turnstile/TurnstileWidget';
 import { formatDayHeading } from '../schedule/formatTime';
+import { SubmitDone, SubmitEffect } from './SubmitNotice';
 import { submitScheduleEntries, SubmitError, type SchedulePlatform } from './api';
 
 export interface ScheduleEntriesTarget {
@@ -70,6 +70,7 @@ export default function ScheduleEntriesDialog({ target, onClose }: { target: Sch
     const turnstile = useRef<TurnstileHandle>(null);
     const [token, setToken] = useState<string | null>(null);
     const [serverError, setServerError] = useState<string | null>(null);
+    const [done, setDone] = useState(false);
 
     const onSubmit = async (v: FormValues) => {
         setServerError(null);
@@ -81,8 +82,7 @@ export default function ScheduleEntriesDialog({ target, onClose }: { target: Sch
                 contact: v.contact.trim() || undefined,
                 turnstileToken: token,
             });
-            toast.success(t('scheduleEntries.success'));
-            onClose();
+            setDone(true);
         } catch (e) {
             const code = e instanceof SubmitError ? e.code : 'generic';
             // pending_exists 在投稿 VTuber 時指「頻道已有人推薦」，週表要換成自己的文案
@@ -104,12 +104,28 @@ export default function ScheduleEntriesDialog({ target, onClose }: { target: Sch
             : multi ? 'sm:grid-cols-[120px_116px_minmax(0,1fr)_32px]' : 'sm:grid-cols-[120px_116px_minmax(0,1fr)]',
     );
 
+    if (done) {
+        return (
+            <Dialog open onOpenChange={(open) => !open && onClose()}>
+                <AppDialogContent className="sm:max-w-[580px]" aria-describedby={undefined}>
+                    <AppDialogHeader title={t('scheduleEntries.title', { name: target.name })} />
+                    <AppDialogBody>
+                        <SubmitDone title={t('contribute.successTitle')} body={t('scheduleEntries.success', { name: target.name })} className="border-0 py-6">
+                            <Button onClick={onClose}>{t('scheduleEntries.done')}</Button>
+                        </SubmitDone>
+                    </AppDialogBody>
+                </AppDialogContent>
+            </Dialog>
+        );
+    }
+
     return (
         <Dialog open onOpenChange={(open) => !open && onClose()}>
             <AppDialogContent className="sm:max-w-[580px]" onOpenAutoFocus={focusBodyOnOpen}>
                 <AppDialogHeader title={t('scheduleEntries.title', { name: target.name })} description={t('scheduleEntries.description')} />
                 <AppDialogBody>
                     <form id="schedule-entries-form" onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-4">
+                        <SubmitEffect kind="review" />
                         <fieldset className="flex min-w-0 flex-col gap-2">
                             <legend className={cn(fieldLabelClass, 'mb-1.5')}>{t('scheduleEntries.rowsLabel')}</legend>
                             {fields.map((field, i) => {
