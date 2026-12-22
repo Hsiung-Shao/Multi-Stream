@@ -114,6 +114,10 @@ Kick 視窗的工具列、名稱與操作提示 SHALL 放在播放器以外的�
 - **THEN** 名稱、靜音狀態與工具按鈕都在播放器以外的一列
 - **AND** 沒有任何本站的按鈕或文字疊在播放器上
 
+#### Scenario: 房間模式的舞台是 Kick
+- **WHEN** 使用者在房間模式的舞台版型把 `demo_kick` 放上舞台，另有 `demo_channel` 在候場
+- **THEN** `demo_channel` 排在舞台旁邊，沒有疊在 `demo_kick` 上
+
 ### Requirement: Kick 聊天室
 Kick 直播的聊天室視窗 SHALL 顯示該頻道的 Kick 聊天室，並提供「另開視窗」按鈕開啟同一個聊天室；按鈕的說明 SHALL 指出 Kick 要在新視窗才能發言。共用聊天室與房間模式的分頁 SHALL 把每個 Kick 頻道列為獨立分頁。合併聊天室 SHALL 維持只合併 Twitch。
 

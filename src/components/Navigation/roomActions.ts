@@ -18,6 +18,13 @@ export function applyFocusAudio(itemId: string): void {
 
 const contentOf = (items: readonly CanvasItem[], itemId: string | undefined) => items.find(it => it.i === itemId)?.contentId;
 
+/** 依焦點那路的平台排舞台：Kick 播放器不准被候場遮住 */
+function stageFor(items: readonly CanvasItem[], itemId: string, chatCols: number): CanvasItem[] | null {
+    const streamId = contentOf(items, itemId);
+    const isKick = useStreamStore.getState().streams.some(s => s.id === streamId && s.platform === 'kick');
+    return stageLayout(items, itemId, chatCols, isKick);
+}
+
 /** 聊天室收成一個；followId 有值時頻道換成那個視窗的串流。數量變了（收掉多的）就重排 */
 function withRoomChat(items: CanvasItem[], followId: string | undefined, chatCols: number): CanvasItem[] {
     const next = roomChatItems(items, contentOf(items, followId));
@@ -40,7 +47,7 @@ export function focusRoomItem(itemId: string): void {
     const { roomMode, audioFollowsFocus } = useUIStore.getState();
     const store = useStreamStore.getState();
     const staged = roomMode === 'stage'
-        ? stageLayout(roomChatItems(store.canvasItems, contentOf(store.canvasItems, itemId)), itemId, store.chatColumnWidth)
+        ? stageFor(roomChatItems(store.canvasItems, contentOf(store.canvasItems, itemId)), itemId, store.chatColumnWidth)
         : null;
     if (staged) {
         commit(store.canvasItems, staged);
@@ -62,7 +69,7 @@ export function applyRoomStage(): void {
     if (!mainId) return;
     const follow = followIfMerging(canvasItems, mainId);
     const base = roomChatItems(canvasItems, contentOf(canvasItems, follow));
-    commit(canvasItems, stageLayout(base, mainId, chatColumnWidth) ?? withRoomChat(canvasItems, follow, chatColumnWidth));
+    commit(canvasItems, stageFor(base, mainId, chatColumnWidth) ?? withRoomChat(canvasItems, follow, chatColumnWidth));
 }
 
 /** 平分模式：只把聊天室收成一個 */
@@ -113,6 +120,6 @@ export function removeRoomItem(itemId: string): void {
     useStreamStore.getState().removeCanvasItem(itemId);
     const { canvasItems, chatColumnWidth } = useStreamStore.getState();
     const mainId = mainItemId(canvasItems);
-    const staged = useUIStore.getState().roomMode === 'stage' && mainId ? stageLayout(canvasItems, mainId, chatColumnWidth) : null;
+    const staged = useUIStore.getState().roomMode === 'stage' && mainId ? stageFor(canvasItems, mainId, chatColumnWidth) : null;
     commit(canvasItems, staged ?? relayoutItems(canvasItems, getCanvasAspect(), [], chatColumnWidth));
 }

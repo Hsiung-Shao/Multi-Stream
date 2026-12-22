@@ -82,6 +82,19 @@ describe('stageLayout：串流區', () => {
     });
 });
 
+describe('stageLayout：舞台不能被遮（Kick）', () => {
+    it('舞台與候場、聊天室都不重疊', () => {
+        const out = must(stageLayout([S('a', 1), S('b', 2), S('d', 3), C('c', 1)], 'a', 6, true));
+        const overlap = (p: CanvasItem, q: CanvasItem) => p.layout.x < q.layout.x + q.layout.w && q.layout.x < p.layout.x + p.layout.w
+            && p.layout.y < q.layout.y + q.layout.h && q.layout.y < p.layout.y + p.layout.h;
+        for (const p of out) for (const q of out) if (p !== q) expect(overlap(p, q)).toBe(false);
+    });
+    it('沒有候場時照樣佔滿串流區', () => {
+        const out = must(stageLayout([S('a', 1), C('c', 1)], 'a', 6, true));
+        expect(out.find(i => i.i === 'a')!.layout).toEqual({ x: 0, y: 0, w: 18, h: 24 });
+    });
+});
+
 describe('stageLayout：聊天室', () => {
     it('單一聊天室佔滿右欄（x=24−c、w=c、y=0、h=24）', () => {
         const out = stageLayout([S('a', 1), S('b', 2), C('c', 1)], 'a', 6);

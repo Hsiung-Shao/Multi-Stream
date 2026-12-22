@@ -195,6 +195,7 @@ export const CanvasStreamContent = memo(function CanvasStreamContent({
     return (
         <div
             id={isChatWindow ? undefined : `stream-container-${stream.id}`}
+            data-platform={isChatWindow ? undefined : stream.platform}
             className={cn("w-full h-full relative bg-slate-900 group", toolbarInRow && "@container flex flex-col")}
         >
             {isRoom ? (

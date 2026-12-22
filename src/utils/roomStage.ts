@@ -23,9 +23,10 @@ function rowBand(k: number, m: number) {
  * 舞台排版：焦點佔滿整個串流區，聊天室在最右欄。
  * 其他串流（含空槽）在格線上依原位置排序疊在串流區右緣（與舞台重疊）：畫面上它們改用 wingRects 的像素位置
  * 浮在舞台右緣（照 2026-11 原型），格線位置只用來保留排序與「切回平分」時的依據。
+ * uncovered：舞台不能被遮（Kick 條款）時，舞台讓出右側一欄給候場，不重疊也就不會浮起來。
  * 焦點不存在、不是串流，或其他路超過 4 路時回 null。
  */
-export function stageLayout(items: readonly CanvasItem[], focusItemId: string, chatCols: number): CanvasItem[] | null {
+export function stageLayout(items: readonly CanvasItem[], focusItemId: string, chatCols: number, uncovered = false): CanvasItem[] | null {
     const focus = items.find(it => it.i === focusItemId);
     if (!focus || focus.type !== 'stream') return null;
     const others = items.filter(it => it.type === 'stream' && it.i !== focusItemId).sort(byPosition);
@@ -36,7 +37,7 @@ export function stageLayout(items: readonly CanvasItem[], focusItemId: string, c
     const area = 24 - c;
 
     const layoutOf = new Map<string, CanvasItem['layout']>();
-    layoutOf.set(focus.i, { x: 0, y: 0, w: area, h: 24 });
+    layoutOf.set(focus.i, { x: 0, y: 0, w: uncovered && others.length > 0 ? area - WING_COLS : area, h: 24 });
     others.forEach((it, k) => layoutOf.set(it.i, { x: area - WING_COLS, w: WING_COLS, ...rowBand(k, others.length) }));
     openChats.forEach((it, k) => layoutOf.set(it.i, { x: area, w: c, ...rowBand(k, openChats.length) }));
 

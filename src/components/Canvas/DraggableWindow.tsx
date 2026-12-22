@@ -255,6 +255,8 @@ export const DraggableWindow = memo(function DraggableWindow({
     const cornerHandleClass = cn(
         "absolute w-4 h-4 z-10",
         "opacity-0 group-hover:opacity-100 transition-opacity",
+        // Kick 播放器不能被遮：角標不隨視窗 hover 出現，滑到把手上才亮
+        "group-has-[[data-platform=kick]]:not-hover:opacity-0",
         "hover:bg-blue-500/30",
         isResizing && "opacity-100 bg-blue-500/50"
     );
