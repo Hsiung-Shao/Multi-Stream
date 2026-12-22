@@ -28,7 +28,7 @@ const PAGE_GROUPS: Record<string, FeedbackPageGroup> = {
 /** 畫面與後台顯示用的分組 */
 export const feedbackPageGroup = (kind: string): FeedbackPageGroup => PAGE_GROUPS[kind] ?? 'other';
 
-const PLATFORM_ORDER = ['twitch', 'youtube'];
+const PLATFORM_ORDER = ['twitch', 'youtube', 'kick'];
 
 /** 畫布上各平台的路數，如 'twitch:2,youtube:1'；沒有直播回 undefined */
 export function canvasSummary(streams: readonly CanvasStream[]): string | undefined {
@@ -41,7 +41,7 @@ export function canvasSummary(streams: readonly CanvasStream[]): string | undefi
     return [...counts].sort(([a], [b]) => rank(a) - rank(b)).slice(0, 6).map(([p, n]) => `${p}:${Math.min(n, 999)}`).join(',');
 }
 
-const PLATFORM_NAMES: Record<string, string> = { twitch: 'Twitch', youtube: 'YouTube' };
+const PLATFORM_NAMES: Record<string, string> = { twitch: 'Twitch', youtube: 'YouTube', kick: 'Kick' };
 
 /** 'twitch:2,youtube:1' → { total: 3, parts: ['Twitch 2', 'YouTube 1'] }；格式不對回 null */
 export function parseCanvasSummary(summary: string | null | undefined): { total: number; parts: string[] } | null {
