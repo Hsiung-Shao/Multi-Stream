@@ -12,6 +12,7 @@
 | 改 iframe 的 `src`：約 1.5 秒恢復有聲，但 `history.length` 從 2 變 3 | 實測 |
 | 重建 iframe 元素：約 1.6～2.1 秒恢復，`history.length` 不變 | 實測 |
 | slug 大寫也能播放 | 實測 |
+| 有畫面的 Chrome：寬度在 1200、1000、810、801、800px 之間來回，靜音維持不變；縮到 700px 立刻自己開聲音 | 實測 |
 | 開發者條款：只能用官方播放器、不得遮蓋 | [Kick 開發者條款](https://dev.kick.com/terms-of-service) |
 | 聊天室 popout 頁可以放進 iframe，但在 iframe 裡登入會失敗 | 實測；[KickDevDocs #262](https://github.com/KickEngineering/KickDevDocs/issues/262) |
 
@@ -101,7 +102,7 @@ Kick 的標誌在左上、頻道資訊在右上、播放與音量鍵在左下。
 
 ### 9. 聊天室用 popout 頁，內嵌與另開視窗同一個網址
 
-`https://kick.com/popout/<slug>/chat`。沿用現有的 `sandbox` 屬性；研究時有一次在內建瀏覽器加上 `sandbox` 後 9 秒內仍是空白，無頭 Chrome 則正常，所以實作第一步要在一般 Chrome 重測，確定需要哪些權杖再定案。
+`https://kick.com/popout/<slug>/chat`。沿用現有的 `sandbox` 屬性：2026-12-22 在有畫面的 Chrome 比對過，加與不加都在 4 秒內顯示聊天室，而且持續有新訊息。
 
 `StreamChat`、`ChatPopoutButton` 現在是「不是 Twitch 就當 YouTube」，要改成明確列出三個平台，並用 TypeScript 的窮舉檢查擋住以後漏改。
 
@@ -132,4 +133,4 @@ Kick 的標誌在左上、頻道資訊在右上、播放與音量鍵在左下。
 
 ## Open Questions
 
-- Safari、Firefox、iOS、Android 的自動播放與靜音行為都還沒測。結果若和桌機 Chrome 不同，要先回來改這份設計，再決定上 `main`。
+- Safari、Firefox、iOS、Android 的自動播放與靜音行為都還沒測（開發機沒有安裝 Firefox）。結果若和桌機 Chrome 不同，要先回來改這份設計，再決定上 `main`。
