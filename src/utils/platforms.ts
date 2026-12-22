@@ -4,7 +4,8 @@ export type StreamPlatform = 'twitch' | 'youtube' | 'kick';
 /** kick.com 第一段路徑是站內功能頁、不是頻道 */
 export const KICK_RESERVED: ReadonlySet<string> = new Set([
   'browse', 'categories', 'category', 'clips', 'following', 'search', 'video', 'videos',
-  'dashboard', 'popout', 'settings',
+  'dashboard', 'popout', 'settings', 'login', 'signup', 'auth', 'subscriptions', 'transactions',
+  'terms-of-service', 'privacy-policy', 'community-guidelines',
 ]);
 
 interface PlatformStyle {
