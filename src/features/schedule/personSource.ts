@@ -250,7 +250,7 @@ export async function fetchPerson(slug: string, opts: PersonFetchOptions = {}): 
     const since = new Date(now - PERSON_RECENT_DAYS * 86_400_000).toISOString();
     // 拆成兩支查詢：合在一起用 scheduled_start 排序＋limit 時，Twitch 直播（scheduled_start 為 null）
     // 與最新的紀錄會最先被截掉。兩支並行，合併邏輯需要看到所有列才能把次要場次掛到主場次。
-    // platform_tbd（migration 20261223010000）、vod_id／vod_status（20261104 streams_vod）還沒套到目標庫時 PostgREST 回 400：
+    // platform_tbd（migration 20261222022217）、vod_id／vod_status（20261104 streams_vod）還沒套到目標庫時 PostgREST 回 400：
     // 逐步退回舊欄位集，頁面照常
     const streamsWith = async (cols: string) => {
         const base = `streams?select=${cols}&vtuber_id=eq.${v.id}&is_schedule_frame=eq.false`;

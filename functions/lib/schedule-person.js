@@ -46,7 +46,7 @@ export const PERSON_STALE_MAX_MS = DAY_MS;
 const PERSON_RELATED_STALE_MAX_MS = 7 * DAY_MS;
 const YT_CHANNEL_RE = /^UC[A-Za-z0-9_-]{22}$/;
 const TWITCH_LOGIN_RE = /^[A-Za-z0-9_]{3,25}$/;
-// platform_tbd 需要 migration 20261223010000 先套到目標庫（欄位不存在 PostgREST 回 400，個人頁會退回 SPA 殼）
+// platform_tbd 需要 migration 20261222022217 先套到目標庫（欄位不存在 PostgREST 回 400，個人頁會退回 SPA 殼）
 const STREAM_COLS = 'title,status,platform,external_id,scheduled_start,time_tbd,platform_tbd,actual_start,actual_end,vod_id,vod_status';
 
 /**

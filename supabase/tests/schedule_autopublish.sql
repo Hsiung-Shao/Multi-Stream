@@ -1,4 +1,4 @@
--- 免審核上架（migration 20261223010000_schedule_autopublish.sql）：改時間合併、單一交易寫入、整輪復原、健康檢查、權限。
+-- 免審核上架（migration 20261222022217_schedule_autopublish.sql）：改時間合併、單一交易寫入、整輪復原、健康檢查、權限。
 -- 執行：docker exec -i supabase_db_multi-stream psql -U postgres -v ON_ERROR_STOP=1 < supabase/tests/schedule_autopublish.sql
 -- 整檔在一個交易內，結尾 ROLLBACK；斷言只看自己的 zz 測資列。
 

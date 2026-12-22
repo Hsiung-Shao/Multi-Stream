@@ -43,7 +43,7 @@ Light 排程每 10 分鐘會把這些場次與待機室合併（待機室出現�
 ## 設定
 
 1. 複製 `.env.example` 為 `.env`（已 gitignore），填入正式站 `SUPABASE_URL`、`SUPABASE_SERVICE_ROLE_KEY`（Supabase 後台 Project Settings → API）。
-2. 正式站要先套 migration `20261005100000_schedule_community_posts.sql`、`20261223010000_schedule_autopublish.sql`，Edge Function schedule-light／heavy／live 要重新部署（排除沒有影片 ID 的來源）。
+2. 正式站要先套 migration `20261005100000_schedule_community_posts.sql`、`20261222022217_schedule_autopublish.sql`，Edge Function schedule-light／heavy／live 要重新部署（排除沒有影片 ID 的來源）。
 
 ## 手動用法
 

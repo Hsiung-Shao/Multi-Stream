@@ -1,4 +1,4 @@
-// 每日週表排程的健康狀態（RPC schedule_posts_health，migration 20261223010000，只有 service_role 能呼叫）。
+// 每日週表排程的健康狀態（RPC schedule_posts_health，migration 20261222022217，只有 service_role 能呼叫）。
 // /api/status（公開，只給代碼）與 /api/admin/schedule-health（站方，含說明）共用。
 
 import { rpc } from './supabase-server.js';

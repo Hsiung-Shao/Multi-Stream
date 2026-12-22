@@ -17,16 +17,18 @@
 --   舊版 Edge Function、前端與腳本在新 schema 上照常運作（欄位有預設值，欄式快照多一欄會被忽略）。
 --
 -- 回滾：排程腳本、前端、Edge Function 依序退回後：
---   重套上述四個檔案裡的舊函式本體；
+--   重套上述五個檔案裡的舊函式本體（正式庫也存了一份在 backup.schedule_functions_autopublish_20261222；套用前的資料在同結構的 *_autopublish_20261222）；
 --   drop function public.schedule_posts_health(); drop function public.schedule_batch_revert(uuid, boolean);
 --   drop function public.schedule_post_publish(uuid, jsonb, jsonb, text[]);
 --   update public.schedule_community_posts set status = 'not_schedule' where status = 'skipped';
 --   alter table public.schedule_community_posts drop constraint schedule_community_posts_status_check,
 --     add constraint schedule_community_posts_status_check check (status in ('skipped_keyword','parsed','not_schedule','pending_review','error')),
---     drop column batch_id, drop column canceled_ids;
+--     drop column batch_id, drop column canceled_ids, drop column rest_dates;
 --   drop table public.schedule_post_batches;
 --   alter table public.streams drop constraint streams_platform_tbd_source_check, drop column platform_tbd;
 --   update public.cron_shard_state set last_run_stats = last_run_stats - 'fingerprint' where job_name in ('snapshot', 'merge');
+
+set local lock_timeout = '5s';
 
 -- ===== 1. streams.platform_tbd =====
 alter table public.streams add column if not exists platform_tbd boolean not null default false;
