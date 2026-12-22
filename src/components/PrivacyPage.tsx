@@ -17,6 +17,7 @@ type TFn = (key: string, options?: Record<string, unknown>) => string;
 
 const GA_PRIVACY_URL = 'https://policies.google.com/privacy';
 const TWITCH_PRIVACY_URL = 'https://www.twitch.tv/p/legal/privacy-policy';
+const KICK_PRIVACY_URL = 'https://kick.com/privacy-policy';
 const OTHER_POLICIES = [
   { name: 'Discord', url: 'https://discord.com/privacy' },
   { name: 'Supabase', url: 'https://supabase.com/privacy' },
@@ -151,6 +152,10 @@ export function PrivacyPage() {
             <p className="pv-p">
               {tx('privacy:section3.item5')}{' '}
               <a className="pv-inline-link" href={GA_PRIVACY_URL} target="_blank" rel="noopener noreferrer">{GA_PRIVACY_URL}</a>
+            </p>
+            <p className="pv-p">
+              {tx('privacy:section3.kickPrivacy')}{' '}
+              <a className="pv-inline-link" href={KICK_PRIVACY_URL} target="_blank" rel="noopener noreferrer">{KICK_PRIVACY_URL}</a>
             </p>
             <p className="pv-p">
               {tx('privacy:section3.item7')}{' '}

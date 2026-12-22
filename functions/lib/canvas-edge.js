@@ -24,10 +24,10 @@ export const CANVAS_GUIDE_SLUGS = [
 export const CANVAS_BODY = {
     'zh-TW': {
         headline: '同時觀看多個直播',
-        intro: 'MultiStream Hub 讓你在同一個畫面同時觀看多個 Twitch 與 YouTube 直播，支援聊天室整合與自由布局，免費、無需註冊。貼上網址或頻道名稱即可開始。',
+        intro: 'MultiStream Hub 讓你在同一個畫面同時觀看多個 Twitch、YouTube 與 Kick 直播，支援聊天室整合與自由布局，免費、無需註冊。貼上網址或頻道名稱即可開始。',
         stepsTitle: '三步開始',
         steps: [
-            '貼上 Twitch 或 YouTube 的直播網址，或直接搜尋頻道名稱、VTuber 名字。',
+            '貼上 Twitch、YouTube 或 Kick 的直播網址，或直接搜尋頻道名稱、VTuber 名字。',
             '最多加入 16 路直播，畫布會自動排版；可以拖曳、縮放，或把其中一路設成主畫面。',
             '用媒體控制一次調整每一路的音量與靜音，聊天室可以分頁切換，也能把 Twitch 聊天室合併成一欄。',
         ],
@@ -53,10 +53,10 @@ export const CANVAS_BODY = {
     },
     en: {
         headline: 'Watch Multiple Streams at Once',
-        intro: 'MultiStream Hub lets you watch multiple Twitch and YouTube live streams on one screen, with integrated chat and flexible layouts — free, no account required. Paste a URL or channel name to start.',
+        intro: 'MultiStream Hub lets you watch multiple Twitch, YouTube and Kick live streams on one screen, with integrated chat and flexible layouts — free, no account required. Paste a URL or channel name to start.',
         stepsTitle: 'Get started in three steps',
         steps: [
-            'Paste a Twitch or YouTube live URL, or search for a channel or VTuber by name.',
+            'Paste a Twitch, YouTube or Kick live URL, or search for a channel or VTuber by name.',
             'Add up to 16 streams; the canvas lays them out automatically. Drag, resize, or make one stream the main view.',
             'Use the media controls to set volume and mute for every stream at once. Switch chats with tabs, or merge Twitch chats into one column.',
         ],

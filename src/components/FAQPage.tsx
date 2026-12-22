@@ -27,13 +27,13 @@ const STEP_IMAGES = [
 ];
 const MONO = "ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace";
 
-// FAQ 分組:播放與相容性 / 效能與資料,共 15 題(item key 對應 faq namespace)。
+// FAQ 分組:播放與相容性 / 效能與資料,共 16 題(item key 對應 faq namespace)。
 const FAQ_GROUPS = [
     {
         id: 'compat',
         icon: PlugZap,
         hue: '#60a5fa',
-        items: ['brave_twitch', 'youtube_playback', 'platform_support', 'live_detection', 'songs'],
+        items: ['brave_twitch', 'youtube_playback', 'platform_support', 'kick', 'live_detection', 'songs'],
     },
     {
         id: 'usage',
@@ -320,7 +320,7 @@ function FaqItem({
             <div className="faq-a-wrap">
                 <div className="faq-a-inner">
                     <div className="faq-a">
-                        {highlight(t(`faq:items.${item}.content`))}
+                        <span className="whitespace-pre-line">{highlight(t(`faq:items.${item}.content`))}</span>
                         {item === 'brave_twitch' && <BraveTwitchGuide t={t} />}
                         {tip ? (
                             <div className="faq-tip">

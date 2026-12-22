@@ -13,7 +13,10 @@ const LINKS: Record<string, { key: string; href: string }[]> = {
         { key: 's3.googlePrivacy', href: 'https://policies.google.com/privacy' },
         { key: 's3.googlePermissions', href: 'https://myaccount.google.com/permissions' },
     ],
-    s4: [{ key: 's4.twitchTerms', href: 'https://legal.twitch.com/legal/terms-of-service/' }],
+    s4: [
+        { key: 's4.twitchTerms', href: 'https://legal.twitch.com/legal/terms-of-service/' },
+        { key: 's4.kickTerms', href: 'https://kick.com/terms-of-service' },
+    ],
     s7: [{ key: 's7.link', href: GITHUB_REPO_URL }],
 };
 const LINK_CLS = 'text-foreground underline underline-offset-4 hover:opacity-80';
