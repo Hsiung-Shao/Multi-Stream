@@ -4,9 +4,9 @@ import { useStreamStore } from '../../store/useStreamStore';
 import { useUIStore } from '../../store/useUIStore';
 import { Volume2, VolumeX, X, Tv, ChevronDown, ChevronUp } from 'lucide-react';
 import { Slider } from '../ui/slider';
-import { cn } from '../ui/utils';
 import { StreamIframe } from '../Canvas/WindowParts/StreamIframe';
 import { streamLevel } from '../../utils/audioLevels';
+import { PLATFORM_STYLE } from '../../utils/platforms';
 import { setMasterLevel } from '../../store/audioLevelActions';
 
 interface MobileWatchPageProps {
@@ -103,10 +103,7 @@ export function MobileWatchPage({ isLandscape = false }: MobileWatchPageProps) {
 
                                 {/* Compact control bar */}
                                 <div className="flex items-center gap-1.5 px-2 py-1 shrink-0">
-                                    <div className={cn(
-                                        'w-1.5 h-1.5 rounded-full shrink-0',
-                                        stream.platform === 'twitch' ? 'bg-[#9146FF]' : 'bg-[#FF0000]'
-                                    )} />
+                                    <div className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: PLATFORM_STYLE[stream.platform].brand }} />
                                     <span className="text-xs font-medium text-foreground flex-1 truncate">
                                         {stream.displayName || stream.channelId}
                                     </span>
@@ -172,10 +169,7 @@ export function MobileWatchPage({ isLandscape = false }: MobileWatchPageProps) {
 
                         {/* Stream Controls Bar */}
                         <div className="flex items-center gap-2 px-3 py-2">
-                            <div className={cn(
-                                'w-2 h-2 rounded-full',
-                                stream.platform === 'twitch' ? 'bg-[#9146FF]' : 'bg-[#FF0000]'
-                            )} />
+                            <div className="w-2 h-2 rounded-full" style={{ background: PLATFORM_STYLE[stream.platform].brand }} />
                             <span className="text-sm font-medium text-foreground flex-1 truncate">
                                 {stream.displayName || stream.channelId}
                             </span>

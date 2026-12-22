@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useStreamStore } from '../../store/useStreamStore';
 import { useEffectiveTheme } from '../../hooks/useEffectiveTheme';
 import { StreamChat } from '../StreamChat';
+import { PLATFORM_STYLE } from '../../utils/platforms';
 import { MessageSquare } from 'lucide-react';
 import { cn } from '../ui/utils';
 
@@ -51,10 +52,7 @@ export function MobileChatPanel() {
                                     : 'bg-gray-900/50 text-muted-foreground active:bg-gray-800'
                             )}
                         >
-                            <div className={cn(
-                                'w-1.5 h-1.5 rounded-full',
-                                stream.platform === 'twitch' ? 'bg-[#9146FF]' : 'bg-[#FF0000]'
-                            )} />
+                            <div className="w-1.5 h-1.5 rounded-full" style={{ background: PLATFORM_STYLE[stream.platform].brand }} />
                             {stream.displayName || stream.channelId}
                         </button>
                     ))}

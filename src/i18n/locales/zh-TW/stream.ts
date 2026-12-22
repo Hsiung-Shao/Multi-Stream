@@ -1,6 +1,7 @@
 const stream = {
     'url_empty': 'URL 不能為空',
-    'unsupported_platform': '不支援的平台，目前支援 Twitch、YouTube',
+    'unsupported_platform': '不支援的平台，目前支援 Twitch、YouTube、Kick',
+    'kick_unsupported_url': 'Kick 只支援頻道直播網址（例如 kick.com/頻道名），錄影、剪輯與站內功能頁不能加入',
     'url_invalid_format': '無效的 URL 格式',
     'twitch_id_invalid': '無效的 Twitch 頻道 ID',
     'twitch_parse_error': '無法解析 Twitch 網址',

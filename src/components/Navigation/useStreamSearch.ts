@@ -54,7 +54,8 @@ export const isStreamUrl = (text: string): boolean => {
         trimmed.includes('https://') ||
         trimmed.includes('twitch.tv/') ||
         trimmed.includes('youtube.com') ||
-        trimmed.includes('youtu.be/');
+        trimmed.includes('youtu.be/') ||
+        /kick\.com\//i.test(trimmed);
 };
 
 export function formatSubscribers(n?: number | null): string {

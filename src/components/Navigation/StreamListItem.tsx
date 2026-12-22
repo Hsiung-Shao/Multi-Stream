@@ -4,6 +4,7 @@ import { VolumeNumberInput } from './VolumeNumberInput';
 import { cn } from '../ui/utils';
 import { StreamData } from '../../utils/streamUtils';
 import { streamLevel } from '../../utils/audioLevels';
+import { platformStyle } from '../../utils/platforms';
 import { TFunction } from 'i18next';
 
 /** 推桿共用樣式：灰色軌道、圓角方塊推頭；填色由各條自己給 */
@@ -20,8 +21,6 @@ export const muteBtnClass = (muted: boolean) => cn(
     'h-6 w-8 rounded-md border text-[11px] transition-colors',
     muted ? 'border-transparent bg-[#ededed] font-medium text-[#141415]' : 'border-[rgba(237,237,237,0.08)] bg-[#232325] text-[#a1a1a6] hover:text-[#ededed]',
 );
-
-const PLATFORM_DOT: Record<string, string> = { twitch: '#a78bfa', youtube: '#f2555a' };
 
 export const streamDisplayName = (stream: StreamData, t: TFunction<['common', 'controlPanel']>) =>
     stream.displayName || (stream as { name?: string }).name || stream.videoId || t('media.stream_fallback_name', { id: stream.id });
@@ -86,7 +85,7 @@ export const StreamListItem = ({
                     selected ? 'text-[#ededed]' : muted ? 'text-[#85858b]' : 'text-[#a1a1a6]',
                 )}
             >
-                <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full" style={{ background: PLATFORM_DOT[stream.platform] ?? '#85858b' }} />
+                <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full" style={{ background: platformStyle(stream.platform)?.soft ?? '#85858b' }} />
                 <span className="truncate">{name}</span>
             </button>
             <Slider

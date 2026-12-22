@@ -5,10 +5,10 @@
 
 ## 2. 平台、網址與分享連結
 
-- [ ] 2.1 新增 `StreamPlatform` 型別（twitch、youtube、kick）與單一的平台標示表，換掉兩份 `PLATFORM_DOT` 與手機版的二選一
-- [ ] 2.2 `validateUrl`、`parseStreamUrl`、`isStreamUrl` 支援 Kick，`addStream` 用正規化後的網址；單元測試涵蓋 design 第 7 點的每一列、大小寫、`player.` 與 `kick.com.example.com` 這類假網域
-- [ ] 2.3 `shareLink` 支援 `ki:`，單元測試涵蓋產生、解析、去重與同名的 Twitch／Kick
-- [ ] 2.4 更新把 kick 當成不支援例子的測試（`tests/components/useStreamSearchAnalytics.test.tsx`）；`scheduleSubmit.test.ts` 維持不支援
+- [x] 2.1 新增 `StreamPlatform` 型別（twitch、youtube、kick）與單一的平台標示表，換掉兩份 `PLATFORM_DOT` 與手機版的二選一
+- [x] 2.2 `validateUrl`、`parseStreamUrl`、`isStreamUrl` 支援 Kick，`addStream` 用正規化後的網址；單元測試涵蓋 design 第 7 點的每一列、大小寫、`player.` 與 `kick.com.example.com` 這類假網域
+- [x] 2.3 `shareLink` 支援 `ki:`，單元測試涵蓋產生、解析、去重與同名的 Twitch／Kick
+- [x] 2.4 更新把 kick 當成不支援例子的測試（`tests/components/useStreamSearchAnalytics.test.tsx`）；`scheduleSubmit.test.ts` 維持不支援
 
 ## 3. 播放器
 

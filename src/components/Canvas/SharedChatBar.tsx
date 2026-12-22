@@ -9,7 +9,7 @@ import { useStreamStore } from '../../store/useStreamStore';
 import { useUIStore } from '../../store/useUIStore';
 import { streamContentIdsByPosition } from '../../utils/canvasItemOps';
 import { toggleChatMerge, type SharedChatView } from '../../features/chat/chatMerge';
-import { PLATFORM_DOT } from './ChatStreamSelect';
+import { platformStyle } from '../../utils/platforms';
 import { cn } from '../ui/utils';
 
 const tabClass = (on: boolean) => cn(
@@ -63,7 +63,7 @@ export const SharedChatBar = memo(function SharedChatBar({ chatItemId, view }: S
                         const idx = ids.indexOf(tab);
                         return (
                             <button key={tab} type="button" aria-pressed={on} onClick={() => show(tab)} className={tabClass(on)}>
-                                <span aria-hidden className="size-1.5 rounded-full" style={{ background: PLATFORM_DOT[platforms[idx]] ?? '#94a3b8' }} />
+                                <span aria-hidden className="size-1.5 rounded-full" style={{ background: platformStyle(platforms[idx])?.brand ?? '#94a3b8' }} />
                                 <span className="max-w-[7rem] truncate" title={labels[idx]}>{labels[idx]}</span>
                             </button>
                         );
