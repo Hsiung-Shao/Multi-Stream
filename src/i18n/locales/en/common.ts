@@ -40,6 +40,7 @@ const common = {
   'layout.unknown_stream': 'Unknown Stream',
   'layout.chat_window': 'Chat Window',
   'chat.popout': 'Open chat in a new window (use if you cannot send messages)',
+  'chat.popout_kick': 'Open chat in a new window (you need the new window to send messages on Kick)',
   'layout.confirm_remove_window': 'Remove this window?',
   'layout.select_stream': 'Select Stream',
   'canvas.add_group': 'Add Empty Group',

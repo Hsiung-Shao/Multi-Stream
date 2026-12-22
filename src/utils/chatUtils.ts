@@ -17,6 +17,10 @@ export const getTwitchChatUrl = (channelId: string, theme?: 'light' | 'dark'): s
     return url;
 };
 
+// Kick 沒有另外的嵌入端點：內嵌與另開視窗是同一個 popout 頁
+export const getKickChatUrl = (channelId: string): string =>
+    `https://kick.com/popout/${encodeURIComponent(channelId)}/chat`;
+
 export const getYouTubeChatUrl = (videoId: string, theme?: 'light' | 'dark'): string => {
     const domain = getParentDomain();
     let url = `https://www.youtube.com/live_chat?v=${encodeURIComponent(videoId)}&embed_domain=${encodeURIComponent(domain)}`;

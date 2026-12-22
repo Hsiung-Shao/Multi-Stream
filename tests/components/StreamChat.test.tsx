@@ -103,3 +103,23 @@ describe('StreamChat', () => {
         });
     });
 });
+
+describe('Kick 聊天室', () => {
+    it('內嵌該頻道的 Kick 聊天室，sandbox 和其他平台相同', () => {
+        const { container } = render(<StreamChat platform="kick" channelId="demo_kick" />);
+        const iframe = container.querySelector('iframe')!;
+
+        expect(iframe.getAttribute('src')).toBe('https://kick.com/popout/demo_kick/chat');
+        expect(iframe.getAttribute('sandbox')).toContain('allow-storage-access-by-user-activation');
+    });
+
+    it('另開視窗開同一個聊天室，按鈕說明 Kick 要在新視窗才能發言', () => {
+        const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+        render(<StreamChat platform="kick" channelId="demo_kick" />);
+
+        fireEvent.click(screen.getByRole('button', { name: i18n.t('common:chat.popout_kick') }));
+
+        expect(openSpy.mock.calls[0][0]).toBe('https://kick.com/popout/demo_kick/chat');
+        openSpy.mockRestore();
+    });
+});

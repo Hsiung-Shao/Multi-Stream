@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { getTwitchChatUrl, getYouTubeChatUrl } from '../utils/chatUtils';
+import { getKickChatUrl, getTwitchChatUrl, getYouTubeChatUrl } from '../utils/chatUtils';
+import type { StreamPlatform } from '../utils/platforms';
 import { Button } from './ui/button';
 import { RefreshCw } from 'lucide-react';
 import { ChatPopoutButton } from './ChatPopoutButton';
 import { cn } from './ui/utils';
 
 interface StreamChatProps {
-    platform: 'twitch' | 'youtube';
+    platform: StreamPlatform;
     channelId: string;
     videoId?: string;
     className?: string; // For layout/sizing
@@ -15,6 +16,19 @@ interface StreamChatProps {
     // 自帶的迷你工具列（目前只放「另開視窗」）。呼叫端若已有自己的視窗工具列，
     // 傳 false 改把 ChatPopoutButton 併進該工具列，避免疊兩條 bar。
     showToolbar?: boolean;
+}
+
+/** 缺少組網址需要的 ID 回 null */
+function chatSrc(platform: StreamPlatform, channelId: string, videoId: string | undefined, theme: 'light' | 'dark' | undefined): string | null {
+    switch (platform) {
+        case 'twitch': return getTwitchChatUrl(channelId, theme);
+        case 'youtube': return videoId ? getYouTubeChatUrl(videoId, theme) : null;
+        case 'kick': return getKickChatUrl(channelId);
+        default: {
+            const unknown: never = platform;
+            return unknown;
+        }
+    }
 }
 
 export function StreamChat({ platform, channelId, videoId, className, theme, showToolbar = true }: StreamChatProps) {
@@ -78,13 +92,8 @@ export function StreamChat({ platform, channelId, videoId, className, theme, sho
         };
     }, [platform, loadKey, retryCount, theme]); // Depend on loadKey to re-attach on reload
 
-    // Construct URL
-    let src = '';
-    if (platform === 'twitch') {
-        src = getTwitchChatUrl(channelId, theme);
-    } else if (platform === 'youtube' && videoId) {
-        src = getYouTubeChatUrl(videoId, theme);
-    } else {
+    const src = chatSrc(platform, channelId, videoId, theme);
+    if (!src) {
         // If missing IDs
         return <div className="flex items-center justify-center h-full text-gray-400 text-xs">{t('chat.not_configured')}</div>;
     }
