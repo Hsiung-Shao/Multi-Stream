@@ -56,7 +56,7 @@ interface SelectableProps {
 const songsBadgeClass = 'relative z-10 inline-flex h-6 shrink-0 items-center gap-1 rounded-full border px-2 text-[11px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
 /** 歌單徽章：連到 /songs?list=…（整頁導覽，由 App 啟動時讀分享參數載入佇列）；沒有時間軸的歌回改連投稿頁。只給 YouTube 場次 */
-function SongsBadge({ stream, songs }: { stream: ScheduleStream; songs?: TimelineStatus }) {
+function SongsBadge({ stream, songs, compact = false }: { stream: ScheduleStream; songs?: TimelineStatus; /** 「補時間軸」只留圖示：週表的窄列還要放名字與團名 */ compact?: boolean }) {
     const { t, i18n } = useTranslation('schedule');
     if (!songs || stream.platform !== 'youtube') return null;
     if (songs === 'missing') {
@@ -70,7 +70,7 @@ function SongsBadge({ stream, songs }: { stream: ScheduleStream; songs?: Timelin
             >
                 <ListPlus size={11} aria-hidden="true" />
                 {/* 手機的列放不下文字，只留圖示 */}
-                <span className="max-sm:sr-only">{t('addTimeline')}</span>
+                <span className={compact ? 'sr-only' : 'max-sm:sr-only'}>{t('addTimeline')}</span>
             </a>
         );
     }
@@ -500,7 +500,8 @@ export function RecentRow({ stream, channel, now, personLinks = true, songs }: O
                 {personLinks && (
                     <>
                         <PersonName channel={channel} name={name} personLinks className="max-w-[45%] shrink-0 truncate font-medium text-foreground" />
-                        <GroupTag channel={channel} className="max-w-[30%] shrink-0" />
+                        {/* 有徽章的列放不下團名：名字與標題優先 */}
+                        {!songs && <GroupTag channel={channel} className="max-w-[30%] shrink-0" />}
                         <span className="shrink-0 text-muted-foreground" aria-hidden="true">·</span>
                     </>
                 )}
@@ -511,7 +512,7 @@ export function RecentRow({ stream, channel, now, personLinks = true, songs }: O
             {stream.vod_status === 'missing' && (
                 <span className="shrink-0 rounded border border-border px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground" title={t('card.vodUnavailableHint')}>{t('card.vodUnavailable')}</span>
             )}
-            <SongsBadge stream={stream} songs={songs} />
+            <SongsBadge stream={stream} songs={songs} compact={personLinks} />
             <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{formatRelative(stream.actual_end, now, locale)}</span>
             {actions && (
                 <span className="flex shrink-0 items-center">

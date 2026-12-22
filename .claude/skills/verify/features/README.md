@@ -44,6 +44,6 @@
 - [GA4 事件](./analytics.md)：參數保留字、`page_path`、閒置後補 `page_view`、加入收藏事件、帳號事件與 `login_state`，以及第二批功能事件（搜尋結果、回報、投稿週表與推薦 VTuber、公告回應、歌回投稿）。journey `analytics-reserved-params`、`analytics-page-path`、`analytics-session-revival`、`analytics-add-favorite`、`account-analytics-login-state`、`account-analytics-login`、`account-analytics-abandoned-login`、`account-analytics-unlink-failed`、`feature-analytics-search`、`feature-analytics-report`、`feature-analytics-contribute`、`feature-analytics-announcement`、`feature-analytics-song-submit`，以及登入被踢／過期的 `logout`：`account-kicked-*`、`account-session-expired`、`account-session-rejected-reload`、`account-other-tab-signout`。
 - [帳號與設定](./account.md)：未登入的登入入口、登入頁、登入被其他裝置踢掉或過期的提示、另一個分頁登出。journey `settings-login-entry`、`account-kicked-reload-expired`、`account-kicked-reload`、`account-kicked-return`、`account-kicked-foreground`、`account-session-expired`、`account-session-rejected-reload`、`account-other-tab-signout`、`account-other-tab-signout-switch`、`account-kicked-two-tabs`、`account-kicked-two-windows`。
 - [推薦 VTuber 與投稿審核](./contribute.md)：新團體的說明與連結、相近團體、後台核准新團體。journey `contribute-new-group`、`contribute-similar-group`、`contribute-groups-unavailable`、`contribute-new-group-mobile`。
-- [週表與歌回互相連結](./schedule-songs.md)：補時間軸的入口、個人頁的「幫忙補資料」、歌回頁的下一場與個人週表、找不到人時的推薦連結。journey `link-*`（十一條）。
+- [週表與歌回互相連結](./schedule-songs.md)：補時間軸的入口、個人頁的「幫忙補資料」、歌回頁的下一場與個人週表、找不到人時的推薦連結。journey `link-*`（十二條）。
 
 還沒有功能檔、也沒有 journey 的主要功能：收藏管理、布局與自訂布局、媒體控制（音量）、合併聊天室、歌回播放清單（`/songs`）的播放與歌單、資料報告（`/reports`）、回報、後台（`/admin`）投稿以外的分頁、手機版版面。碰到這些功能的 change 要先補功能檔與 journey。

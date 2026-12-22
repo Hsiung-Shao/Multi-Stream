@@ -348,7 +348,7 @@ const recentState = () => ({
         'GET /api/songs/catalog': linkCatalog,
         'GET /api/schedule/snapshot': () => ({ body: {
             version: 1, generated_at: new Date().toISOString(), heavy_refreshed_at: new Date().toISOString(),
-            channels: { [LINK_VTUBER]: { name: 'Mira Demo', nationality: 'TW', youtube: 'UCdemoTutorialChannel00', slug: 'mira-demo' } },
+            channels: { [LINK_VTUBER]: { name: 'Mira Demo', nationality: 'TW', youtube: 'UCdemoTutorialChannel00', slug: 'mira-demo', group: '子午計畫' } },
             live: [], upcoming: [],
             recent: [missingId(1), LISTED_VIDEO].map((id, i) => ({ vtuber_id: LINK_VTUBER, platform: 'youtube', external_id: id, source: 'yt_waiting_room', status: 'ended', title: `【歌回】剛結束 ${id}`, actual_start: hoursFromNow(-4 - i), actual_end: hoursFromNow(-1 - i) })),
         } }),
@@ -1836,6 +1836,26 @@ export const JOURNEYS = [
         desc: '375px 寬：「剛結束」有「補時間軸」時，名字與標題仍看得清楚（日文，文字最長）',
         lang: 'ja',
         viewport: { width: 375, height: 812 },
+        routeState: recentState,
+        async run(ctx) {
+            const S = '[Scenario: 週表的剛結束也能補]';
+            await ctx.act(`${S} 開啟週表`, () => ctx.page.goto(ctx.url('/schedule')));
+            await ctx.expect(`${S} 名字與標題寬度`, () => {
+                const row = document.querySelector('main a[href*="/songs/submit?v="]')?.closest('li');
+                if (!row) return null;
+                row.scrollIntoView({ block: 'center' });
+                const name = row.querySelector('a[href*="/schedule/mira-demo"]').getBoundingClientRect().width;
+                const title = row.querySelector('a[href*="watch?v="]').getBoundingClientRect().width;
+                if (name < 60 || title < 60) throw new Error(`name=${name} title=${title}`);
+                return { name, title };
+            });
+        },
+    },
+    {
+        id: 'link-schedule-recent-desktop',
+        feature: 'schedule-songs',
+        desc: '1440px 寬：「剛結束」有「補時間軸」時，名字與標題仍看得清楚（日文，文字最長）',
+        lang: 'ja',
         routeState: recentState,
         async run(ctx) {
             const S = '[Scenario: 週表的剛結束也能補]';
