@@ -290,6 +290,10 @@ export function createRouter(state) {
         if (url.hostname === 'www.twitch.tv' && /^\/embed\/[^/]+\/chat/.test(url.pathname) && method === 'GET') {
             return html(fakeChatHtml(decodeURIComponent(url.pathname.split('/')[2] ?? 'demo')));
         }
+        if (url.hostname === 'player.kick.com' && method === 'GET') return html(fakePlayerHtml(decodeURIComponent(url.pathname.slice(1)) || 'demo'));
+        if (url.hostname === 'kick.com' && /^\/popout\/[^/]+\/chat$/.test(url.pathname) && method === 'GET') {
+            return html(fakeChatHtml(decodeURIComponent(url.pathname.split('/')[2])));
+        }
         if (method === 'GET' && /(^|\.)(ytimg\.com|ggpht\.com|jtvnw\.net|googleusercontent\.com)$/.test(url.hostname)) {
             return { status: 200, headers: { 'content-type': 'image/png' }, body: await placeholderImage() };
         }
