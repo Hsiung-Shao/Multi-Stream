@@ -40,15 +40,15 @@
 - [x] 7.1 verify 第 1 層加入 Kick 假播放器與假聊天室，能讀出每一路的靜音參數、載入次數與內部寬度
 - [x] 7.2 新增功能檔 `.claude/skills/verify/features/kick.md` 與 `kick-*` journey，涵蓋 `kick-streams` 的每個 Scenario；靜音相關的 journey 要先確認「拿掉實作會失敗」
 - [x] 7.3 `share-link-*` journey 補上 `canvas-share-link` 新增的 5 個 Scenario
-- [ ] 7.4 `npm run typecheck`（0 錯誤）、`npm run test -- --run`、`npm run build`、`verify.mjs run all`（繁中與 `--lang=en`）都通過
+- [x] 7.4 `npm run typecheck`（0 錯誤）、`npm run test -- --run`、`npm run build`、`verify.mjs run all`（繁中與 `--lang=en`）都通過
 
 ## 8. 真實 Kick 驗證
 
-- [ ] 8.1 桌機 Chrome，2 個 Kick＋1 個 Twitch＋1 個 YouTube 同時播放 10 分鐘：都持續前進，靜音、全部靜音、拖小放大、劇院模式與房間模式的結果符合規格
+- [ ] 8.1 桌機 Chrome，2 個 Kick＋1 個 Twitch＋1 個 YouTube 同時播放 10 分鐘：都持續前進，靜音、全部靜音、拖小放大、劇院模式與房間模式的結果符合規格（2026-12-22：2 個 Kick 與 Twitch 播滿 10 分鐘、靜音／縮放／房間模式符合；YouTube 在自動化 Chrome 約 40 秒後變黑，沒有 Kick 時也一樣，四路同播與真 Kick 的劇院模式待一般 Chrome 補測）
 - [x] 8.2 桌機 Chrome：Kick 聊天室會跳出新訊息，另開視窗能開
 - [ ] 8.3 推 `next`（先問使用者）後，由使用者在真的 iPhone Safari 與 Android Chrome 確認播放、靜音與播放器音量鈕；結果寫回 design 的 Open Questions
 
 ## 9. 收尾
 
-- [ ] 9.1 跑 `/interrogate` 與 `/deslop`，處理找到的問題
-- [ ] 9.2 更新 vault：Kick 筆記補 1.1、1.2、8.x 的結果，新增決策紀錄（重建 iframe、800px 縮放、工具列獨立一列、快速收藏不存成 `other`）
+- [x] 9.1 跑 `/interrogate` 與 `/deslop`，處理找到的問題
+- [x] 9.2 更新 vault：Kick 筆記補 1.1、1.2、8.x 的結果，新增決策紀錄（重建 iframe、800px 縮放、工具列獨立一列、快速收藏不存成 `other`）
