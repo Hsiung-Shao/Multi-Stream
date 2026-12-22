@@ -80,6 +80,10 @@ export function validateScheduleEntries(parsed, { postDate, now }) {
     const reject = (reason) => rejected.push({ entry: e, reason });
     const date = typeof e.date === 'string' ? e.date.trim() : '';
     if (e.is_rest) {
+      if (weekdayMismatch(e.weekday, date, '')) {
+        reject('weekday_mismatch');
+        continue;
+      }
       reject('rest');
       if (taipeiToIso(date, '00:00') && date >= today && dayDiff(date, postDay) <= maxAfter) restDates.add(date);
       continue;
@@ -211,9 +215,12 @@ export function reconcile(a, b, secondIsSchedule) {
       const y = rb.find((r) => r.time === x.time);
       return y ? [agree(x, y)] : [];
     });
+    accepted.push(...same);
     if (same.length !== ra.length || same.length !== rb.length) mismatch++;
-    // 有開台但時間對不起來：當天留一場時間未定
-    accepted.push(...(same.length ? same : [{ ...agree(ra[0], rb[0]), time: null, timeTbd: true, scheduledStart: taipeiToIso(date, '00:00') }]));
+    // 兩次都還有一場對不起時間的：留一場時間未定。只有一邊多出來的場次不寫
+    const restA = ra.find((x) => !same.some((r) => r.time === x.time));
+    const restB = rb.find((x) => !same.some((r) => r.time === x.time));
+    if (restA && restB) accepted.push({ ...agree(restA, restB), time: null, timeTbd: true, scheduledStart: taipeiToIso(date, '00:00') });
   }
   const restDates = a.restDates.filter((d) => b.restDates.includes(d));
   const skip = !secondIsSchedule ? 'reread_not_schedule' : mismatch * 2 > dates.length ? 'reread_mismatch' : null;
@@ -229,16 +236,20 @@ export function resolvePost(c, first, secondResult, now) {
   const v = validateScheduleEntries(first, ctx);
   if (decide(first, v) === 'none') return { kind: 'none', v };
   const reread = rereadKind(first, v, c.postId);
-  if (!reread) return { kind: 'publish', v, unsureDates: [] };
+  // 星期對不上的日子不寫新的，也不撤舊的
+  const settled = new Set([...v.accepted.map((e) => e.date), ...v.restDates]);
+  const misdated = v.rejected.filter((r) => r.reason === 'weekday_mismatch' && !settled.has(r.entry.date)).map((r) => r.entry.date);
+  const firstOnly = { kind: 'publish', v, unsureDates: misdated };
+  if (!reread) return firstOnly;
   if (!secondResult) {
-    if (reread === 'audit') return { kind: 'publish', v, unsureDates: [] };
+    if (reread === 'audit') return firstOnly;
     return c.awaitingSecond ? { kind: 'skip', v, reason: 'no_second_read' } : { kind: 'wait', v };
   }
   const r = reconcile(v, validateScheduleEntries(secondResult, ctx), secondResult.is_schedule === true);
   const audit = reread === 'audit' ? { days: r.days, mismatch: r.mismatch } : null;
   if (r.skip) return { kind: 'skip', v, reason: r.skip, audit };
   if (!r.accepted.length && !r.restDates.length) return { kind: 'skip', v, reason: 'reread_nothing_agreed', audit };
-  return { kind: 'publish', v: { ...v, accepted: r.accepted, restDates: r.restDates }, unsureDates: r.unsureDates, audit };
+  return { kind: 'publish', v: { ...v, accepted: r.accepted, restDates: r.restDates }, unsureDates: [...misdated, ...r.unsureDates], audit };
 }
 
 /** 寫入 streams 的 external_id（postId 可能是 YouTube 的 Ugkx…，或 X 的 x:<tweetId>） */
@@ -280,9 +291,10 @@ export function postKeyFromExternalId(externalId) {
  *   - publishedAt：貼文鍵 → 發文時間（ms），查不到的視為較舊
  *   - 已有別篇「較新」的貼文涵蓋同一段日期 → superseded（這篇不寫、什麼都不取消）
  *   - 否則取消別篇的列（這篇自己的列由 upsert 覆蓋）
- * @returns {{ superseded: boolean, cancel: string[] }} cancel＝要改 canceled 的 external_id
+ *   - 視為同一版本的舊列通常不動，但這篇較新、又把那天標成休息時要撤
+ * @returns {{ superseded: boolean, cancel: string[], skipDates: Set<string> }} cancel＝要改 canceled 的 external_id
  */
-export function supersede(existing, publishedAt, thisKey, thisPublishedAt, { nearMs = NEAR_POST_MS } = {}) {
+export function supersede(existing, publishedAt, thisKey, thisPublishedAt, { nearMs = NEAR_POST_MS, restDates = [] } = {}) {
   const others = existing.filter((r) => postKeyFromExternalId(r.external_id) !== thisKey);
   const near = [];
   const cancel = [];
@@ -293,7 +305,11 @@ export function supersede(existing, publishedAt, thisKey, thisPublishedAt, { nea
     // YouTube 貼文只有相對時間（「2 天前」），推回的時間誤差可達一天：只要有一邊是 YouTube、差距在 nearMs 內，
     // 就當成同一版本（多半是同一份週表兩邊各貼一次），不取代、只補對方沒有的日期（2026-10-08 515 的 10/08 被整篇略過）
     const approximate = !String(key).startsWith('x:') || !String(thisKey).startsWith('x:');
-    if (typeof t === 'number' && approximate && Math.abs(t - thisPublishedAt) <= nearMs) near.push(r);
+    if (typeof t === 'number' && approximate && Math.abs(t - thisPublishedAt) <= nearMs) {
+      const rest = r.scheduled_start && restDates.includes(taipeiDate(Date.parse(r.scheduled_start)));
+      if (rest && t < thisPublishedAt) cancel.push(r.external_id);
+      else near.push(r);
+    }
     else if (typeof t === 'number' && t > thisPublishedAt) newer = true;
     else cancel.push(r.external_id);
   }

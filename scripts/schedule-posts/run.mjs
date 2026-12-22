@@ -40,7 +40,7 @@ import { Rest, inList } from './lib/db.mjs';
 import { BROWSER_UA, fetchPostsPage, imageFullUrl, isScheduleCandidate, parsePostsHtml, relativeToDate } from './lib/posts.mjs';
 import { buildStreamRows, COMMUNITY_POST_MAX_AGE_DAYS, postKeyFromExternalId, rereadKind, resolvePost, sliceText, supersede, taipeiDate, validateScheduleEntries, VISION_DAILY_CAP, VISION_PER_CHANNEL_CAP } from './lib/rules.mjs';
 import { buildInstructions } from './lib/instructions.mjs';
-import { agencyVtuberIds, dueXPeople, resumeIndex, rosterKey, sortCandidates, sortRoster } from './lib/priority.mjs';
+import { agencyVtuberIds, dueXPeople, resumeIndex, rosterKey, sortCandidates, sortRoster, youtubeFreshCount } from './lib/priority.mjs';
 import { csvCell, decideHandle, extractXHandles, fetchAboutPage, fetchXProfile, parseAboutLinks, xUrlOf } from './lib/xhandles.mjs';
 import { fetchXTimeline, handleFromXUrl, isXScheduleCandidate, parseXTimeline, xPostKey, xPostUrl } from './lib/xposts.mjs';
 
@@ -70,6 +70,8 @@ const X_ACCOUNT_INTERVAL_MS = 20 * 3600e3;
 const X_ATTEMPTS_PER_ROUND = 3;
 /** 健康檢查看的來源新鮮度：這段時間內掃過的才算 */
 const SOURCE_FRESH_MS = 48 * 3600e3;
+/** 一篇貼文寫入失敗最多試幾輪 */
+const WRITE_ATTEMPTS = 3;
 const ALERT_REPEAT_MS = 23 * 3600e3;
 const COMMANDS = ['collect', 'second', 'apply', 'x-handles', 'revert', 'batches', 'health'];
 /** x-handles：查過的 VTuber 這麼多天內不重查 */
@@ -291,8 +293,11 @@ async function collect(args, db, now) {
     }
     state.lastRunAt = new Date().toISOString();
     saveState(state);
-    const lapFresh = state.lapFinishedAt && now - Date.parse(state.lapFinishedAt) < SOURCE_FRESH_MS;
-    sources.youtube = { total: roster.length, ok: Math.max(0, (lapFresh ? roster.length : endIdx) - stats.fetchFail), finished_at: state.lapFinishedAt ?? null };
+    sources.youtube = {
+      total: roster.length,
+      ok: youtubeFreshCount({ total: roster.length, endIdx, okThisRound: stats.channels, failed: stats.fetchFail, lapStartedAt: state.lapStartedAt, lapFinishedAt: state.lapFinishedAt }, now, SOURCE_FRESH_MS),
+      finished_at: state.lapFinishedAt ?? null,
+    };
   }
 
   // ===== X：每個帳號一天一次，沒掃到或失敗的留到下一輪（--no-x 跳過；--x 不看間隔全部重掃） =====
@@ -432,7 +437,8 @@ async function collectX({ args, db, now, state, roster, seen, out, getBudget, us
 async function openBatch(db, sources) {
   const prev = readJson(BATCH_FILE);
   const id = prev?.id ?? randomUUID();
-  await db.upsert('schedule_post_batches', [{ id, sources }], 'id');
+  // --channel 沒有來源資訊，不能蓋掉沿用批次原本的
+  await db.upsert('schedule_post_batches', [Object.keys(sources).length ? { id, sources } : { id }], 'id');
   writeFileSync(BATCH_FILE, JSON.stringify({ id }));
   log(`批次 ${id}`);
 }
@@ -583,6 +589,15 @@ async function xHandles(args, db, now) {
 }
 
 // ===== apply =====
+/** 較新的週表已經標成休息的日子：休息不會在 streams 留下列，要看貼文紀錄 */
+async function newerRestDates(db, c, dates) {
+  if (!dates.length) return new Set();
+  const rows = await db.get(
+    `schedule_community_posts?select=rest_dates,schedule_post_batches(reverted_at)&channel_id=eq.${c.channelId}&published_at=gt.${new Date(c.postDate).toISOString()}&rest_dates=ov.{${dates.join(',')}}`,
+  );
+  return new Set(rows.filter((r) => !r.schedule_post_batches?.reverted_at).flatMap((r) => r.rest_dates));
+}
+
 /** 新週表涵蓋日期內、同一人的舊場次與它們的發文時間 → 要撤哪些、哪些日期不用重寫 */
 async function findSuperseded(db, c, { accepted, restDates }, unsureDates) {
   const dates = [...accepted.map((e) => e.date), ...restDates].sort();
@@ -598,7 +613,7 @@ async function findSuperseded(db, c, { accepted, restDates }, unsureDates) {
       if (r.published_at) publishedAt.set(r.post_id, Date.parse(r.published_at));
     }
   }
-  return supersede(overlap, publishedAt, c.postId, c.postDate);
+  return supersede(overlap, publishedAt, c.postId, c.postDate, { restDates });
 }
 
 async function apply(args, db, now) {
@@ -666,9 +681,11 @@ async function apply(args, db, now) {
         await publish([], []);
         continue;
       }
+      post.rest_dates = plan.v.restDates;
       const sup = await findSuperseded(db, c, plan.v, plan.unsureDates);
+      const resting = await newerRestDates(db, c, plan.v.accepted.map((e) => e.date));
       // 同一版本（發文時間相近、有一邊是 YouTube）已經寫過的日期不重寫，只補缺的日期；保留原本的序號讓 external_id 穩定
-      const toWrite = sup.superseded ? [] : plan.v.accepted.map((e, i) => ({ e, n: i + 1 })).filter(({ e }) => !sup.skipDates.has(e.date));
+      const toWrite = sup.superseded ? [] : plan.v.accepted.map((e, i) => ({ e, n: i + 1 })).filter(({ e }) => !sup.skipDates.has(e.date) && !resting.has(e.date));
       if (sup.superseded || (!toWrite.length && !sup.cancel.length)) {
         stats.superseded++;
         post.error = sup.superseded ? 'superseded' : 'covered';
@@ -683,6 +700,8 @@ async function apply(args, db, now) {
       log(`  ✓ ${c.name} ${c.postId} 信心 ${post.confidence} 寫入 ${done.written} 場${done.canceled ? `、取代 ${done.canceled} 場舊的` : ''}：${toWrite.map(({ e }) => `${e.date.slice(5)} ${e.timeTbd ? '時間未定' : e.time}${e.platform === 'unknown' ? '' : ` ${e.platform}`} ${e.title}`).join('；')}`);
     } catch (e) {
       stats.errors++;
+      const attempts = (c.attempts ?? 0) + 1;
+      if (attempts < WRITE_ATTEMPTS) leftover.push({ ...c, attempts });
       log(`  ✗ ${c.name} ${c.postId} 寫入失敗：${String(e?.message ?? e).slice(0, 300)}`);
     }
   }

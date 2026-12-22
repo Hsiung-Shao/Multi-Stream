@@ -74,3 +74,13 @@ export function dueXPeople(people, accounts, { now, intervalMs }) {
 export function sortCandidates(candidates) {
   return [...candidates].sort((a, b) => Number(!!b.isAgency) - Number(!!a.isAgency) || a.postDate - b.postDate);
 }
+
+/**
+ * freshMs 內掃過的 YouTube 頻道數。游標前面的頻道是這一圈掃的，這一圈拖太久就不能再算最近掃過，只認這一輪成功的。
+ * @param {{ total: number, endIdx: number, okThisRound: number, failed: number, lapStartedAt?: string | null, lapFinishedAt?: string | null }} r
+ */
+export function youtubeFreshCount(r, now, freshMs) {
+  const fresh = (iso) => !!iso && now - Date.parse(iso) < freshMs;
+  if (fresh(r.lapFinishedAt)) return Math.max(0, r.total - r.failed);
+  return fresh(r.lapStartedAt) ? Math.max(0, r.endIdx - r.failed) : r.okThisRound;
+}

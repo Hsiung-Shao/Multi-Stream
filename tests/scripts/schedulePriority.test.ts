@@ -1,7 +1,7 @@
 // scripts/schedule-posts/lib/priority.mjs：企業勢優先的名冊排序、游標續掃、候選排序。
 // T 編號對應計畫〈社群週表讀圖排程調整〉的測試規格表
 import { describe, expect, it } from 'vitest';
-import { agencyVtuberIds, dueXPeople, resumeIndex, rosterKey, sortCandidates, sortRoster } from '../../scripts/schedule-posts/lib/priority.mjs';
+import { agencyVtuberIds, dueXPeople, resumeIndex, rosterKey, sortCandidates, sortRoster, youtubeFreshCount } from '../../scripts/schedule-posts/lib/priority.mjs';
 
 const TODAY = '2026-10-14';
 
@@ -140,5 +140,21 @@ describe('X 這一輪要掃誰', () => {
     expect(dueXPeople([p('gone'), p('maybe')], accounts, opts).map((x) => x.handle)).toEqual(['maybe']);
     accounts.gone.triedAt = hoursAgo(24 * 8);
     expect(dueXPeople([p('gone')], accounts, opts)).toHaveLength(1);
+  });
+});
+
+describe('youtubeFreshCount', () => {
+  const now = Date.parse('2026-12-22T00:00:00Z');
+  const ago = (h: number) => new Date(now - h * 3600e3).toISOString();
+  const count = (r: object) => youtubeFreshCount({ total: 1500, endIdx: 900, okThisRound: 0, failed: 10, ...r }, now, 48 * 3600e3);
+
+  it('掃到一半後停擺超過 48 小時：前半段不再算最近掃過', () => {
+    expect(count({ lapStartedAt: ago(60), lapFinishedAt: ago(61) })).toBe(0);
+  });
+  it('這一圈還在 48 小時內：算游標前面的，扣掉這輪失敗的', () => {
+    expect(count({ lapStartedAt: ago(12), lapFinishedAt: null })).toBe(890);
+  });
+  it('48 小時內繞完過一圈：算全部，扣掉這輪失敗的', () => {
+    expect(count({ lapStartedAt: ago(1), lapFinishedAt: ago(12) })).toBe(1490);
   });
 });

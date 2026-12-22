@@ -54,7 +54,9 @@ grant select, insert, update, delete on table public.schedule_post_batches to se
 
 alter table public.schedule_community_posts
     add column if not exists batch_id uuid references public.schedule_post_batches(id) on delete set null,
-    add column if not exists canceled_ids uuid[] not null default '{}';
+    add column if not exists canceled_ids uuid[] not null default '{}',
+    add column if not exists rest_dates date[] not null default '{}';
+comment on column public.schedule_community_posts.rest_dates is '這篇週表標成休息的台北日期。休息不會在 streams 留下列，較舊的週表與整輪復原靠它知道那天已經改成不開台';
 create index if not exists schedule_community_posts_batch_idx on public.schedule_community_posts (batch_id) where batch_id is not null;
 alter table public.schedule_community_posts drop constraint if exists schedule_community_posts_status_check;
 alter table public.schedule_community_posts add constraint schedule_community_posts_status_check
@@ -106,12 +108,13 @@ begin
     get diagnostics v_written = row_count;
 
     insert into public.schedule_community_posts as p (
-        post_id, channel_id, published_at, text_excerpt, image_url, status, confidence, parsed, entries_written, model, error, batch_id, canceled_ids)
-    select n.post_id, n.channel_id, n.published_at, n.text_excerpt, n.image_url, n.status, n.confidence, n.parsed, v_written, n.model, n.error, n.batch_id, v_canceled
+        post_id, channel_id, published_at, text_excerpt, image_url, status, confidence, parsed, entries_written, model, error, batch_id, canceled_ids, rest_dates)
+    select n.post_id, n.channel_id, n.published_at, n.text_excerpt, n.image_url, n.status, n.confidence, n.parsed, v_written, n.model, n.error, n.batch_id, v_canceled, coalesce(n.rest_dates, '{}')
       from jsonb_populate_record(null::public.schedule_community_posts, p_post) n
     on conflict (post_id) do update
        set status = excluded.status, confidence = excluded.confidence, parsed = excluded.parsed, entries_written = excluded.entries_written,
-           model = excluded.model, error = excluded.error, batch_id = excluded.batch_id, canceled_ids = excluded.canceled_ids;
+           model = excluded.model, error = excluded.error, batch_id = excluded.batch_id, canceled_ids = excluded.canceled_ids,
+           rest_dates = excluded.rest_dates;
 
     return json_build_object('written', v_written, 'canceled', cardinality(v_canceled));
 end;
@@ -120,7 +123,7 @@ revoke all on function public.schedule_post_publish(uuid, jsonb, jsonb, text[]) 
 grant execute on function public.schedule_post_publish(uuid, jsonb, jsonb, text[]) to service_role;
 
 -- ===== 4. 整輪復原 =====
--- 只動還沒開台的：這一輪寫入的改 hidden；它撤掉的還原成 scheduled，但已過期、或同一天已有別的社群場次（較新的一輪寫的）就不還原。
+-- 只動還沒開台的：這一輪寫入的改 hidden；它撤掉的還原成 scheduled，但已過期、那天已有別的社群場次、或較新的一輪動過那天就不還原。
 create or replace function public.schedule_batch_revert(p_batch uuid, p_dry_run boolean default true)
 returns json
 language plpgsql
@@ -144,20 +147,53 @@ begin
        and s.status = 'scheduled'
        and substring(s.external_id from '^post:(.+):\d+$') = p.post_id;
 
-    select coalesce(array_agg(s.id), '{}') into v_restore
-      from public.schedule_community_posts p
-      join public.streams s on s.id = any (p.canceled_ids)
-     where p.batch_id = p_batch
-       and s.status = 'canceled'
-       and case when s.time_tbd then s.scheduled_start + interval '24 hours' > now()
-                else s.scheduled_start >= now() - interval '3 hours' end
+    -- 還原對象：這一輪撤掉的；其中有本輪或已復原的輪次自己寫的，就改看那一篇又撤掉了誰，一路往前找
+    with recursive undone as (
+        select b.id from public.schedule_post_batches b where b.id = p_batch or b.reverted_at is not null
+    ), chain(id) as (
+        select unnest(p.canceled_ids) from public.schedule_community_posts p where p.batch_id = p_batch
+        union
+        select unnest(q.canceled_ids)
+          from chain c
+          join public.streams s on s.id = c.id
+          join public.schedule_community_posts q on q.post_id = substring(s.external_id from '^post:(.+):\d+$')
+         where q.batch_id in (select u.id from undone u)
+    ), ranked as (
+        select s.id, s.vtuber_id, s.day,
+               -- 同一天有好幾篇舊週表的場次時，只還原最新的那一篇
+               dense_rank() over (partition by s.vtuber_id, s.day order by q.published_at desc nulls last, s.key) as nth
+          from (select x.*, (x.scheduled_start at time zone 'Asia/Taipei')::date as day,
+                       substring(x.external_id from '^post:(.+):\d+$') as key
+                  from public.streams x where x.id in (select c.id from chain c)) s
+          left join public.schedule_community_posts q on q.post_id = s.key
+         where s.status = 'canceled'
+           and (q.batch_id is null or q.batch_id not in (select u.id from undone u))
+           and case when s.time_tbd then s.scheduled_start + interval '24 hours' > now()
+                    else s.scheduled_start >= now() - interval '3 hours' end
+    )
+    select coalesce(array_agg(r.id), '{}') into v_restore
+      from ranked r
+     where r.nth = 1
        and not exists (
            select 1 from public.streams o
-            where o.vtuber_id = s.vtuber_id
+            where o.vtuber_id = r.vtuber_id
               and o.source = 'community_post'
               and o.status = 'scheduled'
               and not (o.id = any (v_hide))
-              and (o.scheduled_start at time zone 'Asia/Taipei')::date = (s.scheduled_start at time zone 'Asia/Taipei')::date);
+              and (o.scheduled_start at time zone 'Asia/Taipei')::date = r.day)
+       -- 較新的一輪動過那一天（標成休息，或撤掉那天的場次）就維持它的結果
+       and not exists (
+           select 1
+             from public.schedule_post_batches b
+             join public.schedule_community_posts q on q.batch_id = b.id
+             join public.vtuber_channels c on c.id = q.channel_id
+            where c.vtuber_id = r.vtuber_id
+              and b.reverted_at is null
+              and b.started_at > (select t.started_at from public.schedule_post_batches t where t.id = p_batch)
+              and (r.day = any (q.rest_dates)
+                   or exists (select 1 from public.streams o
+                               where o.id = any (q.canceled_ids)
+                                 and (o.scheduled_start at time zone 'Asia/Taipei')::date = r.day)));
 
     if not p_dry_run then
         update public.streams set status = 'hidden', fetched_at = now() where id = any (v_hide);
@@ -271,7 +307,8 @@ begin
                 if p_day[i] <> s.day then continue; end if;
             elsif v_gap > 1800 then
                 -- 改過時間的預告（一對一、3 小時內，見檔頭）：先記候選，沒有 30 分鐘內的主場次才用
-                if s.source in ('community_post', 'user_submission') and v_gap <= 10800 and p_day[i] = s.day
+                -- Twitch 固定排程只是每週重複的時段，不算真實場次
+                if s.source in ('community_post', 'user_submission') and p_source[i] <> 'twitch_schedule' and v_gap <= 10800 and p_day[i] = s.day
                    and p_st[i] >= v_since and coalesce(p_end[i] > s.st, true) then
                     v_wide := p_id[i];
                     v_wide_n := v_wide_n + 1;
@@ -286,7 +323,7 @@ begin
 
         -- 當天的場次數直接查 streams：讀取窗外（結束超過 3 小時）的真實場次也要算，否則傍晚過後一對多會突然變成一對一
         if v_best is null and v_wide_n = 1 and (
-            select count(*) filter (where d.source not in ('community_post', 'user_submission') and d.merged_with is null) = 1
+            select count(*) filter (where d.source not in ('community_post', 'user_submission', 'twitch_schedule') and d.merged_with is null) = 1
                and count(*) filter (where d.source in ('community_post', 'user_submission')) = 1
               from public.streams d
              where d.vtuber_id = s.vtuber_id
@@ -612,18 +649,22 @@ set search_path = ''
 as $$
 declare
     v_last timestamptz;
-    v_sources jsonb;
+    v_sources jsonb := '{}'::jsonb;
+    v_source jsonb;
+    v_source_at timestamptz;
+    v_stats jsonb;
     v_days int;
     v_bad int;
     v_now_n int;
-    v_base numeric;
+    v_base int;
     v_problems jsonb := '[]'::jsonb;
     k text;
     v_label text;
 begin
-    select b.finished_at, b.sources into v_last, v_sources
+    -- 只掃單一頻道的手動測試 sources 是空的，不算跑完一輪
+    select b.finished_at, b.stats into v_last, v_stats
       from public.schedule_post_batches b
-     where b.finished_at is not null
+     where b.finished_at is not null and b.sources ? 'youtube'
      order by b.finished_at desc limit 1;
     if v_last is null then
         return json_build_object('status', 'unknown', 'last_finished_at', null, 'problems', '[]'::json, 'sources', '{}'::json);
@@ -636,12 +677,29 @@ begin
 
     foreach k in array array['youtube', 'x'] loop
         v_label := case k when 'x' then 'X' else 'YouTube' end;
-        if coalesce((v_sources -> k ->> 'total')::int, 0) > 0
-           and (v_sources -> k ->> 'ok')::int * 2 < (v_sources -> k ->> 'total')::int then
+        -- 各來源取最近一次有資料的：略過某個來源的那一輪不能蓋掉它先前的異常
+        select b.sources -> k, b.finished_at into v_source, v_source_at
+          from public.schedule_post_batches b
+         where b.finished_at is not null and coalesce((b.sources -> k ->> 'total')::int, 0) > 0
+         order by b.finished_at desc limit 1;
+        if v_source is null then continue; end if;
+        v_sources := v_sources || jsonb_build_object(k, v_source);
+        if (v_source ->> 'ok')::int * 2 < (v_source ->> 'total')::int then
             v_problems := v_problems || jsonb_build_object('code', 'source_' || k,
-                'detail', format('%s 來源 48 小時內只掃到 %s／%s 個帳號', v_label, v_sources -> k ->> 'ok', v_sources -> k ->> 'total'));
+                'detail', format('%s 來源 48 小時內只掃到 %s／%s 個帳號', v_label, v_source ->> 'ok', v_source ->> 'total'));
+        elsif v_source_at < v_last - interval '48 hours' then
+            v_problems := v_problems || jsonb_build_object('code', 'source_' || k,
+                'detail', format('%s 來源從 %s（台北）之後就沒有掃過', v_label, to_char(v_source_at at time zone 'Asia/Taipei', 'MM/DD HH24:MI')));
         end if;
     end loop;
+
+    -- 整輪沒有讀圖結果，或一半以上寫入失敗
+    if (v_stats ->> 'candidates')::int > 0
+       and ((v_stats ->> 'missing')::int >= (v_stats ->> 'candidates')::int
+            or (v_stats ->> 'errors')::int * 2 > (v_stats ->> 'candidates')::int - coalesce((v_stats ->> 'missing')::int, 0)) then
+        v_problems := v_problems || jsonb_build_object('code', 'processing_failed',
+            'detail', format('上一輪 %s 篇週表，%s 篇沒有讀圖結果、%s 篇寫入失敗', v_stats ->> 'candidates', coalesce(v_stats ->> 'missing', '0'), coalesce(v_stats ->> 'errors', '0')));
+    end if;
 
     select coalesce(sum((b.stats ->> 'audit_days')::int), 0), coalesce(sum((b.stats ->> 'audit_mismatch')::int), 0)
       into v_days, v_bad
@@ -652,18 +710,17 @@ begin
             'detail', format('近 7 天抽查重讀 %s 個開台日，有 %s 個和第一次不一致', v_days, v_bad));
     end if;
 
-    -- 近 48 小時的貼文數，和前三週同一時段比
-    select count(*) filter (where p.created_at >= now() - interval '48 hours'),
-           count(*) filter (where exists (
-               select 1 from generate_series(1, 3) w
-                where p.created_at >= now() - make_interval(days => 7 * w) - interval '48 hours'
-                  and p.created_at < now() - make_interval(days => 7 * w))) / 3.0
-      into v_now_n, v_base
-      from public.schedule_community_posts p
-     where p.created_at >= now() - interval '23 days';
+    -- 近 48 小時的貼文數，和前三週同一時段最多的一週比（用平均的話，壞掉的日子會把基準拉低，警報自己熄掉）
+    select max(n) filter (where w = 0), max(n) filter (where w > 0) into v_now_n, v_base
+      from (select w, (select count(*) from public.schedule_community_posts p
+                        where p.created_at >= now() - make_interval(days => 7 * w) - interval '48 hours'
+                          and p.created_at < now() - make_interval(days => 7 * w) + case w when 0 then interval '1 minute' else interval '0' end) as n
+              from generate_series(0, 3) w) t;
     if v_base >= 20 and v_now_n < v_base * 0.3 then
         v_problems := v_problems || jsonb_build_object('code', 'volume_drop',
-            'detail', format('近 48 小時只收到 %s 篇貼文，前三週同時段平均 %s 篇', v_now_n, round(v_base)));
+            'detail', format('近 48 小時只收到 %s 篇貼文，前三週同時段最多 %s 篇', v_now_n, v_base));
+    elsif v_now_n = 0 and exists (select 1 from public.schedule_post_batches b where b.started_at < now() - interval '48 hours') then
+        v_problems := v_problems || jsonb_build_object('code', 'volume_drop', 'detail', '近 48 小時一篇貼文都沒收到');
     end if;
 
     return json_build_object(

@@ -371,6 +371,20 @@ describe('rules：看不準的處理（免人工審核）', () => {
     expect(r.mismatch).toBe(1);
   });
 
+  it('同一天兩場、其中一場兩次時間不同時，那場改成時間未定', () => {
+    const r = reconcile(read([e('2026-10-15', '14:00'), e('2026-10-15', '20:00'), e('2026-10-16', '20:00')]), read([e('2026-10-15', '14:00'), e('2026-10-15', '21:00'), e('2026-10-16', '20:00')]), true);
+    expect(brief(r.accepted)).toEqual(['15 14:00 youtube', '15 null youtube', '16 20:00 youtube']);
+  });
+
+  it('星期對不上的日子不寫新的、不算休息，也不撤舊的', () => {
+    const post = { postId: 'UgkxWeekday', postDate: NOW14, awaitingSecond: false };
+    // 2026-10-15 是星期四
+    const parsed = { is_schedule: true, confidence: 0.9, entries: [e('2026-10-15', null, { is_rest: true, weekday: '三' }), e('2026-10-16', '20:00', { weekday: '日' }), e('2026-10-17', '20:00', { weekday: '六' }), e('2026-10-18', '20:00', { weekday: '日' })] };
+    const plan = resolvePost(post, parsed, parsed, NOW14);
+    expect(plan).toMatchObject({ kind: 'publish', unsureDates: ['2026-10-15', '2026-10-16'], v: { restDates: [] } });
+    expect(brief(plan.v.accepted)).toEqual(['17 20:00 youtube', '18 20:00 youtube']);
+  });
+
   it('過半天數不一致或第二次認為不是週表時整張略過', () => {
     const a = read([e('2026-10-15', '20:00'), e('2026-10-16', '20:00'), e('2026-10-17', '20:00')]);
     const b = read([e('2026-10-15', '21:00'), e('2026-10-16', '21:00'), e('2026-10-17', '20:00')]);
