@@ -10,6 +10,9 @@ import { useTranslation } from 'react-i18next';
 import { useStreamStore } from '../../store/useStreamStore';
 import { requestChatFocus, consumeChatFocus } from './chatFocusIntent';
 
+/** 標籤寬度（像素），畫布上有 Kick 時要讓出這麼多 */
+export const COLLAPSED_TAB_WIDTH = 27;
+
 export const ChatCollapsedTab = memo(function ChatCollapsedTab() {
     const { t } = useTranslation('common');
     const buttonRef = useRef<HTMLButtonElement>(null);
@@ -31,6 +34,7 @@ export const ChatCollapsedTab = memo(function ChatCollapsedTab() {
             title={t('canvas.expand_chat')}
             aria-label={t('canvas.expand_chat')}
             data-tour="chat-expand"
+            style={{ width: COLLAPSED_TAB_WIDTH }}
             className="absolute right-0 top-[18%] z-40 flex flex-col items-center gap-1 rounded-l-lg border border-r-0 border-white/15 bg-black/80 px-1.5 py-2.5 text-white/75 shadow-lg backdrop-blur-md transition-colors hover:bg-purple-900/80 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400"
         >
             <ChevronLeft size={14} aria-hidden />

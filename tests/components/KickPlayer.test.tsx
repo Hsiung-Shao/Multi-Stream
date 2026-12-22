@@ -2,6 +2,7 @@
 import { render, act } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StreamIframe } from '../../src/components/Canvas/WindowParts/StreamIframe';
+import { useUIStore } from '../../src/store/useUIStore';
 import type { StreamData } from '../../src/utils/streamUtils';
 
 const stream = { id: 1, platform: 'kick', channelId: 'demo_kick', videoId: '', displayName: 'Demo Kick' } as StreamData;
@@ -61,6 +62,19 @@ describe('Kick 播放器的靜音', () => {
         expect(frameOf(container)).not.toBe(before);
         expect(before.getAttribute('src')).toBe(URL_AUDIBLE);
         expect(container.querySelectorAll('iframe')).toHaveLength(1);
+    });
+
+    it('進入總靜音時，已標成靜音的也換新的（使用者可能在播放器裡開了聲音）；解除時不動', () => {
+        const { container } = render(<StreamIframe streamData={stream} volume={50} isMuted={true} />);
+        const before = frameOf(container);
+
+        act(() => useUIStore.getState().setMasterMuted(true));
+        const silenced = frameOf(container);
+        expect(silenced).not.toBe(before);
+        expect(srcOf(container)).toBe(URL_MUTED);
+
+        act(() => useUIStore.getState().setMasterMuted(false));
+        expect(frameOf(container)).toBe(silenced);
     });
 
     it('音量改變不重新載入', () => {

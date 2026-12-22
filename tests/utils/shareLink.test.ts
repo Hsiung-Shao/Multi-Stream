@@ -76,6 +76,11 @@ describe('shareLink', () => {
 describe('shareLink 的 Kick', () => {
     const ki = (channelId: string) => ({ platform: 'kick' as const, channelId, videoId: '' });
 
+    it('站內功能頁不是頻道：只有這種項目時當成沒有分享內容', () => {
+        expect(parseShare('streams=ki:browse,ki:Clips')).toBeNull();
+        expect(parseShare('streams=ki:browse,ki:demo_kick')?.streams).toEqual([{ platform: 'kick', id: 'demo_kick' }]);
+    });
+
     it('序列化成 ki:<小寫頻道名>，解析回同一台', () => {
         const qs = serializeShare([ki('Demo_Kick')], true);
         expect(qs).toBe('streams=ki:demo_kick&chat=1');

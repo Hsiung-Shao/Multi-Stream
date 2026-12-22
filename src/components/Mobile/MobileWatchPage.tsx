@@ -32,6 +32,12 @@ export function MobileWatchPage({ isLandscape = false }: MobileWatchPageProps) {
         return { volume, muted: masterMuted || (stream.isMuted ?? false) || volume === 0 };
     };
 
+    // 拉到 0 等於總靜音（各路的數字會保留，光看數字仍是有聲），與桌機的媒體控制一致
+    const applyMasterVolume = (level: number) => {
+        setMasterLevel(level);
+        if (masterMuted !== (level === 0)) setMasterMuted(level === 0);
+    };
+
     /** 本站調不了音量的平台：在卡片上標出平台並說明 */
     const volumeNote = ({ platform }: { platform: StreamPlatform }) => (supportsVolume(platform) ? null : (
         <p className="shrink-0 px-3 pb-1.5 text-[11px] leading-4 text-muted-foreground">
@@ -69,10 +75,7 @@ export function MobileWatchPage({ isLandscape = false }: MobileWatchPageProps) {
                     </button>
                     <Slider
                         value={[masterMuted ? 0 : masterVolume]}
-                        onValueChange={(vals) => {
-                            if (masterMuted) setMasterMuted(false);
-                            setMasterLevel(vals[0]);
-                        }}
+                        onValueChange={([level]) => applyMasterVolume(level)}
                         max={100}
                         step={1}
                         className="w-32"
@@ -143,10 +146,7 @@ export function MobileWatchPage({ isLandscape = false }: MobileWatchPageProps) {
                 </button>
                 <Slider
                     value={[masterMuted ? 0 : masterVolume]}
-                    onValueChange={(vals) => {
-                        if (masterMuted) setMasterMuted(false);
-                        setMasterLevel(vals[0]);
-                    }}
+                    onValueChange={([level]) => applyMasterVolume(level)}
                     max={100}
                     step={1}
                     className="flex-1"

@@ -1870,6 +1870,12 @@ export const JOURNEYS = [
             await expect('[Scenario: 全部靜音再解除] demo_kick 恢復有聲', kickMutedIs, { args: [false] });
             await sleep(500);
             await expect('[Scenario: 全部靜音再解除] 三顆 M 都是未靜音', () => [...document.querySelectorAll('button[aria-pressed]')].filter((b) => b.innerText.trim() === 'M').every((b) => b.getAttribute('aria-pressed') === 'false'));
+            await act('[Scenario: 在播放器裡開了聲音後全部靜音] 前置：本站標成靜音', () => page.clickEl(kickMuteButton));
+            await expect('[Scenario: 在播放器裡開了聲音後全部靜音] 前置：demo_kick 靜音', kickMutedIs, { args: [true] });
+            // 假播放器沒有聲音：在播放器裡開聲音本站看不到，能驗的是「換了一個靜音的新播放器」
+            await page.eval(() => { document.querySelector('iframe[src*="player.kick.com"]').__tag = true; });
+            await act('[Scenario: 在播放器裡開了聲音後全部靜音] 按「全部靜音」', () => page.clickEl(masterMuteButton));
+            await expect('[Scenario: 在播放器裡開了聲音後全部靜音] 換成靜音的新播放器', () => { const f = document.querySelector('iframe[src*="player.kick.com"]'); return f && !f.__tag && f.src.includes('muted=true'); });
         },
     },
     {
@@ -1965,6 +1971,11 @@ export const JOURNEYS = [
             await expect('[Scenario: 手機版] 卡片標示 Kick 並說明音量在播放器裡調整', () => (document.querySelector('iframe[src*="player.kick.com/demo_kick"]') && [...document.querySelectorAll('p')].map((p) => p.innerText).find((x) => /^Kick · .*(播放器|player)/i.test(x))) || null);
             await expect('[Scenario: 手機版] 沒有橫向捲動', () => document.documentElement.scrollWidth <= innerWidth);
             await expect('[Scenario: 手機版] 播放器縮放後剛好等於卡片寬、內部 800px', kickFits, { args: [800] });
+            await expect('[Scenario: 手機版總音量調到 0] 前置：demo_kick 有聲', kickMutedIs, { args: [false] });
+            await act('[Scenario: 手機版總音量調到 0] 總音量拉到最左', async () => { await page.eval(() => document.querySelector('[role=slider]').focus()); await page.key('Home', { code: 'Home', keyCode: 36 }); });
+            await expect('[Scenario: 手機版總音量調到 0] demo_kick 靜音', kickMutedIs, { args: [true] });
+            await act('[Scenario: 手機版總音量調到 0] 調回 50', async () => { await page.eval(() => document.querySelector('[role=slider]').focus()); for (let i = 0; i < 5; i++) await page.key('PageUp', { code: 'PageUp', keyCode: 33 }); });
+            await expect('[Scenario: 手機版總音量調到 0] demo_kick 有聲', kickMutedIs, { args: [false] });
         },
     },
     {
@@ -2003,6 +2014,10 @@ export const JOURNEYS = [
             });
             await ctx.sleep(500);
             await expect('[Scenario: 一般畫布] 沒有任何本站的按鈕或文字疊在播放器上', kickUncovered);
+            await expect('[Scenario: 一般畫布] 播放器左下角點得到，沒有縮放角擋著', () => {
+                const r = document.querySelector('iframe[src*="player.kick.com"]').getBoundingClientRect();
+                return document.elementFromPoint(r.left + 10, r.bottom - 10)?.tagName === 'IFRAME';
+            });
             await expect('[Scenario: 一般畫布] 對照：同一套檢查在 Twitch 上抓得到 hover 工具列', () => {
                 const w = document.querySelector('[data-canvas-window-id]:has(iframe[src*="player.twitch.tv"])');
                 const bar = w?.querySelector('[data-window-toolbar]')?.getBoundingClientRect();
@@ -2021,6 +2036,40 @@ export const JOURNEYS = [
             await ctx.sleep(600); // 還原有動畫，等按鈕停下來
             await act('[Scenario: 一般畫布] 按移除', () => page.clickEl('[data-canvas-window-id]:has(iframe[src*="player.kick.com"]) [data-tour="remove"]'));
             await expect('[Scenario: 一般畫布] demo_kick 不在畫布上', () => !document.querySelector('iframe[src*="player.kick.com"]') && !!document.querySelector('iframe[src*="player.twitch.tv"]'));
+        },
+    },
+    {
+        id: 'kick-collapsed-tab',
+        feature: 'kick',
+        storage: KICK_SETTINGS,
+        desc: '聊天室收合後，右緣的展開標籤不疊在 Kick 播放器上',
+        async run(ctx) {
+            const { page, act, expect } = ctx;
+            await act('[Scenario: 聊天室收合後的展開標籤] 開啟 demo_kick 與聊天室', () => page.goto(ctx.url('/canvas?streams=ki:demo_kick&chat=1')));
+            await expect('[Scenario: 聊天室收合後的展開標籤] 播放器出現', () => !!document.querySelector('iframe[src*="player.kick.com"]'));
+            await act('[Scenario: 聊天室收合後的展開標籤] 從聊天室選單收合', async () => {
+                await page.clickEl('[data-tour="chat-layout"]');
+                await ctx.sleep(300);
+                await page.clickEl('[role=menuitem]');
+            });
+            await expect('[Scenario: 聊天室收合後的展開標籤] 展開標籤出現', () => document.querySelector('[data-tour="chat-expand"]')?.getBoundingClientRect().width > 0);
+            await ctx.sleep(400);
+            await expect('[Scenario: 聊天室收合後的展開標籤] 沒有東西疊在播放器上', kickUncovered);
+            await act('[Scenario: 聊天室收合後的展開標籤] 按標籤展開', () => page.clickEl('[data-tour="chat-expand"]'));
+            await expect('[Scenario: 聊天室收合後的展開標籤] 聊天室回來了', () => !!document.querySelector('iframe[src*="kick.com/popout/"]'));
+        },
+    },
+    {
+        id: 'kick-edge-dock',
+        feature: 'kick',
+        storage: { userSettings: { ...KICK_SETTINGS.userSettings, islandStyle: 'edgeDock', islandEdgeSide: 'left' } },
+        desc: '邊緣停靠型動態島的把手不疊在 Kick 播放器上',
+        async run(ctx) {
+            const { page, act, expect } = ctx;
+            await act('[Scenario: 邊緣停靠型動態島] 開啟 demo_kick', () => page.goto(ctx.url('/canvas?streams=ki:demo_kick')));
+            await expect('[Scenario: 邊緣停靠型動態島] 播放器與把手出現', () => !!document.querySelector('iframe[src*="player.kick.com"]') && document.querySelector('[data-tour="island-dock"]')?.getBoundingClientRect().left === 0);
+            await ctx.sleep(400);
+            await expect('[Scenario: 邊緣停靠型動態島] 沒有東西疊在播放器上', kickUncovered);
         },
     },
     {

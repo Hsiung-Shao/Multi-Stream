@@ -6,7 +6,7 @@
  * - 只還原「看哪些台」：volume/mute/視窗座標不進 URL（addStream 的模板排版會自己算）。
  * - YouTube 只在有 videoId 時序列化（頻道頁沒有 videoId 無法還原，直播結束後連結自然失效屬預期）。
  */
-import type { StreamPlatform } from './platforms';
+import { KICK_RESERVED, type StreamPlatform } from './platforms';
 
 export const SHARE_PARAM = 'streams';
 export const SHARE_CHAT_PARAM = 'chat';
@@ -56,6 +56,7 @@ export function parseShare(search: string): SharePayload | null {
         let id = token.slice(idx + 1).trim();
         if (!platform || !ID_RE.test(id)) continue;
         if (platform !== 'youtube') id = id.toLowerCase();
+        if (platform === 'kick' && KICK_RESERVED.has(id)) continue;
         const key = `${platform}:${id}`;
         if (seen.has(key)) continue;
         seen.add(key);

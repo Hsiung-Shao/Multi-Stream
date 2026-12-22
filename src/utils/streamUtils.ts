@@ -1,6 +1,6 @@
 // 串流相關工具函數
 import i18n from '../i18n/i18n';
-import type { StreamPlatform } from './platforms';
+import { KICK_RESERVED, type StreamPlatform } from './platforms';
 
 
 export interface StreamData {
@@ -23,11 +23,6 @@ export interface StreamData {
 
 // Kick 只收這三個網域；其他 *.kick.com 子網域一律當成不支援的 Kick 網址
 const KICK_HOSTS = ['kick.com', 'www.kick.com', 'player.kick.com'];
-// kick.com 第一段路徑是站內功能頁、不是頻道
-const KICK_RESERVED = new Set([
-  'browse', 'categories', 'category', 'clips', 'following', 'search', 'video', 'videos',
-  'dashboard', 'popout', 'settings',
-]);
 
 export interface UrlValidation {
   valid: boolean;

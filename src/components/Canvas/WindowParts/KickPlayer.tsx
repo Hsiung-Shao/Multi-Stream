@@ -7,6 +7,7 @@
  *   尺寸直接寫進 style，拖曳調整大小時不重繪。
  */
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { useUIStore } from '../../../store/useUIStore';
 import type { StreamData } from '../../../utils/streamUtils';
 import { cn } from '../../ui/utils';
 import { hasUserActivation, useFirstInteraction } from './useFirstInteraction';
@@ -28,6 +29,11 @@ export function KickPlayer({ streamData, isMuted, className }: KickPlayerProps) 
     // 頁面還沒被互動過時要求有聲會被瀏覽器退回靜音，且之後不會自己恢復：先靜音載入，第一次互動後換新的
     const muted = isMuted || !activated;
     const slug = streamData.channelId;
+
+    // 使用者可能在播放器裡自己開了聲音，本站看不到：每次進入總靜音都換一個新的，已標成靜音的那幾路也一樣
+    const masterMuted = useUIStore(s => s.masterMuted);
+    const [silence, setSilence] = useState({ on: masterMuted, count: 0 });
+    if (silence.on !== masterMuted) setSilence({ on: masterMuted, count: silence.count + (masterMuted ? 1 : 0) });
 
     const fit = useCallback(() => {
         const box = boxRef.current;
@@ -59,7 +65,7 @@ export function KickPlayer({ streamData, isMuted, className }: KickPlayerProps) 
     return (
         <div ref={boxRef} className={cn('relative h-full w-full overflow-hidden bg-black', className)}>
             <iframe
-                key={`${slug}:${muted}:${streamData._reloadKey ?? 0}`}
+                key={`${slug}:${muted}:${silence.count}:${streamData._reloadKey ?? 0}`}
                 ref={attachFrame}
                 src={`https://player.kick.com/${encodeURIComponent(slug)}?autoplay=true&muted=${muted}`}
                 title={`Kick: ${streamData.displayName || slug}`}

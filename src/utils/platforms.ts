@@ -1,6 +1,12 @@
 /** 畫布上能播放的直播平台。搜尋、收藏、週表只有 Twitch 與 YouTube，各自有自己的型別 */
 export type StreamPlatform = 'twitch' | 'youtube' | 'kick';
 
+/** kick.com 第一段路徑是站內功能頁、不是頻道 */
+export const KICK_RESERVED: ReadonlySet<string> = new Set([
+  'browse', 'categories', 'category', 'clips', 'following', 'search', 'video', 'videos',
+  'dashboard', 'popout', 'settings',
+]);
+
 interface PlatformStyle {
     name: string;
     /** 聊天室分頁、選單與手機版的標示色 */

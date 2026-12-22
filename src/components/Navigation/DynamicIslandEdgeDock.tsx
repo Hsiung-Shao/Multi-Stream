@@ -17,7 +17,7 @@ import { ClearCanvasConfirm } from './ClearCanvasConfirm';
 import { FN, ISLAND_PANEL_STYLE, islandHeaderChipStyle } from './islandTokens';
 
 // 凸起三段尺寸(對照 mockup 已驗證過的比例)
-const SIZE_PX: Record<'sm' | 'md' | 'lg', { w: number; h: number; icon: number }> = {
+export const EDGE_DOCK_SIZE: Record<'sm' | 'md' | 'lg', { w: number; h: number; icon: number }> = {
     sm: { w: 16, h: 32, icon: 12 },
     md: { w: 20, h: 40, icon: 14 },
     lg: { w: 26, h: 50, icon: 17 },
@@ -92,7 +92,7 @@ export const DynamicIslandEdgeDock = () => {
     const clearRowRef = useRef<HTMLButtonElement>(null);
 
     const dragState = useRef({ dragging: false, moved: false, startX: 0, startY: 0, startYPercent: 0 });
-    const dims = SIZE_PX[size];
+    const dims = EDGE_DOCK_SIZE[size];
 
     // 面板實際像素位置(以凸起垂直中心為錨點,但夾限在視窗內,避免凸起貼近上下邊緣時面板被裁到畫面外)
     const panelRef = useRef<HTMLDivElement>(null);
