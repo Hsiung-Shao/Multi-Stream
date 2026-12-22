@@ -86,6 +86,8 @@ export interface PersonStreamRow {
     scheduled_start: string | null;
     /** 時間未定（scheduled_start 存該台北日期 00:00）；舊資料／測試可能沒有 */
     time_tbd?: boolean | null;
+    /** 平台未定（platform 是佔位值）；舊資料／測試可能沒有 */
+    platform_tbd?: boolean | null;
     /** VOD（2026-11-04）：ended 後由排程補；舊資料可能沒有 */
     vod_id?: string | null;
     vod_status?: 'unknown' | 'ok' | 'missing' | 'expired' | null;
@@ -95,7 +97,10 @@ export interface PersonStreamRow {
 }
 
 const STREAM_COLS_LEGACY = 'id,platform,external_id,source,status,title,category,scheduled_start,time_tbd,actual_start,actual_end,merged_with';
-const STREAM_COLS = `${STREAM_COLS_LEGACY},vod_id,vod_status`;
+const STREAM_COLS_VOD = `${STREAM_COLS_LEGACY},vod_id,vod_status`;
+const STREAM_COLS = `${STREAM_COLS_VOD},platform_tbd`;
+/** 週表貼文與投稿只是預告：併進真實場次後不算「另一個平台」（snapshot.ts 同一規則） */
+const FORECAST_SOURCES = new Set(['community_post', 'user_submission']);
 
 function toStream(vtuberId: string, r: PersonStreamRow): ScheduleStream {
     const s: ScheduleStream = { vtuber_id: vtuberId, platform: r.platform, external_id: r.external_id, source: r.source, status: r.status };
@@ -103,6 +108,7 @@ function toStream(vtuberId: string, r: PersonStreamRow): ScheduleStream {
     if (r.category) s.category = r.category;
     if (r.scheduled_start) s.scheduled_start = r.scheduled_start;
     if (r.time_tbd === true) s.time_tbd = true;
+    if (r.platform_tbd === true) s.platform_tbd = true;
     if (r.actual_start) s.actual_start = r.actual_start;
     if (r.actual_end) s.actual_end = r.actual_end;
     if (r.status === 'ended' && (r.vod_status === 'ok' || r.vod_status === 'missing')) {
@@ -122,6 +128,7 @@ export function splitPersonStreams(vtuberId: string, rows: readonly PersonStream
     const primaries: PersonStreamRow[] = [];
     for (const r of rows) {
         if (r.merged_with && byId.has(r.merged_with)) {
+            if (FORECAST_SOURCES.has(r.source)) continue;
             const list = also.get(r.merged_with) ?? [];
             list.push({ platform: r.platform, external_id: r.external_id, source: r.source });
             also.set(r.merged_with, list);
@@ -243,7 +250,8 @@ export async function fetchPerson(slug: string, opts: PersonFetchOptions = {}): 
     const since = new Date(now - PERSON_RECENT_DAYS * 86_400_000).toISOString();
     // 拆成兩支查詢：合在一起用 scheduled_start 排序＋limit 時，Twitch 直播（scheduled_start 為 null）
     // 與最新的紀錄會最先被截掉。兩支並行，合併邏輯需要看到所有列才能把次要場次掛到主場次。
-    // vod_id／vod_status（migration 20261104 streams_vod）還沒套到目標庫時 PostgREST 回 400：退回舊欄位集，頁面照常
+    // platform_tbd（migration 20261223010000）、vod_id／vod_status（20261104 streams_vod）還沒套到目標庫時 PostgREST 回 400：
+    // 逐步退回舊欄位集，頁面照常
     const streamsWith = async (cols: string) => {
         const base = `streams?select=${cols}&vtuber_id=eq.${v.id}&is_schedule_frame=eq.false`;
         return Promise.all([
@@ -252,10 +260,11 @@ export async function fetchPerson(slug: string, opts: PersonFetchOptions = {}): 
         ]);
     };
     // 場次兩支先發，合作關係接著發（三支並行；順序固定讓測試能對 URL）
-    const streamsP = streamsWith(STREAM_COLS).catch((e) => {
+    const retry = (cols: string) => (e: unknown) => {
         if (!is400(e)) throw e;
-        return streamsWith(STREAM_COLS_LEGACY);
-    });
+        return streamsWith(cols);
+    };
+    const streamsP = streamsWith(STREAM_COLS).catch(retry(STREAM_COLS_VOD)).catch(retry(STREAM_COLS_LEGACY));
     const collabsP = fetchCollabAgencies(cfg, v.id, taipeiDate(now), opts);
     const [[active, ended], collabs] = await Promise.all([streamsP, collabsP]);
     const rows = [...active, ...ended];

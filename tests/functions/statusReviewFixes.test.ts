@@ -219,6 +219,8 @@ beforeEach(() => {
         const body = typeof init?.body === 'string' ? JSON.parse(init.body) : null;
         calls.push({ method, url, body });
         if (url.startsWith('https://status.twitch.com/')) return new Response(JSON.stringify({ status: { indicator: 'none' }, components: [] }));
+        // 週表排程健康固定回正常（它的行為由 schedulePostsHealth.test.ts 測）
+        if (url === 'http://sb/rest/v1/rpc/schedule_posts_health') return new Response(JSON.stringify({ status: 'ok', last_finished_at: null, problems: [], sources: {} }));
         if (url.startsWith('http://sb/rest/v1/')) return sb(method, url.slice('http://sb/rest/v1/'.length), body);
         throw new Error(`unexpected fetch ${url}`);
     }));
@@ -233,7 +235,7 @@ describe('/api/status：沒有 Cache API（*.pages.dev）時仍不放大到 DB',
         const [a, b] = await Promise.all([statusGet(ctx()), statusGet(ctx())]);
         expect([a.headers.get('X-Edge-Cache'), b.headers.get('X-Edge-Cache')].sort()).toEqual(['MISS-NOCACHE', 'SHARED-NOCACHE']);
         const after = dbCalls();
-        expect(after).toBe(4); // jobs、issues、announcements、feedbacks 各一次
+        expect(after).toBe(5); // jobs、issues、announcements、feedbacks、週表排程健康各一次
         const c = await statusGet(ctx());
         expect(c.headers.get('X-Edge-Cache')).toBe('MEMO');
         expect(dbCalls()).toBe(after);
@@ -279,7 +281,7 @@ describe('/api/status：共用查詢與快取的邊界', () => {
         expect(waited.length).toBeGreaterThan(0);
         const fetchMock = globalThis.fetch as unknown as { mock: { calls: Array<[string, RequestInit | undefined]> } };
         const dbInits = fetchMock.mock.calls.filter(([u]) => String(u).startsWith('http://sb/')).map(([, init]) => init);
-        expect(dbInits).toHaveLength(4);
+        expect(dbInits).toHaveLength(5);
         for (const init of dbInits) expect(init?.signal).toBeInstanceOf(AbortSignal);
     });
 

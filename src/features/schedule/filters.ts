@@ -8,6 +8,7 @@ import type {
     ScheduleTab,
 } from './types';
 import { GROUP_ANY_AGENCY, GROUP_NO_AGENCY } from './types';
+import { platformOptions } from './streamLinks';
 
 /** 收藏比對用的鍵：YouTube 頻道 ID 原樣、Twitch login 轉小寫 */
 export interface FavoriteKeys {
@@ -109,7 +110,8 @@ export function filterStreams(
     return snapshot[tab].filter((s) => {
         if (tab === 'upcoming' && now !== undefined && isPastScheduled(s, now)) return false;
         const ch = snapshot.channels[s.vtuber_id];
-        if (filters.platform !== 'all' && s.platform !== filters.platform) return false;
+        // 平台未定的場次：實況主有那個平台的頻道才列出
+        if (filters.platform !== 'all' && !platformOptions(s, ch).includes(filters.platform)) return false;
         if (q) {
             if (!matchesQuery(ch, s, q)) return false;
             return filters.scope === 'favorites' ? isFavoriteChannel(ch, favorites) : true;

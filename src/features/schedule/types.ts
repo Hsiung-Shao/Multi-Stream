@@ -42,6 +42,8 @@ export interface ScheduleStream {
     scheduled_start?: string;
     /** 時間未定（只有 community_post／user_submission 會是）：scheduled_start 存該台北日期 00:00，當天結束前都算還沒過 */
     time_tbd?: boolean;
+    /** 平台未定：週表圖看不出平台（只有 community_post／user_submission）。platform 是資料庫的佔位值，不能拿來顯示，一律經 streamLinks.platformOptions */
+    platform_tbd?: boolean;
     actual_start?: string;
     actual_end?: string;
     /** VOD（只有 ended 且後端已查到才有）：ok 時 Twitch 帶 vod_id（Helix videos id）、YouTube 的 VOD 就是 external_id；missing＝已刪除／未存檔，連結退回頻道影片列表 */

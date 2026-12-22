@@ -25,7 +25,7 @@ import { SelectionBar } from '../../features/schedule/SelectionBar';
 import { fetchPersonRelated, type PersonRelated, type SchedulePerson } from '../../features/schedule/personSource';
 import { streamKey } from '../../features/schedule/types';
 import { isPastScheduled } from '../../features/schedule/filters';
-import { largerAvatar } from '../../features/schedule/streamLinks';
+import { isPlatformUndecided, largerAvatar, watchUrl } from '../../features/schedule/streamLinks';
 import { schedulePersonPage, schedulePersonPath } from '../../config/schedulePerson';
 import { PAGE_PATHS } from '../../config/routes';
 import { splitLangPath, urlLangOf, withLang } from '../../../functions/lib/locale.js';
@@ -202,7 +202,8 @@ function PersonSeo({ person, slug }: { person: SchedulePerson; slug: string }) {
         name: s.title || name,
         isLiveBroadcast: true,
         startDate: s.actual_start ?? s.scheduled_start,
-        url: s.platform === 'youtube' ? `https://www.youtube.com/watch?v=${s.external_id}` : person.channel.twitch ? `https://www.twitch.tv/${person.channel.twitch}` : undefined,
+        // 平台未定不指向任何一個平台；社群週表／投稿沒有影片 id，watchUrl 會給頻道網址
+        url: isPlatformUndecided(s) ? entityUrl : watchUrl(s, person.channel) ?? undefined,
         eventStatus: 'https://schema.org/EventScheduled',
         performer: { '@id': `${entityUrl}#person` },
     })).filter((e) => e.startDate);
@@ -495,7 +496,7 @@ function PersonBody({ person, slug, related }: { person: SchedulePerson; slug: s
     const { watch, busyKey } = useWatchOnCanvas('person');
     const fav = useFavoriteChannel();
     const cardActions = useMemo<ScheduleCardActions>(
-        () => ({ watch: (s, ch) => void watch(s, ch), busyKey, isFavorite: fav.isFavorite, toggleFavorite: (ch) => void fav.toggle(ch) }),
+        () => ({ watch: (s, ch, p) => void watch(s, ch, p), busyKey, isFavorite: fav.isFavorite, toggleFavorite: (ch) => void fav.toggle(ch) }),
         [watch, busyKey, fav.isFavorite, fav.toggle],
     );
 

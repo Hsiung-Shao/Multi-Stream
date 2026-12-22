@@ -4,6 +4,7 @@
 import sharp from 'sharp';
 import { handleEmbed } from '../functions/embed/schedule/[slug].js';
 import { handleCard } from '../functions/embed/schedule/[slug]/card.js';
+import { personStreamsFromRow } from '../functions/lib/schedule-person.js';
 
 /** 假 Supabase：.invalid 網域保證解析不到，就算漏攔也連不出去 */
 export const FAKE_SUPABASE_URL = 'https://tutorial-demo.invalid';
@@ -74,8 +75,57 @@ function demoSchedule(lang) {
     ].map((s, i) => ({ ...s, start: taipeiAt(s.day, s.hour), id: `demo-${i}` }));
 }
 
+// ---------------------------------------------------------------------------
+// 驗證用：「平台未定」的場次。只有 journey 給了 routeState.platformTbd（個人頁／嵌入）或快照回應（週表頁）才會出現
+// ---------------------------------------------------------------------------
+export const TBD_DEMO = { both: 'Both Two', tubeOnly: 'Tube Only', twitchLogin: 'both_two', youtube: 'UCdemoTbdBoth000000000001', youtubeOnly: 'UCdemoTbdTube000000000002' };
+
+/** 週表頁快照：明天三場——兩個平台都有的未定、只有 YouTube 的未定、一般 YouTube 待機室。soon：改成一小時後起（畫布首頁只列幾小時內的） */
+export function demoTbdSnapshot({ soon = false } = {}) {
+    const at = (hour) => iso(soon ? Date.now() + (hour - 19) * H : taipeiAt(1, hour));
+    const post = (id, vtuberId, title, hour) => ({
+        vtuber_id: vtuberId, platform: 'youtube', external_id: `post:${id}:1`, source: 'community_post', status: 'scheduled',
+        title, scheduled_start: at(hour), platform_tbd: true,
+    });
+    return {
+        version: 1,
+        generated_at: iso(Date.now()),
+        heavy_refreshed_at: iso(Date.now()),
+        channels: {
+            'tbd-both': { name: TBD_DEMO.both, nationality: 'TW', youtube: TBD_DEMO.youtube, twitch: TBD_DEMO.twitchLogin },
+            'tbd-tube': { name: TBD_DEMO.tubeOnly, nationality: 'TW', youtube: TBD_DEMO.youtubeOnly },
+        },
+        live: [],
+        upcoming: [
+            post('demoBoth', 'tbd-both', 'Board TBD both', 20),
+            post('demoTube', 'tbd-tube', 'Board TBD tube', 21),
+            { vtuber_id: 'tbd-tube', platform: 'youtube', external_id: 'demoWaiting', source: 'yt_waiting_room', status: 'scheduled', title: 'Board regular', scheduled_start: at(22) },
+        ],
+        recent: [],
+    };
+}
+
+/** 個人頁／嵌入的場次列。tbd.merged：另放一場 Twitch 直播中＋被併進它的週表貼文（開台後的樣子） */
+function tbdPersonRows(lang, tbd) {
+    const rows = demoStreamRows(lang);
+    const first = { ...rows.active[0], source: 'community_post', external_id: 'post:demoTbd:1', platform: 'youtube', platform_tbd: true };
+    const active = [first, ...rows.active.slice(1)];
+    if (tbd.merged) {
+        const started = iso(Date.now() - 30 * 60_000);
+        active.unshift(
+            { ...first, id: 'demo-live', platform: 'twitch', external_id: 'demolive1', source: 'twitch_live', status: 'live', platform_tbd: false, title: 'Now on Twitch', scheduled_start: null, actual_start: started },
+            { ...first, id: 'demo-forecast', external_id: 'post:demoForecast:1', merged_with: 'demo-live', scheduled_start: started },
+        );
+    }
+    return { active, past: rows.past };
+}
+
 /** 嵌入／週表圖用的 resolveSchedulePerson found 形狀 */
-function demoFoundPerson(lang) {
+function demoFoundPerson(lang, tbd) {
+    if (tbd) {
+        const streams = personStreamsFromRow({ active: tbdPersonRows(lang, tbd).active.filter((s) => !s.merged_with), recent: [], recent_count: [{ count: 0 }] }, Date.now());
+        return { kind: 'found', name: DEMO_NAME, image: null, indexable: true, youtube: null, twitch: null, streams, related: null };
+    }
     const upcoming = demoSchedule(lang)
         .filter((s) => s.start > Date.now())
         .map((s) => ({ title: s.title, platform: s.platform, start: iso(s.start) }));
@@ -113,10 +163,10 @@ function demoStreamRows(lang, { ended = true } = {}) {
 // 假登入 session（JWT 不簽名：前端只解 payload 看 aal）
 // ---------------------------------------------------------------------------
 const b64url = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
-function fakeJwt() {
+function fakeJwt(aal) {
     const now = Math.floor(Date.now() / 1000);
     return `${b64url({ alg: 'HS256', typ: 'JWT' })}.${b64url({
-        sub: DEMO_USER_ID, aud: 'authenticated', role: 'authenticated', aal: 'aal1', amr: [{ method: 'oauth', timestamp: now }],
+        sub: DEMO_USER_ID, aud: 'authenticated', role: 'authenticated', aal, amr: [{ method: 'oauth', timestamp: now }],
         exp: now + 30 * 86400, iat: now, session_id: '00000000-0000-4000-8000-00000000beef', email: 'viewer@example.com',
     })}.ZmFrZS1zaWduYXR1cmU`;
 }
@@ -137,10 +187,10 @@ export function fakeUser(lang) {
     };
 }
 
-export function fakeSession(lang) {
+export function fakeSession(lang, { aal = 'aal1' } = {}) {
     const now = Math.floor(Date.now() / 1000);
     return {
-        access_token: fakeJwt(), token_type: 'bearer', expires_in: 30 * 86400, expires_at: now + 30 * 86400,
+        access_token: fakeJwt(aal), token_type: 'bearer', expires_in: 30 * 86400, expires_at: now + 30 * 86400,
         refresh_token: 'demo-refresh-token', user: fakeUser(lang),
     };
 }
@@ -265,7 +315,7 @@ export function createRouter(state) {
             const embedM = /^\/embed\/schedule\/([^/]+)(\/card)?$/.exec(url.pathname);
             if (embedM) {
                 const ctx = { request: new Request(url.href), env: {}, params: { slug: embedM[1] }, waitUntil: () => {} };
-                const resolve = async () => (embedM[1] === DEMO_SLUG ? demoFoundPerson(state.lang) : { kind: 'notfound' });
+                const resolve = async () => (embedM[1] === DEMO_SLUG ? demoFoundPerson(state.lang, state.platformTbd) : { kind: 'notfound' });
                 const res = embedM[2]
                     ? await handleCard(ctx, { resolve, avatar: async () => null, record: async () => {}, cache: null })
                     : await handleEmbed(ctx, { resolve, record: async () => {} });
@@ -369,13 +419,13 @@ function supabaseMock(url, method, state) {
     const table = p.replace(/^\/rest\/v1\//, '');
     if (table === 'vtubers') {
         return json([{
-            id: DEMO_VTUBER_ID, name: DEMO_NAME, img_url: null, nationality: 'TW', youtube_channel_id: 'UCdemoTutorialChannel00', twitch_channel_id: null,
+            id: DEMO_VTUBER_ID, name: DEMO_NAME, img_url: null, nationality: 'TW', youtube_channel_id: 'UCdemoTutorialChannel00', twitch_channel_id: state.platformTbd?.twitch ?? null,
             slug: DEMO_SLUG, schedule_indexable: true, typical_hour: 21, bio: null, x_url: null, facebook_url: null, instagram_url: null,
             threads_url: null, discord_url: null, vtuber_groups: null,
         }]);
     }
     if (table === 'streams') {
-        const rows = demoStreamRows(state.lang);
+        const rows = state.platformTbd ? tbdPersonRows(state.lang, state.platformTbd) : demoStreamRows(state.lang);
         return json(url.searchParams.get('status') === 'eq.ended' ? rows.past : rows.active);
     }
     // 驗證 journey 指定的團體清單（verify.mjs 的 routeState.groups）：陣列照回；'error'＝讀取失敗

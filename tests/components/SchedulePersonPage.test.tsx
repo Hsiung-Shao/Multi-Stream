@@ -101,6 +101,26 @@ describe('SchedulePersonPage', () => {
         expect(within(screen.getByRole('region', { name: /最近 90 天/ })).getByText('昨晚歌回')).toBeInTheDocument();
     });
 
+    it('JSON-LD：週表貼文不輸出 post: 影片網址；平台未定指向個人週表頁', async () => {
+        h.fetchPerson.mockResolvedValue(person({
+            live: [],
+            upcoming: [
+                { vtuber_id: 'v1', platform: 'youtube', external_id: 'post:UgkxA:1', source: 'community_post', status: 'scheduled', title: '已定平台', scheduled_start: '2026-09-29T12:00:00Z' },
+                { vtuber_id: 'v1', platform: 'youtube', external_id: 'post:UgkxB:1', source: 'community_post', status: 'scheduled', title: '未定平台', scheduled_start: '2026-09-30T12:00:00Z', platform_tbd: true },
+            ],
+        }));
+        renderPage();
+        await screen.findByRole('heading', { level: 1, name: '台一' });
+        const scripts = () => [...document.querySelectorAll('script[type="application/ld+json"]')].map((n) => n.textContent ?? '').join('');
+        await waitFor(() => expect(scripts()).toContain('未定平台'));
+        expect(scripts()).not.toContain('watch?v=post:');
+        expect(scripts()).toContain('https://www.youtube.com/channel/UC0000000000000000000001/live');
+        const blocks = [...document.querySelectorAll('script[type="application/ld+json"]')].flatMap((n) => [JSON.parse(n.textContent ?? 'null')].flat());
+        const events = JSON.stringify(blocks);
+        expect(events).toMatch(/未定平台/);
+        expect(events).toContain('/schedule/taione"');
+    });
+
     it('不活躍：noindex，沒有場次時顯示說明', async () => {
         h.fetchPerson.mockResolvedValue(person({ indexable: false, live: [], upcoming: [], recent: [] }));
         renderPage();

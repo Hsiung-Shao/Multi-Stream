@@ -24,7 +24,7 @@
 //   harness 會關掉它並讓該步驟失敗（訊息含對話框類型與內容）；journey 超過 timeout 記為失敗，照樣寫 report.json，再跑下一條。
 // predicate 在頁面內執行，拿不到這個檔案的變數：要用的值一律經 args 傳入。
 
-import { fakeSession, FAKE_SESSION_KEY } from '../../../scripts/capture-tutorial-mocks.mjs';
+import { fakeSession, FAKE_SESSION_KEY, demoTbdSnapshot, TBD_DEMO } from '../../../scripts/capture-tutorial-mocks.mjs';
 
 const DEMO_CHANNEL = 'demo_channel';
 
@@ -302,6 +302,52 @@ async function submitContributeForm(ctx, label) {
     });
 }
 
+// ---------------------------------------------------------------------------
+// 平台未定（openspec/.../specs/schedule-platform-undecided）：標籤 [Scenario: …] 對應 spec 的 Scenario
+// ---------------------------------------------------------------------------
+const TBD_LABEL = { 'zh-TW': '平台未定', en: 'Platform TBD' };
+const tbdLabel = (lang) => TBD_LABEL[lang] ?? TBD_LABEL.en;
+const boardRouteState = () => ({ apiResponses: { 'GET /api/schedule/snapshot': () => ({ body: demoTbdSnapshot() }) } });
+
+/** 頁面內：打開中的平台選單 */
+const menuItems = () => {
+    const items = [...document.querySelectorAll('[role=menu] [role=menuitem]')];
+    return items.length ? items.map((i) => i.innerText.trim()).join('／') : null;
+};
+const noHorizontalOverflow = () => {
+    const w = document.documentElement.clientWidth;
+    if (document.documentElement.scrollWidth > w) throw new Error(`scrollWidth=${document.documentElement.scrollWidth} w=${w}`);
+    return `寬 ${w}`;
+};
+/** 「平台未定」標籤沒有被 truncate 或欄寬切掉 */
+const tagsNotClipped = (l) => {
+    const tags = [...document.querySelectorAll('li span')].filter((s) => !s.children.length && s.innerText.replace(/\s+/g, ' ').trim() === l);
+    if (!tags.length) return null;
+    const cut = tags.filter((tag) => {
+        const box = tag.closest('button, a, label') ?? tag.parentElement;
+        return tag.getBoundingClientRect().right > box.getBoundingClientRect().right + 0.5 || tag.scrollWidth > tag.clientWidth + 1;
+    });
+    if (cut.length) throw new Error(`${cut.length} 個標籤被截掉`);
+    return `${tags.length} 個完整`;
+};
+/** 「開原站」走 window.open：新分頁不在 harness 裡，改記下要開的網址 */
+const recordWindowOpen = (page) => page.eval(() => { window.__opened = []; window.open = (u) => { window.__opened.push(u); return null; }; });
+const switchToDetailed = (ctx) => ctx.act('切到詳細檢視', () => ctx.page.clickEl(() => [...document.querySelectorAll('button[aria-pressed], [role=radio]')].find((b) => /^(詳細|Detailed)$/.test(b.innerText.trim()))));
+/** page.clickEl 的 finder 不能帶參數：這裡帶參數找元素、捲到畫面內再點 */
+const clickWith = async (page, finder, ...args) => {
+    const c = await page.eval(`(() => {
+        const el = (${finder.toString()})(...${JSON.stringify(args)});
+        if (!el) return null;
+        el.scrollIntoView({ block: 'center' });
+        const b = el.getBoundingClientRect();
+        return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
+    })()`);
+    if (!c) throw new Error(`找不到元素：${finder.toString().slice(0, 120)}（${JSON.stringify(args)}）`);
+    await page.click(c.x, c.y);
+};
+const clickRowTitle = (ctx, label, title) => ctx.act(label, () => clickWith(ctx.page, (t) => [...document.querySelectorAll('li button[title]')].find((b) => b.getAttribute('title').startsWith(t)), title));
+const clickMenuItem = (ctx, label, text) => ctx.act(label, () => clickWith(ctx.page, (t) => [...document.querySelectorAll('[role=menu] [role=menuitem]')].find((i) => i.innerText.trim() === t), text));
+
 export const JOURNEYS = [
     {
         id: 'landing-to-canvas',
@@ -362,6 +408,165 @@ export const JOURNEYS = [
                 const text = f?.contentDocument?.body?.innerText ?? '';
                 return text.length > 20 ? text.slice(0, 60) : null;
             });
+        },
+    },
+    {
+        id: 'schedule-platform-tbd-board',
+        feature: 'schedule',
+        desc: '週表頁的平台未定場次：標籤與色點、兩個平台要選、只有一個直接開、Twitch 篩選',
+        routeState: boardRouteState,
+        async run(ctx) {
+            const { page, url, act, expect, lang } = ctx;
+            const label = tbdLabel(lang);
+            await act('開啟開台週表', () => page.goto(url('/schedule')));
+            await expect('[Scenario: 卡片不宣稱平台] 時段檢視：兩場未定寫「平台未定」且頭像沒有色點；一般場次有色點', (args) => {
+                const cell = (name, i) => [...document.querySelectorAll('li')].filter((li) => li.querySelector('[title]')?.getAttribute('title')?.startsWith(name))[i];
+                const both = cell(args.both, 0);
+                const tube = cell(args.tube, 0);
+                const regular = cell(args.tube, 1);
+                if (!both || !tube || !regular) return null;
+                const ok = [both, tube].every((li) => li.innerText.includes(args.label) && !li.querySelector('[data-platform-dot]'))
+                    && !regular.innerText.includes(args.label) && !!regular.querySelector('[data-platform-dot]');
+                return ok ? both.innerText.replace(/\s+/g, ' ') : null;
+            }, { args: [{ both: TBD_DEMO.both, tube: TBD_DEMO.tubeOnly, label }] });
+
+            await switchToDetailed(ctx);
+            await expect('[Scenario: 卡片不宣稱平台] 詳細檢視也一樣', (t, l) => {
+                const li = [...document.querySelectorAll('li')].find((x) => !x.querySelector('li') && x.querySelector('[role=checkbox]') && x.innerText.includes(t));
+                return li && li.innerText.includes(l) && !li.querySelector('[data-platform-dot]') ? li.innerText.replace(/\s+/g, ' ') : null;
+            }, { args: ['Board TBD both', label] });
+
+            await clickRowTitle(ctx, '[Scenario: 兩個平台都有] 點未定場次', 'Board TBD both');
+            await expect('[Scenario: 兩個平台都有] 出現 YouTube 與 Twitch 兩個選項', menuItems);
+            await expect('[Scenario: 兩個平台都有] 選之前沒有離開週表、沒有播放器', () => location.pathname.endsWith('/schedule') && !document.querySelector('iframe[src*="player.twitch.tv"]'));
+            await act('[Scenario: 兩個平台都有] 按 Esc 關掉選單', () => page.key('Escape', { keyCode: 27 }));
+            await act('[Scenario: 兩個平台都有] 按「開原站」小圖示', () => clickWith(page, (t) => [...document.querySelectorAll('li')].find((x) => !x.querySelector('li') && x.innerText.includes(t))?.querySelector('button[aria-label*="YouTube"]'), 'Board TBD both'));
+            await expect('[Scenario: 兩個平台都有] 開原站的兩個選項各連自己的頻道', (yt, tw) => {
+                const hrefs = [...document.querySelectorAll('[role=menu] a[role=menuitem]')].map((a) => a.href);
+                return hrefs.length === 2 && hrefs.some((h) => h.includes(yt)) && hrefs.some((h) => h.endsWith(`twitch.tv/${tw}`)) ? hrefs.join(' ') : null;
+            }, { args: [TBD_DEMO.youtube, TBD_DEMO.twitchLogin] });
+            await act('按 Esc 關掉選單', () => page.key('Escape', { keyCode: 27 }));
+
+            await recordWindowOpen(page);
+            await clickRowTitle(ctx, '[Scenario: 只有一個平台] 點只有 YouTube 的未定場次', 'Board TBD tube');
+            await expect('[Scenario: 只有一個平台] 直接開 YouTube 頻道，沒有跳選單', (yt) => {
+                if (document.querySelector('[role=menu]')) return null;
+                return window.__opened?.length === 1 && window.__opened[0].includes(yt) ? window.__opened[0] : null;
+            }, { args: [TBD_DEMO.youtubeOnly] });
+
+            await act('[Scenario: 篩選 Twitch] 平台篩選按「Twitch」', () => page.clickEl(() => [...document.querySelectorAll('[role=radiogroup] [role=radio], [role=radiogroup] button')].find((b) => b.innerText.trim() === 'Twitch')));
+            await expect('[Scenario: 篩選 Twitch] 有 Twitch 頻道的未定場次還在（仍標未定），沒有的不列', (args) => {
+                const text = document.querySelector('main')?.innerText ?? document.body.innerText;
+                return text.includes('Board TBD both') && text.includes(args.label) && !text.includes('Board TBD tube') && !text.includes('Board regular') ? true : null;
+            }, { args: [{ label }] });
+
+            await clickRowTitle(ctx, '[Scenario: 兩個平台都有] 再點一次未定場次', 'Board TBD both');
+            await clickMenuItem(ctx, '[Scenario: 兩個平台都有] 選「Twitch」', 'Twitch');
+            await expect('[Scenario: 兩個平台都有] 選了才加入畫布：出現該實況主的 Twitch 播放器', (ch) => [...document.querySelectorAll('iframe')].some((f) => f.src.includes('player.twitch.tv') && f.src.includes(`channel=${ch}`)), { args: [TBD_DEMO.twitchLogin] });
+        },
+    },
+    {
+        id: 'schedule-platform-tbd-mobile',
+        feature: 'schedule',
+        desc: '375px 寬：平台未定標籤與平台選單不造成橫向捲動，觸控尺寸下點得開',
+        viewport: { width: 375, height: 812 },
+        routeState: boardRouteState,
+        async run(ctx) {
+            const { page, url, act, expect, lang } = ctx;
+            const label = tbdLabel(lang);
+            await act('開啟開台週表', () => page.goto(url('/schedule')));
+            await expect('時段檢視看得到「平台未定」', (l) => [...document.querySelectorAll('li')].some((li) => li.innerText.includes(l)), { args: [label] });
+            await expect('時段檢視沒有橫向捲動', noHorizontalOverflow);
+            await expect('時段檢視的標籤整個看得到，沒有被截掉', tagsNotClipped, { args: [label] });
+            await clickRowTitle(ctx, '點兩個平台都有的那一格', TBD_DEMO.both);
+            await expect('出現平台選項', menuItems);
+            await clickMenuItem(ctx, '選「YouTube」', 'YouTube');
+            await expect('那一格變成已勾選，出現選取列', (n) => !!document.querySelector('[role=region] button') && [...document.querySelectorAll('li input[type=checkbox]')].some((c) => c.checked && c.closest('label')?.title.startsWith(n)), { args: [TBD_DEMO.both] });
+            await recordWindowOpen(page);
+            await act('按「在畫布同時觀看」（只勾了一場沒有影片網址的 YouTube）', () => page.clickEl(() => [...document.querySelectorAll('[role=region] button')].find((b) => /在畫布同時觀看|Watch/.test(b.innerText))));
+            await expect('改開 YouTube 頻道，而不是跳「沒有加入任何直播」', (yt) => (window.__opened?.[0]?.includes(yt) ? window.__opened[0] : null), { args: [TBD_DEMO.youtube] });
+            await switchToDetailed(ctx);
+            await expect('詳細檢視也看得到「平台未定」', (l) => [...document.querySelectorAll('li')].some((li) => li.innerText.includes(l)), { args: [label] });
+            await expect('詳細檢視沒有橫向捲動', noHorizontalOverflow);
+            await expect('詳細檢視的標籤整個看得到，沒有被截掉', tagsNotClipped, { args: [label] });
+            await clickRowTitle(ctx, '點未定場次的整列', 'Board TBD both');
+            await expect('選單兩個選項都在畫面內', () => {
+                const items = [...document.querySelectorAll('[role=menu] [role=menuitem]')];
+                const w = document.documentElement.clientWidth;
+                return items.length === 2 && items.every((i) => i.getBoundingClientRect().left >= 0 && i.getBoundingClientRect().right <= w) ? true : null;
+            });
+        },
+    },
+    {
+        id: 'schedule-platform-tbd-person',
+        feature: 'schedule',
+        desc: '個人週表頁與嵌入小工具寫「平台未定」；開台後併成一場 Twitch 直播、不列「也在 YouTube」',
+        routeState: () => ({ platformTbd: { twitch: 'demo_channel' } }),
+        async run(ctx) {
+            const { page, base, url, act, expect, lang, server, DEMO_SLUG } = ctx;
+            const label = tbdLabel(lang);
+            await act('開啟個人週表頁', () => page.goto(url(`/schedule/${DEMO_SLUG}`)));
+            await expect('[Scenario: 個人頁與嵌入小工具] 個人頁那一列寫「平台未定」、不寫 YouTube、沒有色點', (l) => {
+                const rows = [...document.querySelectorAll('li')].filter((li) => !li.querySelector('li') && li.querySelector('[role=checkbox]'));
+                const tbd = rows.filter((li) => li.innerText.includes(l));
+                return tbd.length === 1 && !tbd[0].innerText.includes('YouTube') && !tbd[0].querySelector('[data-platform-dot]') ? tbd[0].innerText.replace(/\s+/g, ' ') : null;
+            }, { args: [label] });
+            await expect('個人頁沒有橫向捲動', noHorizontalOverflow);
+            await act('開啟嵌入小工具', () => page.goto(`${base}/embed/schedule/${DEMO_SLUG}?lang=${lang === 'zh-TW' ? 'zh-TW' : 'en'}`)); // 嵌入端點沒有語言前綴，不能用 url()
+            await expect('[Scenario: 個人頁與嵌入小工具] 嵌入小工具第一場寫「平台未定」、不寫平台名', (l) => {
+                const li = document.querySelector('li');
+                return li && li.innerText.includes(l) && !/YouTube|Twitch/.test(li.innerText) ? li.innerText.replace(/\s+/g, ' ') : null;
+            }, { args: [label] });
+
+            server.platformTbd = { twitch: 'demo_channel', merged: true };
+            await act('[Scenario: 預告猜不到平台，實際開在 Twitch] 開台後重新開啟個人頁', () => page.goto(url(`/schedule/${DEMO_SLUG}`)));
+            await expect('[Scenario: 預告猜不到平台，實際開在 Twitch] 只有一場 Twitch 直播，沒有「也在 YouTube」', () => {
+                const text = document.body.innerText;
+                if (!text.includes('Now on Twitch')) return null;
+                return !/也在 YouTube|Also on YouTube/.test(text) ? true : null;
+            });
+        },
+    },
+    {
+        id: 'schedule-platform-tbd-canvas-home',
+        feature: 'schedule',
+        desc: '空畫布首頁「即將開台」的平台未定卡片寫「平台未定」，不掛 YouTube／Twitch 標籤',
+        routeState: () => ({ apiResponses: { 'GET /api/schedule/snapshot': () => ({ body: demoTbdSnapshot({ soon: true }) }) } }),
+        async run({ page, url, act, expect, lang }) {
+            await act('開啟空畫布', () => page.goto(url('/canvas')));
+            await expect('即將開台：未定卡片寫「平台未定」、沒有平台標籤；一般卡片有 YouTube 標籤', (l) => {
+                const card = (title) => [...document.querySelectorAll('a, div')].filter((e) => e.querySelector('.aspect-video') && e.innerText.includes(title)).pop();
+                const tbd = card('Board TBD both');
+                const regular = card('Board regular');
+                if (!tbd || !regular) return null;
+                return tbd.innerText.includes(l) && !/YouTube|Twitch/.test(tbd.innerText) && regular.innerText.includes('YouTube') ? tbd.innerText.replace(/\s+/g, ' ') : null;
+            }, { args: [tbdLabel(lang)] });
+        },
+    },
+    {
+        id: 'admin-schedule-health',
+        feature: 'schedule',
+        desc: '後台總覽的每日週表排程健康卡：異常列出原因、恢復後顯示正常、讀不到顯示未知',
+        lang: 'zh-TW',
+        storage: () => ({ [FAKE_SESSION_KEY]: JSON.stringify(fakeSession('zh-TW', { aal: 'aal2' })) }),
+        routeState: () => ({
+            apiResponses: { 'GET /api/admin/schedule-health': { body: { ok: true, health: { status: 'alert', last_finished_at: new Date(Date.now() - 40 * 3_600_000).toISOString(), problems: [{ code: 'stalled', detail: '超過 30 小時沒有跑完' }], sources: {} } } } },
+        }),
+        async run({ page, url, act, expect, server }) {
+            const respond = (health) => { server.apiResponses = { 'GET /api/admin/schedule-health': health ? { body: { ok: true, health } } : { status: 500, body: { ok: false } } }; };
+            const card = (word) => {
+                const s = document.querySelector('section[aria-label="每日週表排程"]');
+                return s && s.querySelector('[role=status]')?.innerText.trim() === word ? s.innerText.replace(/\s+/g, ' ') : null;
+            };
+            await act('開啟後台', () => page.goto(url('/admin')));
+            await expect('異常：紅燈與原因說明', card, { args: ['異常'] });
+            await expect('列出每個問題的說明', () => document.body.innerText.includes('超過 30 小時沒有跑完'));
+            respond({ status: 'ok', last_finished_at: new Date().toISOString(), problems: [], sources: {} });
+            await act('重新整理', () => page.goto(url('/admin')));
+            await expect('正常：綠燈與最後完成時間', card, { args: ['正常'] });
+            respond(null);
+            await act('重新整理（健康端點壞掉）', () => page.goto(url('/admin')));
+            await expect('讀不到：顯示未知，不是正常', card, { args: ['未知'] });
         },
     },
     {

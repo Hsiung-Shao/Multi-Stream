@@ -1,6 +1,8 @@
 // GET /api/status — 公開狀態頁 /status 的整頁資料（一次請求拿齊五區）
 //
-// 回應：{ success: true, checkedAt, overall, site, youtube, twitch, issues, feedbacks, announcements }
+// 回應：{ success: true, checkedAt, overall, site, youtube, twitch, issues, feedbacks, announcements, schedulePosts }
+//   schedulePosts：每日週表排程 { status: 'operational'|'degraded'|'unknown', problems: 代碼[] }；狀態頁畫面不顯示，
+//     給外部監看用。不計入 overall 與 partial，讀不到就是 unknown
 //   site / youtube：本站自檢（cron_shard_state，service_role 讀；只撈判燈需要的幾個欄位，不回 errors 字串）
 //   twitch：Twitch 官方 Statuspage 摘要（代抓，瀏覽器不直連第三方）
 //   issues：known_issues 公開中的條目（未解決，或 14 天內解決）
@@ -12,7 +14,7 @@
 // 快取（這支任何人都能打，必須擋住放大到 DB 的流量）：
 //   1. edge Cache API 60 秒（只在自訂網域生效）
 //   2. 同一個 isolate 內的記憶體快取 60 秒＋同時進來的請求共用同一次查詢：*.pages.dev 別名上 Cache API 無效，
-//      快取失效瞬間的並發請求也不會各自打 5 支查詢
+//      快取失效瞬間的並發請求也不會各自打 6 支查詢
 //   Twitch 摘要另外快取：成功 5 分鐘、失敗 2 分鐘（避免 Twitch 掛掉時每次重建都等滿逾時）
 // 失敗時寫 system_logs 一律走 waitUntil，不擋主流程。
 
@@ -22,6 +24,7 @@ import { logError } from '../lib/logger.js';
 import { siteHealth, youtubeHealth, summarizeTwitch, overallHealth, JOB_THRESHOLDS } from '../lib/status-health.js';
 import { publicIssuesQuery } from '../lib/known-issues.js';
 import { publicFeedbackQuery, toPublicFeedback } from '../lib/feedback-public.js';
+import { fetchSchedulePostsHealth, publicScheduleHealth } from '../lib/schedule-health.js';
 
 const PAGE_TTL_SECONDS = 60;
 /** 有區塊拿不到資料時的記憶體快取時間（不寫 edge 快取） */
@@ -128,12 +131,13 @@ export async function buildStatus(context, now) {
         const p = logError(env, 'status', message, { metadata: { status: res.status } });
         if (context.waitUntil) context.waitUntil(p); else p.catch(() => {});
     };
-    const [jobs, twitch, issues, announcements, feedbacks] = await Promise.allSettled([
+    const [jobs, twitch, issues, announcements, feedbacks, schedulePosts] = await Promise.allSettled([
         fetchJobs(env, report),
         fetchTwitch(context),
         fetchIssues(env, now, report),
         fetchAnnouncements(env, now, report),
         fetchFeedbacks(env, now, report),
+        fetchSchedulePosts(env, report),
     ]);
     const val = (r) => (r.status === 'fulfilled' ? r.value : null);
 
@@ -152,7 +156,14 @@ export async function buildStatus(context, now) {
         issues: val(issues),
         announcements: val(announcements),
         feedbacks: val(feedbacks),
+        schedulePosts: publicScheduleHealth(val(schedulePosts)),
     };
+}
+
+async function fetchSchedulePosts(env, report) {
+    const { ok, res, health } = await fetchSchedulePostsHealth(env, dbOpts());
+    if (!ok) report('schedule_posts_health failed', res);
+    return health;
 }
 
 /** 只撈判燈需要的欄位：last_run_stats 整份很大（errors、og_fail_reasons…），用 PostgREST 的 -> 取子欄位 */

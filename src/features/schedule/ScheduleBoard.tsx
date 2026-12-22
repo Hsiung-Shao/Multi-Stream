@@ -164,7 +164,7 @@ export function ScheduleBoard({ snapshot }: { snapshot: ScheduleSnapshot }) {
 
     const cardActions = useMemo<ScheduleCardActions>(
         () => ({
-            watch: (s, ch) => void watch(s, ch),
+            watch: (s, ch, p) => void watch(s, ch, p),
             busyKey,
             isFavorite: fav.isFavorite,
             toggleFavorite: (ch) => void fav.toggle(ch),
