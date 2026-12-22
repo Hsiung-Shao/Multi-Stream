@@ -10,7 +10,7 @@
 
 import { createContext, useContext } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Check, ExternalLink, Flag, Heart, Loader2, Music2 } from 'lucide-react';
+import { Check, ExternalLink, Flag, Heart, ListPlus, Loader2, Music2 } from 'lucide-react';
 import { cn } from '../../components/ui/utils';
 import { RouteLink } from '../../components/Navigation/RouteLink';
 import { schedulePersonPage } from '../../config/schedulePerson';
@@ -21,6 +21,8 @@ import { streamKey, type ScheduleChannel, type ScheduleStream } from './types';
 import { thumbnailUrl, watchUrl } from './streamLinks';
 import { useReportDialog } from '../report/ReportDialogProvider';
 import { serializeSongShare } from '../songs/lib/songShareLink';
+import { songSubmitHref } from '../songs/lib/submitLink';
+import type { TimelineStatus } from '../songs/lib/timelineStatus';
 
 /** 卡片上的動作：由 ScheduleBoard／個人頁提供（useWatchOnCanvas＋useFavoriteChannel） */
 export interface ScheduleCardActions {
@@ -47,14 +49,30 @@ interface SelectableProps {
     onToggle: (stream: ScheduleStream) => void;
     /** 名字是否連到個人週表頁（個人頁本身關掉） */
     personLinks?: boolean;
-    /** 這場（YouTube）有歌回時間軸時的歌曲 code（上層用 buildVideoIndex 查出）；有值就顯示歌單徽章 */
-    songs?: { codes: string[] } | null;
+    /** 這場的時間軸狀態（上層用 timelineOf 算出）：已有歌單顯示「歌單」，可以補顯示「補時間軸」 */
+    songs?: TimelineStatus;
 }
 
-/** 歌單徽章：連到 /songs?list=…（整頁導覽，由 App 啟動時讀分享參數載入佇列）；只給 YouTube 場次 */
-function SongsBadge({ stream, songs }: { stream: ScheduleStream; songs?: { codes: string[] } | null }) {
+const songsBadgeClass = 'relative z-10 inline-flex h-6 shrink-0 items-center gap-1 rounded-full border px-2 text-[11px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+
+/** 歌單徽章：連到 /songs?list=…（整頁導覽，由 App 啟動時讀分享參數載入佇列）；沒有時間軸的歌回改連投稿頁。只給 YouTube 場次 */
+function SongsBadge({ stream, songs }: { stream: ScheduleStream; songs?: TimelineStatus }) {
     const { t, i18n } = useTranslation('schedule');
     if (!songs || stream.platform !== 'youtube') return null;
+    if (songs === 'missing') {
+        return (
+            <a
+                href={songSubmitHref(i18n.language, stream.external_id)}
+                rel="nofollow"
+                onClick={(e) => e.stopPropagation()}
+                title={t('addTimelineTitle')}
+                className={cn(songsBadgeClass, 'border-dashed border-foreground/30 text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground')}
+            >
+                <ListPlus size={11} aria-hidden="true" />
+                {t('addTimeline')}
+            </a>
+        );
+    }
     const list = serializeSongShare(songs.codes);
     if (!list) return null;
     return (
@@ -63,10 +81,7 @@ function SongsBadge({ stream, songs }: { stream: ScheduleStream; songs?: { codes
             rel="nofollow" // 帶參數的動作連結：不讓搜尋引擎當成另一個網址去檢索
             onClick={(e) => e.stopPropagation()}
             title={t('songsBadgeTitle', { count: songs.codes.length })}
-            className={cn(
-                'relative z-10 inline-flex h-6 shrink-0 items-center gap-1 rounded-full border border-violet-500/30 bg-violet-500/10 px-2 text-[11px] font-medium text-violet-700 dark:text-violet-300',
-                'hover:bg-violet-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-            )}
+            className={cn(songsBadgeClass, 'border-violet-500/30 bg-violet-500/10 text-violet-700 hover:bg-violet-500/20 dark:text-violet-300')}
         >
             <Music2 size={11} aria-hidden="true" />
             {t('songsBadge')}

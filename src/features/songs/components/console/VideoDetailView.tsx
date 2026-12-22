@@ -14,14 +14,15 @@ import type { Playlist } from '../../store/usePlaylistStore';
 import { videoPlays } from '../../lib/catalogView';
 import { songsDuration, videoSpan } from '../../lib/videoTimeline';
 import { formatTimecode } from '../../lib/timecode';
-import { PAGE_PATHS } from '../../../../config/routes';
-import { urlLangOf, withLang } from '../../../../../functions/lib/locale.js';
+import { songSubmitHref } from '../../lib/submitLink';
+import { useVtuberNames } from '../../streamLookup';
 import { AddToPlaylistMenu } from './AddToPlaylistMenu';
 import { ClipSourceLink } from './Credits';
 import { TrackTable } from './TrackTable';
 import { shareSongCodes } from './shareLink';
 import { AiSourceNotice } from './AiSourceNotice';
 import { CatalogPending } from './CatalogPending';
+import { ScheduleLink } from './VtuberScheduleCard';
 
 const pillClass = 'inline-flex h-[34px] items-center gap-1.5 rounded-full border border-input px-3.5 text-[13px] text-foreground/80 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
@@ -45,10 +46,12 @@ export const VideoDetailView = memo(function VideoDetailView({
     onPlaySong: (video: SongVideo, segment: SongSegment) => void;
     onQueue: (segment: SongSegment) => void;
     onOpenSong: (songId: number, from: string | null) => void;
-    /** 點站內合唱者進他的個人頁 */
+    /** 點這場的 VTuber 或站內合唱者，進他的個人頁 */
     onOpenVtuber?: (key: string) => void;
 }) {
     const { t, i18n } = useTranslation('songs');
+    const vtuberId = video?.vtuber?.id;
+    const slug = useVtuberNames(vtuberId ? [vtuberId] : []).data?.get(vtuberId ?? '')?.slug;
 
     const back = (
         <Button variant="ghost" size="sm" className="-ml-2 h-8 self-start text-foreground/80" onClick={onBack}>
@@ -91,7 +94,17 @@ export const VideoDetailView = memo(function VideoDetailView({
                     <span className="text-xs font-bold text-muted-foreground">{t('nav.songs')}</span>
                     <h2 id="songs-video-h" tabIndex={-1} className="text-xl font-black leading-tight focus:outline-none sm:text-[32px] sm:leading-[1.25]">{video.title}</h2>
                     <p className="text-[13px] text-foreground/80">
-                        <span className="font-bold text-foreground">{vtuber?.name ?? t('catalog.unknownVtuber')}</span>
+                        {vtuber?.id && onOpenVtuber ? (
+                            <button
+                                type="button"
+                                onClick={() => onOpenVtuber(vtuber.id)}
+                                className="rounded-sm font-bold text-foreground underline-offset-2 hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            >
+                                {vtuber.name}
+                            </button>
+                        ) : (
+                            <span className="font-bold text-foreground">{vtuber?.name ?? t('catalog.unknownVtuber')}</span>
+                        )}
                         {date && !Number.isNaN(date.getTime()) && <>・{date.toLocaleDateString(locale)}</>}
                         ・{t('catalog.songCount', { count: video.segments.length })}
                         ・<span title={t('video.spanHint', { songs: duration, span: formatTimecode(videoSpan(video.segments)) })}>{t('video.duration', { time: duration })}</span>
@@ -118,10 +131,11 @@ export const VideoDetailView = memo(function VideoDetailView({
                     {t('playlists.share')}
                 </button>
                 {/* 整頁導覽：投稿頁 mount 後才讀 ?v=（站內切頁會被路由同步把 query 清掉） */}
-                <a href={`${withLang(urlLangOf(i18n.language), PAGE_PATHS.songsSubmit)}?v=${video.videoId}`} rel="nofollow" className={pillClass}>
+                <a href={songSubmitHref(i18n.language, video.videoId)} rel="nofollow" className={pillClass}>
                     <Pencil className="size-3.5" aria-hidden="true" />
                     {t('catalog.fixTimeline')}
                 </a>
+                {slug && <ScheduleLink slug={slug} className={pillClass} />}
                 <a
                     href={`https://www.youtube.com/watch?v=${video.videoId}`}
                     target="_blank"

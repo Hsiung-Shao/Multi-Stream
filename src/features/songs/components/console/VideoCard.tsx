@@ -8,8 +8,7 @@ import type { SongSegment, SongVideo } from '../../songsSource';
 import type { Playlist } from '../../store/usePlaylistStore';
 import { formatTimecode } from '../../lib/timecode';
 import { videoPlays } from '../../lib/catalogView';
-import { PAGE_PATHS } from '../../../../config/routes';
-import { urlLangOf, withLang } from '../../../../../functions/lib/locale.js';
+import { songSubmitHref } from '../../lib/submitLink';
 import { AddToPlaylistMenu } from './AddToPlaylistMenu';
 import { ClipSourceLink, PerformersLine } from './Credits';
 import { PlayQueueButtons, rowActionLinkClass } from './RowActions';
@@ -106,7 +105,7 @@ export const VideoCard = memo(function VideoCard({ video, playlists, locale, onP
                             </a>
                             {/* 整頁導覽：投稿頁 mount 後才讀 ?v=（站內切頁會被路由同步把 query 清掉） */}
                             <a
-                                href={`${withLang(urlLangOf(i18n.language), PAGE_PATHS.songsSubmit)}?v=${video.videoId}`}
+                                href={songSubmitHref(i18n.language, video.videoId)}
                                 rel="nofollow"
                                 aria-label={t('catalog.fixTimeline')}
                                 title={t('catalog.fixTimeline')}

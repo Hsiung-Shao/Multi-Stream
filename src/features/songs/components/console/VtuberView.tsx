@@ -28,6 +28,7 @@ import { CatalogView, type CatalogStatus } from './CatalogView';
 import { CatalogPending } from './CatalogPending';
 import { formatYmd } from './dateText';
 import { PerformersLine } from './Credits';
+import { VtuberScheduleCard } from './VtuberScheduleCard';
 
 const SONG_SORTS: SongListSort[] = ['latest', 'count'];
 const EMPTY_ENTRIES: SongEntry[] = [];
@@ -44,7 +45,7 @@ function PanelMounted({ onMount }: { onMount: () => void }) {
 export const VtuberView = memo(function VtuberView({
     vtuberKey, tab, summary, songIndex, status, videos, paging, onPagingChange, sort, onSortChange, playlists, locale, currentCode,
     songSort, onSongSortChange, onPanelMount, onTabChange, onGoList, onPlayEntries, onQueue, onOpenSong, onPlaySong, onPlayAll, onOpenVideo,
-    collabs = EMPTY_ENTRIES, onOpenVtuber,
+    collabs = EMPTY_ENTRIES, onOpenVtuber, catalogVideos,
 }: {
     vtuberKey: string;
     tab: VtuberTab;
@@ -80,6 +81,8 @@ export const VtuberView = memo(function VtuberView({
     collabs?: SongEntry[];
     /** 合唱分頁裡點影片歸屬的 VTuber 或其他合唱者，進他的個人頁 */
     onOpenVtuber?: (key: string) => void;
+    /** 整份目錄：判斷這位的哪些歌回還沒有時間軸 */
+    catalogVideos: SongVideo[];
 }) {
     const { t } = useTranslation('songs');
     const rows = useMemo(
@@ -258,6 +261,8 @@ export const VtuberView = memo(function VtuberView({
                     </p>
                 </div>
             </header>
+
+            {summary.id && <VtuberScheduleCard vtuberId={summary.id} catalogVideos={catalogVideos} />}
 
             {hasSongs || hasCollabs ? (
                 <Tabs value={activeTab} onValueChange={(v: string) => onTabChange(v === 'videos' || v === 'collabs' ? v : 'songs')} className="gap-4">

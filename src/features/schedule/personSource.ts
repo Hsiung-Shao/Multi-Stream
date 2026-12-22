@@ -207,6 +207,31 @@ export async function fetchPersonRelated(slug: string, opts: PersonFetchOptions 
     return { agency, siblings: data.siblings, neighbors: data.neighbors };
 }
 
+/** /songs 的 VTuber 頁用：個人頁網址與這位的場次 */
+export interface VtuberSchedule extends Pick<SchedulePerson, 'live' | 'upcoming' | 'recent'> {
+    slug: string;
+}
+
+const VTUBER_ACTIVE_LIMIT = 30;
+const VTUBER_RECENT_LIMIT = 60;
+
+/** 依 VTuber id 一次查回；查無此人回 null。最近場次只取 YouTube（用來找還沒有時間軸的歌回） */
+export async function fetchVtuberSchedule(vtuberId: string, opts: PersonFetchOptions = {}): Promise<VtuberSchedule | null> {
+    const cfg = await resolveRestConfig(opts);
+    const now = opts.now ?? Date.now();
+    const since = new Date(now - PERSON_RECENT_DAYS * 86_400_000).toISOString();
+    const rows = await restGet<{ slug: string | null; active: PersonStreamRow[]; recent: PersonStreamRow[] }[]>(
+        cfg,
+        `vtubers?select=slug,active:streams(${STREAM_COLS}),recent:streams(${STREAM_COLS})&id=eq.${encodeURIComponent(vtuberId)}&limit=1`
+            + `&active.is_schedule_frame=eq.false&active.status=in.(scheduled,live)&active.order=scheduled_start.asc.nullsfirst&active.limit=${VTUBER_ACTIVE_LIMIT}`
+            + `&recent.is_schedule_frame=eq.false&recent.platform=eq.youtube&recent.status=eq.ended&recent.actual_end=gte.${since}&recent.order=actual_end.desc&recent.limit=${VTUBER_RECENT_LIMIT}`,
+        opts,
+    );
+    const row = rows[0];
+    if (!row?.slug) return null;
+    return { slug: row.slug, ...splitPersonStreams(vtuberId, [...row.active, ...row.recent], now) };
+}
+
 /** 依 slug 查個人週表；slug 不合規則或查無此人回 null（頁面顯示 404） */
 export async function fetchPerson(slug: string, opts: PersonFetchOptions = {}): Promise<SchedulePerson | null> {
     if (!SCHEDULE_SLUG_RE.test(slug)) return null;
