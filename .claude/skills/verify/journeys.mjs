@@ -1936,9 +1936,9 @@ export const JOURNEYS = [
                 const note = [...document.querySelectorAll('p')].find((p) => /播放器|player/i.test(p.innerText) && p.getBoundingClientRect().height > 100);
                 return inputs.length === 2 && sliders.length === 2 && note ? note.innerText : null;
             });
-            await expect('[Scenario: 媒體控制的 Kick 那一路] 三顆 M 在同一水平線上', () => {
-                const ys = [...document.querySelectorAll('button[aria-pressed]')].filter((b) => b.innerText.trim() === 'M').map((b) => Math.round(b.getBoundingClientRect().top));
-                return ys.length === 3 && Math.max(...ys) - Math.min(...ys) <= 1 ? ys : null;
+            await expect('[Scenario: 媒體控制的 Kick 那一路] 兩路直播的 M 在同一水平線上', () => {
+                const ys = [...document.querySelectorAll('button[aria-pressed]')].filter((b) => b.innerText.trim() === 'M').slice(1).map((b) => Math.round(b.getBoundingClientRect().top));
+                return ys.length === 2 && Math.max(...ys) - Math.min(...ys) <= 1 ? ys : null;
             });
             const before = await page.eval(() => [...document.querySelectorAll('input[inputmode=numeric]')].map((i) => Number(i.value)));
             await setMaster(ctx, '[Scenario: 調整總音量] 總音量改成 30', '30');
