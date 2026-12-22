@@ -30,10 +30,10 @@
 
 ## 6. 安全標頭、文案與文件
 
-- [ ] 6.1 `_headers` 兩段與 `functions/lib/security-headers.js` 的 `frame-src` 加入 Kick，`tests/functions/seoEdge.test.ts` 通過
-- [ ] 6.2 五語介面文案：錯誤訊息、輸入框提示、空白狀態、音量說明、聊天室按鈕、快速收藏；跑 `node scripts/local/i18n-audit.mjs`
+- [x] 6.1 `_headers` 兩段與 `functions/lib/security-headers.js` 的 `frame-src` 加入 Kick，`tests/functions/seoEdge.test.ts` 通過
+- [x] 6.2 五語介面文案：錯誤訊息、輸入框提示、空白狀態、音量說明、聊天室按鈕、快速收藏；跑 `node scripts/local/i18n-audit.mjs`
 - [ ] 6.3 五語內容頁：常見問題的平台支援改寫並新增 Kick 的限制（音量、靜音要重新載入、發言要另開視窗、不能收藏）；隱私權第 3 節與服務條款補 Kick；`functions/lib/canvas-edge.js` 的介紹補 Kick，不改 SEO 標題與描述
-- [ ] 6.4 `docs/ga4-event-dictionary.md`：`stream_start`、`stream_heartbeat` 的平台值加 `kick`
+- [x] 6.4 `docs/ga4-event-dictionary.md`：`stream_start`、`stream_heartbeat` 的平台值加 `kick`
 
 ## 7. 自動驗證
 
