@@ -14,8 +14,8 @@ const MIN_SIMILAR_CHARS = 2;
 
 /** 同名：與核准函式一致，只忽略大小寫與前後空白 */
 const exactKey = (s: string) => s.trim().toLowerCase();
-/** 相近：另外把全形轉半形，並去掉空白與標點 */
-const looseKey = (s: string) => s.normalize('NFKC').toLowerCase().replace(/[\s\p{P}]/gu, '');
+/** 相近：另外把全形轉半形，並去掉空白、標點與符號（「Para≠dox ∞」「★」很難照打） */
+const looseKey = (s: string) => s.normalize('NFKC').toLowerCase().replace(/[\s\p{P}\p{S}]/gu, '');
 const length = (s: string) => [...s].length;
 
 export function matchGroup(name: string, groups: GroupInfo[]): GroupMatch {

@@ -7,7 +7,7 @@ import type { GroupInfo } from './groupMatch';
 
 export const GROUPS_QUERY_KEY = ['vtuber-groups'] as const;
 
-/** 只有 ready 能下「是不是新團體」的判斷；loading、error 時 groups 是空的 */
+/** 只有 ready 能下「是不是新團體」的判斷；error 時 groups 可能是上次讀到的舊清單 */
 export type GroupsStatus = 'loading' | 'ready' | 'error';
 
 const NO_GROUPS: GroupInfo[] = [];
@@ -23,5 +23,9 @@ export function useGroups(): { groups: GroupInfo[]; status: GroupsStatus } {
         refetchOnWindowFocus: false,
         retry: false,
     });
-    return { groups: query.data ?? NO_GROUPS, status: query.data ? 'ready' : query.isError ? 'error' : 'loading' };
+    // 看最近一次「有結果」的讀取，不看 query.status：重查失敗時舊資料還在，不能當成讀得到；
+    // 失敗後重查途中 query.status 會退回 pending，也不能把審核者已經選好的投稿鎖住
+    const { dataUpdatedAt, errorUpdatedAt } = query;
+    const status = query.isError || errorUpdatedAt > dataUpdatedAt ? 'error' : dataUpdatedAt ? 'ready' : 'loading';
+    return { groups: query.data ?? NO_GROUPS, status };
 }

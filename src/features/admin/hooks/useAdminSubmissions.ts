@@ -112,6 +112,8 @@ export interface ApproveOverrides {
     twitch_login?: string;
     affiliation_type?: 'personal' | 'agency' | 'circle';
     group_name?: string;
+    /** 空字串＝不用投稿夾帶的 group_id（核准函式會優先用它，畫面上卻看不到） */
+    group_id?: '';
     new_group?: { name: string; kind: NewGroupKind; nationality?: string | null };
     reviewer_notes?: string;
 }

@@ -34,18 +34,25 @@ const NEW_GROUP_KINDS: Record<NewGroupKind, string> = { agency: '企業勢', cir
 type GroupList = ReturnType<typeof useGroups>;
 type Affiliation = 'personal' | 'agency' | 'circle';
 /**
- * 這筆投稿的團體要怎麼核准。none＝不用管團體（個人勢或沒填名稱）；
+ * 這筆投稿的團體要怎麼核准。none＝個人勢，不用管團體；unnamed＝沒填團體名稱；
  * loading＝清單讀取中；unchosen＝清單讀不到、審核者還沒選
  */
-type GroupMode = 'none' | 'loading' | 'unchosen' | 'existing' | 'new';
+type GroupMode = 'none' | 'unnamed' | 'loading' | 'unchosen' | 'existing' | 'new';
+
+/** 這些模式不能核准，以及要告訴審核者的原因（新團體另外要選地區） */
+const BLOCKED_REASON: Partial<Record<GroupMode, string>> = {
+    unnamed: '請填團體名稱，或把所屬改成個人勢',
+    loading: '團體清單讀取中，讀完才能核准',
+    unchosen: '請先選「既有團體」或「新團體」',
+};
 
 function resolveGroup(affiliation: Affiliation, name: string, list: GroupList, chosen: 'existing' | 'new' | null): { mode: GroupMode; similar: GroupInfo[] } {
     if (affiliation === 'personal') return { mode: 'none', similar: [] };
+    if (!name.trim()) return { mode: 'unnamed', similar: [] };
     if (list.status === 'loading') return { mode: 'loading', similar: [] };
     if (list.status === 'error') return { mode: chosen ?? 'unchosen', similar: [] };
     const match = matchGroup(name, list.groups);
-    if (match.state === 'empty') return { mode: 'none', similar: [] };
-    return { mode: match.state, similar: match.state === 'new' ? match.similar : [] };
+    return match.state === 'new' ? { mode: 'new', similar: match.similar } : { mode: 'existing', similar: [] };
 }
 
 export function Ext({ href, children }: { href: string; children: React.ReactNode }) {
@@ -98,14 +105,7 @@ function ContributionCard({ c, groupList }: { c: ContributionRecord; groupList: 
     const error = approve.error ?? reject.error;
     const group = pending ? resolveGroup(f.affiliation, f.groupName, groupList, f.chosenMode) : { mode: 'none' as const, similar: [] };
     const newKind: NewGroupKind = f.newKind ?? (f.affiliation === 'circle' ? 'circle' : 'agency');
-    const blocked =
-        group.mode === 'loading'
-            ? '團體清單讀取中，讀完才能核准'
-            : group.mode === 'unchosen'
-              ? '請先選「既有團體」或「新團體」'
-              : group.mode === 'new' && !f.newNationality
-                ? '請先選團體地區'
-                : null;
+    const blocked = BLOCKED_REASON[group.mode] ?? (group.mode === 'new' && !f.newNationality ? '請先選團體地區' : null);
     const blockedId = `contrib-${c.id}-blocked`;
 
     const overrides = (): ApproveOverrides => {
@@ -122,6 +122,7 @@ function ContributionCard({ c, groupList }: { c: ContributionRecord; groupList: 
             reviewer_notes: f.notes,
         };
         if (f.affiliation !== 'personal') {
+            o.group_id = '';
             if (group.mode === 'new') o.new_group = { name: f.groupName, kind: newKind, nationality: f.newNationality };
             else o.group_name = f.groupName;
         }

@@ -234,6 +234,50 @@ describe('投稿審核', () => {
         await waitFor(() => expect(groupQueries()).toHaveLength(2));
     });
 
+    it('核准後清單重查失敗：不再用舊清單下判斷，審核者可以自己選「既有團體」', async () => {
+        groups = [];
+        serve({}, () => new Response(JSON.stringify({ ok: false, error: 'group_exists' }), { status: 409 }));
+        wrap(<ContributionsTab />);
+        await screen.findByText('新團體');
+        await choose('團體地區', '團體地區：JP');
+        groups = null;
+        fireEvent.click(approveButton());
+        expect(await screen.findByText(/已有同名團體/)).toBeTruthy();
+        expect(await screen.findByText('讀不到團體清單，請自己確認後選擇')).toBeTruthy();
+        fireEvent.click(screen.getByRole('radio', { name: '既有團體' }));
+        expect(approveButton().disabled).toBe(false);
+    });
+
+    it('清單讀不到、已自己選好：重查還沒回來時選項不消失，仍可核准', async () => {
+        groups = null;
+        serve({}, () => new Response(JSON.stringify({ ok: false, error: 'approve_failed' }), { status: 500 }));
+        wrap(<ContributionsTab />);
+        await screen.findByText('讀不到團體清單，請自己確認後選擇');
+        fireEvent.click(screen.getByRole('radio', { name: '既有團體' }));
+        groupsGate = new Promise(() => {});
+        fireEvent.click(approveButton());
+        await waitFor(() => expect(groupQueries()).toHaveLength(2));
+        expect(await screen.findByText(/核准失敗/)).toBeTruthy();
+        expect(screen.getByRole('radio', { name: '既有團體' })).toBeTruthy();
+        expect(approveButton().disabled).toBe(false);
+    });
+
+    it('投稿夾帶 group_id：以畫面上的團體名稱為準，核准時清掉它', async () => {
+        serve({ payload: { group_id: '99999999-9999-4999-8999-999999999999' } });
+        wrap(<ContributionsTab />);
+        await screen.findByText('既有團體');
+        fireEvent.click(approveButton());
+        expect(await approvedOverrides()).toMatchObject({ group_name: '某公司', group_id: '' });
+    });
+
+    it('企業勢但團體名稱空白：不能核准', async () => {
+        wrap(<ContributionsTab />);
+        await screen.findByText('既有團體');
+        fireEvent.change(screen.getByLabelText('團體名稱'), { target: { value: '  ' } });
+        expect(approveButton().disabled).toBe(true);
+        expect(screen.getByText('請填團體名稱，或把所屬改成個人勢')).toBeTruthy();
+    });
+
     it('個人勢：不標示團體，核准不帶團體欄位', async () => {
         serve({ payload: { affiliation_type: 'personal', group_name: null } });
         wrap(<ContributionsTab />);

@@ -26,6 +26,11 @@ describe('matchGroup', () => {
         }
     });
 
+    it('名稱裡的特殊符號打不出來也找得到', () => {
+        expect(similarNames('Paradox', ['Para≠dox ∞ 五律悖反'])).toEqual(['Para≠dox ∞ 五律悖反']);
+        expect(similarNames('アソビまわり隊', ['アソビ★まわり隊！'])).toEqual(['アソビ★まわり隊！']);
+    });
+
     it('任一方包含另一方就列出：縮寫找得到帶縮寫的名稱', () => {
         expect(similarNames('vspo', ['ぶいすぽっ！（VSPO）', '春魚創意'])).toEqual(['ぶいすぽっ！（VSPO）']);
         expect(similarNames('春魚創意股份有限公司', ['春魚創意'])).toEqual(['春魚創意']);
