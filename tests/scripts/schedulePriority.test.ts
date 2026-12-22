@@ -1,7 +1,7 @@
 // scripts/schedule-posts/lib/priority.mjs：企業勢優先的名冊排序、游標續掃、候選排序。
 // T 編號對應計畫〈社群週表讀圖排程調整〉的測試規格表
 import { describe, expect, it } from 'vitest';
-import { agencyVtuberIds, resumeIndex, resumeXIndex, rosterKey, sortCandidates, sortRoster, sortXPeople, xKey } from '../../scripts/schedule-posts/lib/priority.mjs';
+import { agencyVtuberIds, dueXPeople, resumeIndex, rosterKey, sortCandidates, sortRoster } from '../../scripts/schedule-posts/lib/priority.mjs';
 
 const TODAY = '2026-10-14';
 
@@ -115,24 +115,30 @@ describe('sortCandidates', () => {
   });
 });
 
-describe('X 名單排序與續掃', () => {
-  it('handle 含底線與數字時排序與續掃一致', () => {
-    // localeCompare 排成 a_b、a1b、ab，續掃卻用 code unit 比較（a1b < a_b < ab）：兩者不一致會漏人
-    const people = sortXPeople([
-      { isAgency: false, handle: 'ab' },
-      { isAgency: false, handle: 'a_b' },
-      { isAgency: false, handle: 'a1b' },
-      { isAgency: true, handle: 'Z9' },
-    ]);
-    expect(people.map((p) => p.handle)).toEqual(['Z9', 'a1b', 'a_b', 'ab']);
-    people.forEach((p, i) => {
-      expect(resumeXIndex(people, xKey(p))).toBe(i + 1 === people.length ? 0 : i + 1);
-    });
+describe('X 這一輪要掃誰', () => {
+  const NOW = Date.parse('2026-12-22T12:00:00Z');
+  const hoursAgo = (h: number) => new Date(NOW - h * 3600e3).toISOString();
+  const opts = { now: NOW, intervalMs: 20 * 3600e3 };
+  const p = (handle: string, isAgency = false) => ({ handle, isAgency });
+
+  it('從沒掃過的都要掃，企業勢在前', () => {
+    expect(dueXPeople([p('b'), p('Z', true), p('a')], {}, opts).map((x) => x.handle)).toEqual(['Z', 'a', 'b']);
   });
 
-  it('X 游標無效 → 從頭開始', () => {
-    const people = sortXPeople([{ isAgency: false, handle: 'ab' }]);
-    expect(resumeXIndex(people, null)).toBe(0);
-    expect(resumeXIndex(people, 'ab')).toBe(0);
+  it('今天成功過的不重掃，失敗的下一輪還會排到', () => {
+    const accounts = { ok: { okAt: hoursAgo(12), triedAt: hoursAgo(12) }, failed: { okAt: hoursAgo(30), triedAt: hoursAgo(12) } };
+    expect(dueXPeople([p('OK'), p('failed')], accounts, opts).map((x) => x.handle)).toEqual(['failed']);
+  });
+
+  it('剛失敗的排在還沒試的後面，不會每輪卡在同一批', () => {
+    const accounts = { stuck: { triedAt: hoursAgo(12) } };
+    expect(dueXPeople([p('stuck', true), p('waiting')], accounts, opts).map((x) => x.handle)).toEqual(['waiting', 'stuck']);
+  });
+
+  it('連續三輪查無才降為一週一次，兩輪以內照常重試', () => {
+    const accounts = { gone: { triedAt: hoursAgo(48), notFound: 3 }, maybe: { triedAt: hoursAgo(48), notFound: 2 } };
+    expect(dueXPeople([p('gone'), p('maybe')], accounts, opts).map((x) => x.handle)).toEqual(['maybe']);
+    accounts.gone.triedAt = hoursAgo(24 * 8);
+    expect(dueXPeople([p('gone')], accounts, opts)).toHaveLength(1);
   });
 });

@@ -26,16 +26,16 @@
 //
 // 進度存 scripts/schedule-posts/state.json（已 gitignore）：collect 中斷後下次從游標續跑；繞完一圈歸零。
 // 保護：同一輪連續 10 個頻道抓不到頁面（限流／斷線）就停；每頻道每輪最多 2 張圖；每日最多 300 張（算 schedule_community_posts，
-//      YouTube 與 X 共用）；fxtwitter 每次請求間隔 1 秒、429 或連續 10 個失敗就停。
+//      YouTube 與 X 共用）；fxtwitter 每次請求間隔 1 秒、失敗的帳號排到最後再試（最多 3 次）、429 或連續 10 個帳號失敗就停，沒掃到的下一輪補。
 
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadEnv, SCRIPT_DIR } from './lib/env.mjs';
 import { Rest, inList } from './lib/db.mjs';
 import { BROWSER_UA, fetchPostsPage, imageFullUrl, isScheduleCandidate, parsePostsHtml, relativeToDate } from './lib/posts.mjs';
-import { buildReviewPayload, buildStreamRows, COMMUNITY_POST_MAX_AGE_DAYS, decide, postKeyFromExternalId, supersede, taipeiDate, validateScheduleEntries, VISION_DAILY_CAP, VISION_PER_CHANNEL_CAP } from './lib/rules.mjs';
+import { buildReviewPayload, buildStreamRows, COMMUNITY_POST_MAX_AGE_DAYS, decide, postKeyFromExternalId, sliceText, supersede, taipeiDate, validateScheduleEntries, VISION_DAILY_CAP, VISION_PER_CHANNEL_CAP } from './lib/rules.mjs';
 import { buildInstructions } from './lib/instructions.mjs';
-import { agencyVtuberIds, resumeIndex, resumeXIndex, rosterKey, sortCandidates, sortRoster, sortXPeople, xKey } from './lib/priority.mjs';
+import { agencyVtuberIds, dueXPeople, resumeIndex, rosterKey, sortCandidates, sortRoster } from './lib/priority.mjs';
 import { csvCell, decideHandle, extractXHandles, fetchAboutPage, fetchXProfile, parseAboutLinks, xUrlOf } from './lib/xhandles.mjs';
 import { fetchXTimeline, handleFromXUrl, isXScheduleCandidate, parseXTimeline, xPostKey, xPostUrl } from './lib/xposts.mjs';
 
@@ -56,8 +56,10 @@ const CONSECUTIVE_FETCH_FAIL_STOP = 10;
 const MODEL_LABEL = 'claude-desktop';
 /** fxtwitter 請求間隔（第三方免費服務，放慢一點） */
 const X_REQUEST_GAP_MS = 1000;
-/** X 每天掃一次：距上次掃完超過這麼久才掃 */
-const X_LAP_INTERVAL_MS = 20 * 3600e3;
+/** X 每個帳號一天掃一次：距上次成功超過這麼久才掃 */
+const X_ACCOUNT_INTERVAL_MS = 20 * 3600e3;
+/** 一輪內每個 X 帳號最多試幾次 */
+const X_ATTEMPTS_PER_ROUND = 3;
 /** x-handles：查過的 VTuber 這麼多天內不重查 */
 const X_HANDLE_RECHECK_DAYS = 30;
 
@@ -175,8 +177,8 @@ async function collect(args, db, now) {
   const roster = await loadRoster(db, args.channel);
   if (!roster.length) throw new Error('名冊是空的（--channel 不在名冊？或 schedule_channel_state 還沒有分級）');
   const state = loadState();
-  // --reset 只歸零游標（YouTube 與 X），不清 x-handles 的查過紀錄
-  if (args.reset) Object.assign(state, { cursor: null, lapStartedAt: null, xCursor: null });
+  // --reset 只歸零 YouTube 游標與 X 掃描紀錄，不清 x-handles 的查過紀錄
+  if (args.reset) Object.assign(state, { cursor: null, lapStartedAt: null, xAccounts: {} });
   let start = 0;
   if (!args.channel && state.cursor) {
     start = resumeIndex(roster, state.cursor); // 舊格式游標（沒有 0:／1: 前綴）會從頭開始
@@ -273,14 +275,9 @@ async function collect(args, db, now) {
     saveState(state);
   }
 
-  // ===== X：每天一次（--x 強制、--no-x 跳過） =====
-  const xDue = args.x ?? (!args.channel && (!state.xLapAt || now - Date.parse(state.xLapAt) > X_LAP_INTERVAL_MS));
-  if (xDue) {
-    const xs = await collectX({ args, db, now, state, roster, seen, out, getBudget: () => budget, useBudget: () => budget-- });
-    stats.x = xs;
-    if (!args.channel) saveState(state);
-  } else {
-    log(`X：這輪不掃（上次掃完 ${state.xLapAt ?? '從未'}；--x 可強制）`);
+  // ===== X：每個帳號一天一次，沒掃到或失敗的留到下一輪（--no-x 跳過；--x 不看間隔全部重掃） =====
+  if (args.x ?? !args.channel) {
+    stats.x = await collectX({ args, db, now, state, roster, seen, out, getBudget: () => budget, useBudget: () => budget-- });
   }
 
   // 舊候選（pendingPrev）可能沒有 isAgency 欄位：以 vtuberId 是否在名冊的企業勢內補上
@@ -297,7 +294,7 @@ async function collect(args, db, now) {
 // ===== collect：X =====
 /**
  * 掃 x_url 有值的 T1 VTuber 的 X 時間軸（fxtwitter，依序、間隔 1 秒），週表圖加進 out。
- * 一圈掃完記 state.xLapAt（每天一次的依據）；中途停（429、連續失敗、--x-limit）記 state.xCursor 下次續掃。
+ * 每個帳號各自記 state.xAccounts（上次成功／嘗試時間）；中途停也不影響已掃的，其餘下一輪補。
  */
 async function collectX({ args, db, now, state, roster, seen, out, getBudget, useBudget }) {
   // 每位 VTuber 一筆（掛在第一個 YouTube 頻道上），依 handle 排序
@@ -312,35 +309,43 @@ async function collectX({ args, db, now, state, roster, seen, out, getBudget, us
       if (handle) found.push({ ...byVtuber.get(r.id), handle });
     }
   }
-  // 游標鍵 xKey：企業勢 0:、個人勢 1: 加小寫 handle；排序與續掃同一套 code unit 比較（舊格式游標沒有前綴 → 從頭開始）
-  const people = sortXPeople(found);
-  const start = args.channel ? 0 : resumeXIndex(people, state.xCursor);
-  const slice = people.slice(start, start + Math.min(args.xLimit ?? Infinity, people.length - start));
-  log(`X：${people.length} 個帳號，從第 ${start + 1} 個開始，這輪 ${slice.length} 個`);
+  state.xAccounts ??= {};
+  const due = dueXPeople(found, state.xAccounts, { now, intervalMs: args.x || args.channel ? 0 : X_ACCOUNT_INTERVAL_MS });
+  const slice = due.slice(0, args.xLimit ?? Infinity);
+  log(`X：${found.length} 個帳號，到期 ${due.length} 個，這輪 ${slice.length} 個`);
 
   const xs = { accounts: 0, fail: 0, failReasons: {}, posts: 0, candidates: 0, imageFail: 0, capped: 0, stoppedBy: null };
   let consecutiveFail = 0;
-  let done = 0;
-  /** 最後一個成功的位置（被停下時游標退回這裡，連續失敗的那幾個下次重掃） */
-  let lastOk = 0;
-  for (const p of slice) {
-    if (done > 0) await sleep(X_REQUEST_GAP_MS);
+  // 失敗的帳號排到最後再試：fxtwitter 的 404／500 多半隔一會兒就好，排到最後等於自然間隔
+  const queue = slice.map((p) => ({ p, attempt: 1 }));
+  for (let i = 0; i < queue.length; i++) {
+    const { p, attempt } = queue[i];
+    if (i > 0) await sleep(X_REQUEST_GAP_MS);
+    if (i > 0 && i % 50 === 0 && !args.channel) saveState(state);
     const r = await fetchXTimeline(p.handle);
+    const account = (state.xAccounts[p.handle.toLowerCase()] ??= {});
+    account.triedAt = new Date().toISOString();
+    if (!r.ok && r.reason !== 'rate_limited' && attempt < X_ATTEMPTS_PER_ROUND) queue.push({ p, attempt: attempt + 1 });
+    if (r.ok) {
+      account.okAt = account.triedAt;
+      delete account.notFound;
+    } else if (r.reason === 'not_found' && attempt === X_ATTEMPTS_PER_ROUND) {
+      account.notFound = (account.notFound ?? 0) + 1;
+    }
     if (!r.ok) {
       xs.fail++;
       xs.failReasons[r.reason] = (xs.failReasons[r.reason] ?? 0) + 1;
+      if (r.reason === 'not_found') continue; // 只看單一帳號，不代表服務壞了
       consecutiveFail++;
       if (r.reason === 'rate_limited' || consecutiveFail >= CONSECUTIVE_FETCH_FAIL_STOP) {
         xs.stoppedBy = r.reason === 'rate_limited' ? 'rate_limited' : 'consecutive_fail';
         log(`X：${xs.stoppedBy === 'rate_limited' ? 'fxtwitter 回 429' : `連續 ${CONSECUTIVE_FETCH_FAIL_STOP} 個失敗（${r.reason}）`}，停止這一輪`);
         break;
       }
-      done++;
       continue;
     }
     consecutiveFail = 0;
     xs.accounts++;
-    lastOk = done + 1;
     const posts = parseXTimeline(r.json, p.handle);
     xs.posts += posts.length;
     const candidates = posts
@@ -382,21 +387,10 @@ async function collectX({ args, db, now, state, roster, seen, out, getBudget, us
       });
       log(`  候選 X ${p.name} @${p.handle} ${key} [${new Date(t.createdAt).toISOString().slice(0, 16)}] ${t.text.slice(0, 50).replace(/\n/g, ' ')}`);
     }
-    done++;
   }
 
-  if (!args.channel) {
-    const finished = !xs.stoppedBy && start + done >= people.length;
-    if (finished) {
-      state.xCursor = null;
-      state.xLapAt = new Date().toISOString();
-      log('X：掃完一圈');
-    } else {
-      // 被停下：退回最後一個成功的位置；--x-limit 正常用完則停在最後處理的位置
-      const upto = xs.stoppedBy ? lastOk : done;
-      if (upto > 0) state.xCursor = xKey(slice[upto - 1]);
-    }
-  }
+  if (!args.channel) saveState(state);
+  xs.remaining = dueXPeople(found, state.xAccounts, { now: Date.now(), intervalMs: X_ACCOUNT_INTERVAL_MS }).length;
   return xs;
 }
 
@@ -520,7 +514,7 @@ async function apply(args, db, now) {
       post_id: c.postId,
       channel_id: c.channelId,
       published_at: new Date(c.postDate).toISOString(),
-      text_excerpt: (c.text ?? '').slice(0, 300),
+      text_excerpt: sliceText(c.text, 300),
       image_url: c.imageUrl,
       status: 'error',
       confidence: null,

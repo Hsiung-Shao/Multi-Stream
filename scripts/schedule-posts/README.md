@@ -6,7 +6,7 @@
 ```
 x-handles 從 YouTube「關於」頁取本人填的 X 帳號 → fxtwitter 個人資料名稱對得上才寫 vtubers.x_url（只補空的）
           → 對不上的列進 work/x-handles-review.csv 人工看
-collect   YouTube：抓頻道貼文頁（零 API 配額）；X：每天一次抓 fxtwitter 時間軸（x_url 有值的 T1 VTuber）
+collect   YouTube：抓頻道貼文頁（零 API 配額）；X：每個帳號一天一次抓 fxtwitter 媒體分頁（x_url 有值的 T1 VTuber）
           → 有圖且文字含週表關鍵字的新貼文 → 下載圖到 work/images/ → 寫 work/candidates.json 與 work/INSTRUCTIONS.md
 （排程中的 Claude 讀 INSTRUCTIONS.md、用 Read 看每張圖、寫 work/results.json）
 apply     規則檢查 → 高信心直接寫 streams（source=community_post），低信心寫 vtuber_contributions（action=schedule）待審
@@ -21,7 +21,7 @@ Light 排程每 10 分鐘會把這些場次與待機室合併（待機室出現�
 
 ## 企業勢優先、今天以前、時間未定（2026-10-14）
 
-- 企業勢優先：名冊與候選都把企業勢（本人或父團屬 agency，或有效中的合作藝人關係）排在前面。游標改存 `0:<頻道ID>`（企業勢）／`1:<頻道ID>`（個人勢），X 游標同理（`0:|1:` 加小寫 handle）；舊格式游標會從頭開始，屬預期。`candidates.json` 排序為企業勢在前、同組依發文時間由舊到新。
+- 企業勢優先：名冊與候選都把企業勢（本人或父團屬 agency，或有效中的合作藝人關係）排在前面。游標改存 `0:<頻道ID>`（企業勢）／`1:<頻道ID>`（個人勢），舊格式游標會從頭開始，屬預期。`candidates.json` 排序為企業勢在前、同組依發文時間由舊到新。
 - `past_day`：日期早於今天（台北）的列一律剔除，不論有沒有時間，也不算可疑列；今天的列仍適用「已過 3 小時」的 `past`。
 - 時間未定（`streams.time_tbd`）：有日期、不是休息日、沒寫時間的列照收，`time=null`、`scheduled_start`＝台北當天 00:00，寫入時 `time_tbd=true`。同一天已有具體時間的列時，時間未定列剔除為 `duplicate`；同日兩個時間未定列只留第一個。
 - 時間未定過半送審：通過的列中時間未定超過一半（例 3 列中 2 列）時，不論信心多高都進待審（大量沒時間可能代表讀錯圖）；剛好一半或更少照舊依信心決定。
@@ -49,7 +49,7 @@ node scripts/schedule-posts/run.mjs collect --env local --channel UCswRX8mNNdn1f
 node scripts/schedule-posts/run.mjs x-handles --dry-run
 node scripts/schedule-posts/run.mjs x-handles --limit 200
 
-# 強制這輪也掃 X（預設每天一次），只掃 30 個帳號
+# 不看間隔重掃 X，只掃 30 個帳號
 node scripts/schedule-posts/run.mjs collect --limit 1 --x --x-limit 30
 ```
 
@@ -77,7 +77,7 @@ X 帳號比對規則（`lib/xhandles.mjs` 的 `nameMatches`）：X 帳號與站�
 - 連續 10 個頻道抓不到貼文頁 → 判定限流停止，游標停在連續成功的最後一處，下次續跑。
 - 寫入前的規則：日期落在發文日 −1～+10 天、時間合法、剔除休息日與已過 3 小時的列；整體信心 ≥ 0.75 且每列 ≥ 0.6 且剔除列不多於通過列才自動上線，否則待審。
 - 新週表取代舊週表，依**發文時間**：同一人、日期重疊、還沒開台的舊列，若來自較舊的貼文就改 `canceled`；若已有較新的貼文涵蓋同一段日期，這篇不寫（記 `error='superseded'`）。
-- X：fxtwitter 每次請求間隔 1 秒；429 或連續 10 個失敗就停並記游標（`state.json` 的 `xCursor`）；整圈掃完記 `xLapAt`，超過 20 小時才再掃。X 圖取 `?name=large`（orig 常有數 MB 會逾時）。
+- X：fxtwitter 每次請求間隔 1 秒；讀 `/2/profile/<帳號>/media`（`/statuses` 從 2026-12-11 起約九成回 500）。404 也不可靠：失敗的帳號排到這一輪最後再試，最多 3 次；連續 3 輪都 404 才改成一週查一次。429 或連續 10 個失敗（不含 404）就停。每個帳號的上次成功時間記在 `state.json` 的 `xAccounts`，超過 20 小時才重掃，沒掃到的下一輪自動補。X 圖取 `?name=large`（orig 常有數 MB 會逾時）。
 - x-handles：只補 `x_url` 空白的人；查過的記在 `state.json` 的 `xHandles.checked`，30 天內不重查（暫時性錯誤不記，下次重試）。
 - 待人工清單：`work/x-handles-review.csv` 只放這一輪；歷次都累積在 `work/x-handles-review-all.csv`（第一欄是日期）。CSV 會把 `= + - @` 開頭的外部字串加 `'`，避免 Excel 當公式執行。
 - YouTube 貼文只有相對時間（「2 天前」），推回的發文時間誤差可達一天。所以兩篇發文時間在 36 小時內、且有一邊是 YouTube 時，視為同一份週表：不取代，只補另一篇沒寫到的日期（`supersede` 的 `skipDates`；2026-10-08 515 的 X 週表曾因此被整篇略過、少了一場）。兩篇都是 X 時時間精確，照常新的取代舊的。

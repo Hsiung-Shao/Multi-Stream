@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { extractInitialData, imageBaseUrl, imageFullUrl, isScheduleCandidate, parsePostsHtml, POST_ID_RE, relativeToDate, SCHEDULE_KEYWORD_RE } from '../../scripts/schedule-posts/lib/posts.mjs';
-import { buildStreamRows, decide, postExternalId, reviewEntries, taipeiDate, taipeiToIso, validateScheduleEntries } from '../../scripts/schedule-posts/lib/rules.mjs';
+import { buildStreamRows, decide, postExternalId, reviewEntries, sliceText, taipeiDate, taipeiToIso, validateScheduleEntries } from '../../scripts/schedule-posts/lib/rules.mjs';
 import { buildInstructions, candidateSection, RESULT_SCHEMA } from '../../scripts/schedule-posts/lib/instructions.mjs';
 // buildReviewPayload 尚未實作：用命名空間呼叫，函式不存在時只讓 T27 以「不是函式」失敗
 import * as rules from '../../scripts/schedule-posts/lib/rules.mjs';
@@ -436,5 +436,15 @@ describe('env', () => {
     const env = loadEnv('local', { status: () => ({ API_URL: 'http://127.0.0.1:57321', SERVICE_ROLE_KEY: 'local-key' }) });
     expect(env).toMatchObject({ supabaseUrl: 'http://127.0.0.1:57321', serviceRoleKey: 'local-key' });
     expect(() => loadEnv('local', { status: () => ({ API_URL: 'https://wrpuhocqfpxqvypvqzjf.supabase.co', SERVICE_ROLE_KEY: 'k' }) })).toThrow(/本地/);
+  });
+});
+
+describe('截斷第三方文字', () => {
+  it('不會把 emoji 切成半個，寫進資料庫的文字一定合法', () => {
+    const cut = sliceText('a'.repeat(299) + '🐾🐾', 300);
+    expect(cut).toBe('a'.repeat(299) + '🐾');
+    expect(cut.isWellFormed()).toBe(true);
+    expect(sliceText('壞\ud83d字', 10)).toBe('壞字');
+    expect(sliceText(null, 5)).toBe('');
   });
 });

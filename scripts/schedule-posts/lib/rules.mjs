@@ -20,6 +20,14 @@ export const ENTRY_WINDOW_DAYS = { before: 1, after: 10 };
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
+/**
+ * 截斷第三方文字：依 Unicode 字元切，不會把 emoji 切成半個。
+ * String.slice 會留下單獨的 surrogate，PostgREST 回 HTTP 400、整篇寫不進去（2026-11-27～12-05 連續發生）；原文自帶的也一併去掉。
+ */
+export function sliceText(text, max) {
+  return Array.from(String(text ?? '').toWellFormed().replace(/\uFFFD/g, '')).slice(0, max).join('');
+}
+
 /** ms → 台北日期 YYYY-MM-DD */
 export function taipeiDate(ms) {
   return new Date(ms + TAIPEI_OFFSET_MS).toISOString().slice(0, 10);
@@ -90,12 +98,12 @@ export function validateScheduleEntries(parsed, { postDate, now }) {
       reject('past');
       continue;
     }
-    const title = typeof e.title === 'string' ? e.title.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) : '';
+    const title = typeof e.title === 'string' ? e.title.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim() : '';
     const row = {
       date,
       time: isTbd ? null : time,
       timeTbd: isTbd,
-      title,
+      title: sliceText(title, 120),
       platform: e.platform === 'twitch' ? 'twitch' : 'youtube',
       confidence: typeof e.confidence === 'number' ? Math.max(0, Math.min(1, e.confidence)) : 0,
       scheduledStart: iso,

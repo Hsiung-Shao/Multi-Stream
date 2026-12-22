@@ -50,19 +50,24 @@ export function resumeIndex(roster, cursor) {
   return i === -1 ? 0 : i;
 }
 
-/** X 名單游標鍵：企業勢 0:、個人勢 1: 加小寫 handle */
-export const xKey = (p) => `${p.isAgency ? 0 : 1}:${p.handle.toLowerCase()}`;
+/** 連續這麼多輪都 404 才當成帳號真的不在了，改成一週查一次（單次 404 不可靠，見 xposts.mjs） */
+const X_NOT_FOUND_ROUNDS = 3;
+const X_NOT_FOUND_RECHECK_MS = 7 * 86400e3;
 
-/** X 名單：企業勢在前，同組依小寫 handle（與 xKey 同一套 code unit 比較，續掃才不會漏人）；回傳新陣列 */
-export function sortXPeople(people) {
-  return [...people].sort((a, b) => cmp(xKey(a), xKey(b)));
-}
-
-/** X 名單從游標之後的第一個位置；null、舊格式、已過最後一個 → 0 */
-export function resumeXIndex(people, cursor) {
-  if (typeof cursor !== 'string' || !/^[01]:/.test(cursor)) return 0;
-  const i = people.findIndex((p) => cmp(xKey(p), cursor) > 0);
-  return i === -1 ? 0 : i;
+/**
+ * 這一輪要掃的 X 帳號：上次成功超過 intervalMs 的。最久沒「嘗試」的先掃（失敗的帳號排到後面，不會每輪都卡在同一批），
+ * 同樣沒掃過的企業勢在前。沒掃到或失敗的自動留到下一輪。
+ * @param {Record<string, { okAt?: string, triedAt?: string, notFound?: number }>} accounts state.xAccounts（鍵＝小寫 handle）
+ */
+export function dueXPeople(people, accounts, { now, intervalMs }) {
+  const stateOf = (p) => accounts[p.handle.toLowerCase()] ?? {};
+  const at = (iso) => (iso ? Date.parse(iso) : 0);
+  return people
+    .filter((p) => {
+      const s = stateOf(p);
+      return (s.notFound ?? 0) >= X_NOT_FOUND_ROUNDS ? now - at(s.triedAt) >= X_NOT_FOUND_RECHECK_MS : now - at(s.okAt) >= intervalMs;
+    })
+    .sort((a, b) => at(stateOf(a).triedAt) - at(stateOf(b).triedAt) || Number(!!b.isAgency) - Number(!!a.isAgency) || cmp(a.handle.toLowerCase(), b.handle.toLowerCase()));
 }
 
 /** 候選：企業勢在前，同組依發文時間由舊到新；回傳新陣列 */

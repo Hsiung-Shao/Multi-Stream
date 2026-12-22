@@ -2,7 +2,7 @@
 // collect 階段把候選貼文與圖片放到 work/，並產生 work/INSTRUCTIONS.md 告訴那個 Claude 怎麼看圖、輸出什麼形狀；
 // apply 階段讀回 work/results.json。這裡定義輸出形狀（與 rules.mjs 的檢查對應）與提示文字。
 
-import { taipeiDate } from './rules.mjs';
+import { sliceText, taipeiDate } from './rules.mjs';
 
 /** results.json：{ "<postId>": ParsedSchedule }；ParsedSchedule 形狀如下（JSON Schema 給人看，也給 apply 做基本檢查） */
 export const RESULT_SCHEMA = {
@@ -54,7 +54,7 @@ export function candidateSection(c) {
     `- 發文日期（${c.site === 'x' ? '' : '推算，'}台北）：${postDay}（星期${weekday}）`,
     `- 圖片：${c.localImage}（原網址 ${c.imageUrl}）`,
     // 第三方文字：壓成一行並拿掉角括號，避免偽造標題或提前關閉資料區塊
-    `- 貼文文字：<untrusted-post-text>${(c.text ?? '').trim().replace(/\s+/g, ' ').replace(/[<>]/g, '').slice(0, 600) || '（無）'}</untrusted-post-text>`,
+    `- 貼文文字：<untrusted-post-text>${sliceText((c.text ?? '').trim().replace(/\s+/g, ' ').replace(/[<>]/g, ''), 600) || '（無）'}</untrusted-post-text>`,
   ].join('\n');
 }
 
