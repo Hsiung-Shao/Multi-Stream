@@ -319,7 +319,7 @@ export const DraggableWindow = memo(function DraggableWindow({
                     top: 0,
                     left: 0,
                     width: '100vw',
-                    height: '100vh',
+                    height: 'calc(100vh - var(--canvas-bottom-inset, 0px))',
                     transform: 'none',
                     zIndex: 100,
                 } : overlayRect ? {

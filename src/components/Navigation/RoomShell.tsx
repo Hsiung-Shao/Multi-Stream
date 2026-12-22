@@ -176,8 +176,8 @@ export const RoomShell = () => {
                 onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) hideSoon(); }}
                 style={{ left: barCenter }}
                 className={cn(
-                    'pointer-events-auto fixed bottom-2.5 z-50 flex items-center gap-0.5 p-1 rounded-[14px] border border-white/10 bg-[#0f1119]/95 shadow-[0_-14px_40px_rgba(0,0,0,0.6)] transition-transform duration-200 max-w-[calc(100%-24px)] overflow-x-auto',
-                    barVisible ? '-translate-x-1/2 translate-y-0' : '-translate-x-1/2 translate-y-[140%]',
+                    'pointer-events-auto fixed bottom-2.5 z-50 flex items-center gap-0.5 p-1 rounded-[14px] border border-white/10 bg-[#0f1119]/95 transition-transform duration-200 max-w-[calc(100%-24px)] overflow-x-auto',
+                    barVisible ? '-translate-x-1/2 translate-y-0 shadow-[0_-14px_40px_rgba(0,0,0,0.6)]' : '-translate-x-1/2 translate-y-[140%]',
                 )}
             >
                 <BarButton primary onClick={() => setPaletteOpen(true)}>

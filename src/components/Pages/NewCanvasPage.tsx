@@ -136,11 +136,15 @@ export const NewCanvasPage = () => {
         />
     ), []);
 
+    // 房間模式的底部把手平常就看得到，會壓在播放器下緣；Kick 播放器不准被遮，所以讓出把手的高度（20px）
+    const hasKick = useStreamStore(s => s.streams.some(x => x.platform === 'kick'));
+    const bottomInset = hasKick && islandStyle === 'room' ? 20 : 0;
+
     return (
         <div className="w-full h-screen bg-black overflow-hidden relative">
             <SEO title={tx('seo:canvas.title')} description={tx('seo:canvas.description')} path={SEO_CANVAS.path} />
             {/* Canvas Layer */}
-            <div className="absolute inset-0 z-0">
+            <div className="absolute inset-x-0 top-0 z-0" style={{ bottom: bottomInset, '--canvas-bottom-inset': `${bottomInset}px` } as React.CSSProperties}>
                 {windows.length === 0 && <CanvasEmptyState />}
                 <SimpleCanvas
                     windows={windows}
@@ -148,6 +152,7 @@ export const NewCanvasPage = () => {
                     onWindowRemove={handleWindowRemove}
                     renderContent={renderContent}
                     onChatColumnResize={setChatColumnWidth}
+                    bottomInset={bottomInset}
                 />
             </div>
 
