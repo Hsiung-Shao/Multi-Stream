@@ -30,7 +30,7 @@ export const PERSON_ACTIVE_LIMIT = 100;
 export const PERSON_DEGRADED_CACHE_TTL_S = 30;
 const DAY_MS = 86_400_000;
 // D1 全球共用快取（lib/d1-cache.js）：存查詢回來的原始列，讀出時用當下時間重新整理。personQuery 的欄位改了要升版號
-export const PERSON_SHARED_ROW_KEY = 'person-row/v1/';
+export const PERSON_SHARED_ROW_KEY = 'person-row/v2/';
 export const PERSON_SHARED_RELATED_KEY = 'person-related/v1/';
 /** 沒有直播、近期沒有排程的人可以放多久 */
 export const PERSON_SHARED_IDLE_TTL_MS = 6 * 3_600_000;
@@ -46,7 +46,8 @@ export const PERSON_STALE_MAX_MS = DAY_MS;
 const PERSON_RELATED_STALE_MAX_MS = 7 * DAY_MS;
 const YT_CHANNEL_RE = /^UC[A-Za-z0-9_-]{22}$/;
 const TWITCH_LOGIN_RE = /^[A-Za-z0-9_]{3,25}$/;
-const STREAM_COLS = 'title,status,platform,external_id,scheduled_start,time_tbd,actual_start,actual_end,vod_id,vod_status';
+// platform_tbd 需要 migration 20261222022217 先套到目標庫（欄位不存在 PostgREST 回 400，個人頁會退回 SPA 殼）
+const STREAM_COLS = 'title,status,platform,external_id,scheduled_start,time_tbd,platform_tbd,actual_start,actual_end,vod_id,vod_status';
 
 /**
  * 預設查詢：anon key 走 PostgREST（vtubers 與 streams 本來就公開可讀，不需要 service_role）＋逾時。
@@ -126,6 +127,8 @@ function pickStream(s) {
     if (s.platform !== 'twitch' && typeof s.external_id === 'string' && !/^(post|sub):/.test(s.external_id)) out.video_id = s.external_id;
     // 時間未定：還沒開台（沒有 actual_start）時 start 只是存放用的台北 00:00，內文只寫日期
     if (s.time_tbd === true && !s.actual_start) out.tbd = true;
+    // 平台未定：platform 是佔位值，開台前不能寫出來
+    if (s.platform_tbd === true && s.status === 'scheduled') out.platformTbd = true;
     // VOD（只有 ended 且已查到）：內文的最近場次連到對應影片
     if (s.status === 'ended' && (s.vod_status === 'ok' || s.vod_status === 'missing')) {
         out.vod_status = s.vod_status;
@@ -156,7 +159,7 @@ export function largerAvatar(url) {
 /**
  * 個人頁 body 內文的文案。與 src/i18n/locales/{zh-TW,en}/schedule.ts 同 key 的值一致（測試鎖）：
  * schedule＝title、live＝person.live、upcoming＝person.upcoming、recent＝person.recent、
- * youtube／twitch＝person.openYouTube／person.openTwitch、summary＝person.seo.summary、timeTbd＝card.timeTbd。
+ * youtube／twitch＝person.openYouTube／person.openTwitch、summary＝person.seo.summary、timeTbd＝card.timeTbd、platformTbd＝card.platformTbd。
  * tz 只有 edge 用（前端依裝置時區顯示，不需要標）。
  */
 export const SCHEDULE_PERSON_BODY = {
@@ -169,6 +172,7 @@ export const SCHEDULE_PERSON_BODY = {
         twitch: 'Twitch 頻道',
         summary: '{{name}}：近 90 天開台 {{recent}} 次，接下來 7 天有 {{upcoming}} 場排程。',
         timeTbd: '時間未定',
+        platformTbd: '平台未定',
         tz: '時間為台北時間（UTC+8）',
         locale: 'zh-TW',
         related: { agency: '{{name}} 的其他成員', neighbors: '同時段常開台的 VTuber' },
@@ -183,6 +187,7 @@ export const SCHEDULE_PERSON_BODY = {
         twitch: 'Twitch channel',
         summary: '{{name}} — streams in the last 90 days: {{recent}}; scheduled in the next 7 days: {{upcoming}}.',
         timeTbd: 'Time TBD',
+        platformTbd: 'Platform TBD',
         tz: 'Times are in Taipei time (UTC+8)',
         locale: 'en-US',
         related: { agency: 'More from {{name}}', neighbors: 'VTubers who often stream at the same time' },
@@ -273,10 +278,11 @@ function streamItem(lang, s, person = null) {
     } else if (Number.isFinite(t)) {
         when = `<time datetime="${escapeHtml(new Date(t).toISOString())}">${escapeHtml((TIME_FMT[lang] ?? TIME_FMT.en).format(t))}</time> `;
     }
-    const platform = s.platform === 'twitch' ? 'Twitch' : 'YouTube';
-    const title = escapeHtml(s.title || platform);
+    const body = SCHEDULE_PERSON_BODY[lang] ?? SCHEDULE_PERSON_BODY.en;
+    const platform = s.platformTbd ? body.platformTbd : s.platform === 'twitch' ? 'Twitch' : 'YouTube';
+    const title = escapeHtml(s.title || (s.platformTbd ? body.schedule : platform));
     const href = person ? vodUrlFor(s, person) : null;
-    return `<li>${when}${href ? `<a href="${escapeHtml(href)}" rel="noopener" target="_blank">${title}</a>` : title}（${platform}）</li>`;
+    return `<li>${when}${href ? `<a href="${escapeHtml(href)}" rel="noopener" target="_blank">${title}</a>` : title}（${escapeHtml(platform)}）</li>`;
 }
 
 function streamSection(heading, items) {

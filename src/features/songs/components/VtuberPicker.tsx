@@ -6,12 +6,20 @@ import { useTranslation } from 'react-i18next';
 import { Search, X } from 'lucide-react';
 import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
+import { PAGE_PATHS } from '../../../config/routes';
+import { urlLangOf, withLang } from '../../../../functions/lib/locale.js';
 import { searchVtubers, useVtuberNames, type VtuberOption } from '../streamLookup';
 
 const UUID_RE = /^[0-9a-fA-F-]{36}$/;
 
-export function VtuberPicker({ value, onChange, id }: { value: string | null; onChange: (id: string | null) => void; id?: string }) {
-    const { t } = useTranslation('songs');
+export function VtuberPicker({ value, onChange, id, suggest = false }: {
+    value: string | null;
+    onChange: (id: string | null) => void;
+    id?: string;
+    /** 找不到時提供「推薦 VTuber」連結（社群投稿頁用；後台不需要） */
+    suggest?: boolean;
+}) {
+    const { t, i18n } = useTranslation('songs');
     const names = useVtuberNames(value ? [value] : []);
     const selected = value ? names.data?.get(value) : undefined;
     const [query, setQuery] = useState('');
@@ -24,11 +32,13 @@ export function VtuberPicker({ value, onChange, id }: { value: string | null; on
         if (!q) {
             setResults([]);
             setError(false);
+            setSearching(false);
             return;
         }
+        // 等待輸入停下來的這段也算搜尋中，否則會先閃一下「找不到」
+        setSearching(true);
         const ctrl = new AbortController();
         const timer = setTimeout(() => {
-            setSearching(true);
             searchVtubers(q, ctrl.signal)
                 .then((rows) => { setResults(rows); setError(false); })
                 .catch(() => { if (!ctrl.signal.aborted) setError(true); })
@@ -76,7 +86,20 @@ export function VtuberPicker({ value, onChange, id }: { value: string | null; on
                     ) : error ? (
                         <p className="px-2 py-1.5 text-[12px] text-destructive">{t('editor.vtuberSearchFailed')}</p>
                     ) : results.length === 0 ? (
-                        <p className="px-2 py-1.5 text-[12px] text-muted-foreground">{t('editor.vtuberNotFound')}</p>
+                        <p className="px-2 py-1.5 text-[12px] text-muted-foreground">
+                            {t('editor.vtuberNotFound')}
+                            {suggest && (
+                                // 開新分頁：同分頁離開會丟掉填到一半的投稿
+                                <a
+                                    href={`${withLang(urlLangOf(i18n.language), PAGE_PATHS.scheduleSubmit)}?name=${encodeURIComponent(query.trim())}`}
+                                    target="_blank"
+                                    rel="noopener nofollow"
+                                    className="ml-2 font-medium text-foreground underline underline-offset-4 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                >
+                                    {t('editor.vtuberSuggest', { name: query.trim() })}
+                                </a>
+                            )}
+                        </p>
                     ) : (
                         results.map((r) => (
                             <button

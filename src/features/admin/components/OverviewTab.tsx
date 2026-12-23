@@ -12,6 +12,7 @@ import { Skeleton } from '../../../components/ui/skeleton';
 import { useFeedbackStats } from '../hooks/useFeedbacks';
 import { TYPE_CONFIG, STATUS_CONFIG, STATUS_OPTIONS, areaLabel } from './feedbackConfig';
 import { BarList } from './BarList';
+import { SchedulePostsHealthCard } from './SchedulePostsHealthCard';
 import type { FeedbackFilter, FeedbackType } from '../types';
 import { CHART_COLORS, TOOLTIP_STYLE, AXIS_TICK } from './chartTheme';
 
@@ -77,6 +78,8 @@ export function OverviewTab({ onOpenFeedback }: { onOpenFeedback?: (filter: Part
                     loading={isLoading}
                 />
             </div>
+
+            <SchedulePostsHealthCard />
 
             {/* 近 30 日趨勢 */}
             <section className="rounded-xl border border-border bg-card p-4">

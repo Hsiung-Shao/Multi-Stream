@@ -19,12 +19,13 @@
 //     apiResponses：以「方法 路徑」（例 'POST /api/report'）為鍵，值是 { status?, body }，或 (url) => { status?, body }（函式也可回傳 Promise 來模擬伺服器慢）。
 //                   沒指定時，寫入一律回 403（tutorial_capture_readonly）。要「第一次失敗、第二次成功」就在函式裡用閉包計數。
 //     groups：假 Supabase 的 vtuber_groups 內容（陣列），或 'error'（讀取失敗）。沒指定時是空清單。
+//     restResponses：以資料表名為鍵，值是 (url) => ({ status?, body })，蓋掉假 Supabase 的 REST 預設回應；回傳 undefined 就照預設。
 //     onApiRequest：(method, url) => void，每個 /api 請求先通知它（用來記頁面打了哪些 API，不影響回應）。
 // 不會卡死：act／expect／check 進行中若跳出沒被預期的 prompt／alert／confirm（沒走 actTakingPrompt／waitForPrompt），
 //   harness 會關掉它並讓該步驟失敗（訊息含對話框類型與內容）；journey 超過 timeout 記為失敗，照樣寫 report.json，再跑下一條。
 // predicate 在頁面內執行，拿不到這個檔案的變數：要用的值一律經 args 傳入。
 
-import { fakeSession, FAKE_SESSION_KEY } from '../../../scripts/capture-tutorial-mocks.mjs';
+import { fakeSession, FAKE_SESSION_KEY, demoTbdSnapshot, TBD_DEMO } from '../../../scripts/capture-tutorial-mocks.mjs';
 
 const DEMO_CHANNEL = 'demo_channel';
 
@@ -408,6 +409,110 @@ const kickUncovered = () => {
     return { player: [p.left, p.top, p.right, p.bottom] };
 };
 
+// ---------------------------------------------------------------------------
+// 平台未定（openspec/.../specs/schedule-platform-undecided）：標籤 [Scenario: …] 對應 spec 的 Scenario
+// ---------------------------------------------------------------------------
+const TBD_LABEL = { 'zh-TW': '平台未定', en: 'Platform TBD' };
+const tbdLabel = (lang) => TBD_LABEL[lang] ?? TBD_LABEL.en;
+const boardRouteState = () => ({ apiResponses: { 'GET /api/schedule/snapshot': () => ({ body: demoTbdSnapshot() }) } });
+
+/** 頁面內：打開中的平台選單 */
+const menuItems = () => {
+    const items = [...document.querySelectorAll('[role=menu] [role=menuitem]')];
+    return items.length ? items.map((i) => i.innerText.trim()).join('／') : null;
+};
+const noHorizontalOverflow = () => {
+    const w = document.documentElement.clientWidth;
+    if (document.documentElement.scrollWidth > w) throw new Error(`scrollWidth=${document.documentElement.scrollWidth} w=${w}`);
+    return `寬 ${w}`;
+};
+/** 「平台未定」標籤沒有被 truncate 或欄寬切掉 */
+const tagsNotClipped = (l) => {
+    const tags = [...document.querySelectorAll('li span')].filter((s) => !s.children.length && s.innerText.replace(/\s+/g, ' ').trim() === l);
+    if (!tags.length) return null;
+    const cut = tags.filter((tag) => {
+        const box = tag.closest('button, a, label') ?? tag.parentElement;
+        return tag.getBoundingClientRect().right > box.getBoundingClientRect().right + 0.5 || tag.scrollWidth > tag.clientWidth + 1;
+    });
+    if (cut.length) throw new Error(`${cut.length} 個標籤被截掉`);
+    return `${tags.length} 個完整`;
+};
+/** 「開原站」走 window.open：新分頁不在 harness 裡，改記下要開的網址 */
+const recordWindowOpen = (page) => page.eval(() => { window.__opened = []; window.open = (u) => { window.__opened.push(u); return null; }; });
+const switchToDetailed = (ctx) => ctx.act('切到詳細檢視', () => ctx.page.clickEl(() => [...document.querySelectorAll('button[aria-pressed], [role=radio]')].find((b) => /^(詳細|Detailed)$/.test(b.innerText.trim()))));
+/** page.clickEl 的 finder 不能帶參數：這裡帶參數找元素、捲到畫面內再點 */
+const clickWith = async (page, finder, ...args) => {
+    const c = await page.eval(`(() => {
+        const el = (${finder.toString()})(...${JSON.stringify(args)});
+        if (!el) return null;
+        el.scrollIntoView({ block: 'center' });
+        const b = el.getBoundingClientRect();
+        return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
+    })()`);
+    if (!c) throw new Error(`找不到元素：${finder.toString().slice(0, 120)}（${JSON.stringify(args)}）`);
+    await page.click(c.x, c.y);
+};
+const clickRowTitle = (ctx, label, title) => ctx.act(label, () => clickWith(ctx.page, (t) => [...document.querySelectorAll('li button[title]')].find((b) => b.getAttribute('title').startsWith(t)), title));
+const clickMenuItem = (ctx, label, text) => ctx.act(label, () => clickWith(ctx.page, (t) => [...document.querySelectorAll('[role=menu] [role=menuitem]')].find((i) => i.innerText.trim() === t), text));
+
+// ---------------------------------------------------------------------------
+// 週表與歌回互相連結
+// ---------------------------------------------------------------------------
+
+const LINK_VTUBER = '00000000-0000-4000-8000-00000000d3e0';
+const LISTED_VIDEO = 'listedSong1';
+const missingId = (n) => `missingSng${n}`;
+const hoursFromNow = (h) => new Date(Date.now() + h * 3_600_000).toISOString();
+const linkRow = (id, over) => ({
+    id: `row-${id}`, platform: 'youtube', external_id: id, source: 'yt_waiting_room', status: 'ended', title: '【歌回】verify', category: null,
+    scheduled_start: null, time_tbd: false, actual_start: hoursFromNow(-30), actual_end: hoursFromNow(-28), merged_with: null, vod_id: null, vod_status: null, ...over,
+});
+const LINK_ENDED = () => [
+    ...[1, 2, 3, 4].map((n) => linkRow(missingId(n), { title: `【歌回】verify 還沒有時間軸的長標題場次 ${n} KARAOKE STREAM 晚安之前再唱一首`, actual_start: hoursFromNow(-24 * n - 3), actual_end: hoursFromNow(-24 * n) })),
+    linkRow(LISTED_VIDEO, { title: '【歌回】已有時間軸', actual_end: hoursFromNow(-120) }),
+    linkRow('chatStream1', { title: '雜談 !點歌 !discord', actual_end: hoursFromNow(-121) }),
+    linkRow('goneArchive', { title: '【歌回】存檔遺失', vod_status: 'missing', actual_end: hoursFromNow(-122) }),
+    linkRow('12345678901', { platform: 'twitch', source: 'twitch_live', title: '【歌回】Twitch', actual_end: hoursFromNow(-123) }),
+    linkRow('sub:abcde:1', { source: 'community_post', title: '【歌回】投稿場次', actual_end: hoursFromNow(-124) }),
+];
+const LINK_UPCOMING = () => [
+    linkRow('chatTomorrw', { status: 'scheduled', title: '明天雜談', scheduled_start: hoursFromNow(24), actual_start: null, actual_end: null }),
+    linkRow('singDayAftr', { status: 'scheduled', title: '【歌回】後天唱歌', scheduled_start: hoursFromNow(48), actual_start: null, actual_end: null }),
+];
+const LINK_LIVE = () => [linkRow('liveNowTest', { status: 'live', title: '直播測試標題', actual_start: hoursFromNow(-1), actual_end: null })];
+const linkCatalog = () => ({ body: [
+    { v: LISTED_VIDEO, t: '【歌回】已有時間軸', d: hoursFromNow(-122), vt: { i: LINK_VTUBER, n: 'Mira Demo', img: null }, s: [['aaaaaaa1', 10, 200, 'Song One', 'Artist One', 3, 1, null]] },
+    { songs: [[1, 'Song One', 'Artist One']] },
+] });
+/** 個人頁讀 streams 表；/songs 的 VTuber 頁讀 vtubers 內嵌 streams（select 帶 active:streams） */
+const linkState = ({ active = LINK_UPCOMING, ended = LINK_ENDED, catalog = linkCatalog, vtuberPageFails = false } = {}) => () => ({
+    apiResponses: { 'GET /api/songs/catalog': catalog },
+    restResponses: {
+        streams: (u) => ({ body: u.searchParams.get('status') === 'eq.ended' ? ended() : active() }),
+        vtubers: (u) => {
+            if (!u.searchParams.get('select')?.includes('active:streams')) return undefined;
+            return vtuberPageFails ? { status: 500, body: { message: 'verify' } } : { body: [{ slug: 'mira-demo', active: active(), recent: ended().filter((r) => r.platform === 'youtube') }] };
+        },
+    },
+});
+const recentState = () => ({
+    apiResponses: {
+        'GET /api/songs/catalog': linkCatalog,
+        'GET /api/schedule/snapshot': () => ({ body: {
+            version: 1, generated_at: new Date().toISOString(), heavy_refreshed_at: new Date().toISOString(),
+            channels: { [LINK_VTUBER]: { name: 'Mira Demo', nationality: 'TW', youtube: 'UCdemoTutorialChannel00', slug: 'mira-demo', group: '子午計畫' } },
+            live: [], upcoming: [],
+            recent: [missingId(1), LISTED_VIDEO].map((id, i) => ({ vtuber_id: LINK_VTUBER, platform: 'youtube', external_id: id, source: 'yt_waiting_room', status: 'ended', title: `【歌回】剛結束 ${id}`, actual_start: hoursFromNow(-4 - i), actual_end: hoursFromNow(-1 - i) })),
+        } }),
+    },
+});
+const noSideScroll = () => {
+    const w = document.documentElement.clientWidth;
+    const over = [...document.querySelectorAll('main *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.right > w + 1 && !e.closest('[data-radix-scroll-area-viewport], .overflow-x-auto, .overflow-hidden'); });
+    if (document.documentElement.scrollWidth > w || over.length) throw new Error(`scrollWidth=${document.documentElement.scrollWidth} w=${w} over=${over.slice(0, 3).map((e) => e.className).join(' | ')}`);
+    return `寬 ${w}`;
+};
+
 export const JOURNEYS = [
     {
         id: 'landing-to-canvas',
@@ -468,6 +573,165 @@ export const JOURNEYS = [
                 const text = f?.contentDocument?.body?.innerText ?? '';
                 return text.length > 20 ? text.slice(0, 60) : null;
             });
+        },
+    },
+    {
+        id: 'schedule-platform-tbd-board',
+        feature: 'schedule',
+        desc: '週表頁的平台未定場次：標籤與色點、兩個平台要選、只有一個直接開、Twitch 篩選',
+        routeState: boardRouteState,
+        async run(ctx) {
+            const { page, url, act, expect, lang } = ctx;
+            const label = tbdLabel(lang);
+            await act('開啟開台週表', () => page.goto(url('/schedule')));
+            await expect('[Scenario: 卡片不宣稱平台] 時段檢視：兩場未定寫「平台未定」且頭像沒有色點；一般場次有色點', (args) => {
+                const cell = (name, i) => [...document.querySelectorAll('li')].filter((li) => li.querySelector('[title]')?.getAttribute('title')?.startsWith(name))[i];
+                const both = cell(args.both, 0);
+                const tube = cell(args.tube, 0);
+                const regular = cell(args.tube, 1);
+                if (!both || !tube || !regular) return null;
+                const ok = [both, tube].every((li) => li.innerText.includes(args.label) && !li.querySelector('[data-platform-dot]'))
+                    && !regular.innerText.includes(args.label) && !!regular.querySelector('[data-platform-dot]');
+                return ok ? both.innerText.replace(/\s+/g, ' ') : null;
+            }, { args: [{ both: TBD_DEMO.both, tube: TBD_DEMO.tubeOnly, label }] });
+
+            await switchToDetailed(ctx);
+            await expect('[Scenario: 卡片不宣稱平台] 詳細檢視也一樣', (t, l) => {
+                const li = [...document.querySelectorAll('li')].find((x) => !x.querySelector('li') && x.querySelector('[role=checkbox]') && x.innerText.includes(t));
+                return li && li.innerText.includes(l) && !li.querySelector('[data-platform-dot]') ? li.innerText.replace(/\s+/g, ' ') : null;
+            }, { args: ['Board TBD both', label] });
+
+            await clickRowTitle(ctx, '[Scenario: 兩個平台都有] 點未定場次', 'Board TBD both');
+            await expect('[Scenario: 兩個平台都有] 出現 YouTube 與 Twitch 兩個選項', menuItems);
+            await expect('[Scenario: 兩個平台都有] 選之前沒有離開週表、沒有播放器', () => location.pathname.endsWith('/schedule') && !document.querySelector('iframe[src*="player.twitch.tv"]'));
+            await act('[Scenario: 兩個平台都有] 按 Esc 關掉選單', () => page.key('Escape', { keyCode: 27 }));
+            await act('[Scenario: 兩個平台都有] 按「開原站」小圖示', () => clickWith(page, (t) => [...document.querySelectorAll('li')].find((x) => !x.querySelector('li') && x.innerText.includes(t))?.querySelector('button[aria-label*="YouTube"]'), 'Board TBD both'));
+            await expect('[Scenario: 兩個平台都有] 開原站的兩個選項各連自己的頻道', (yt, tw) => {
+                const hrefs = [...document.querySelectorAll('[role=menu] a[role=menuitem]')].map((a) => a.href);
+                return hrefs.length === 2 && hrefs.some((h) => h.includes(yt)) && hrefs.some((h) => h.endsWith(`twitch.tv/${tw}`)) ? hrefs.join(' ') : null;
+            }, { args: [TBD_DEMO.youtube, TBD_DEMO.twitchLogin] });
+            await act('按 Esc 關掉選單', () => page.key('Escape', { keyCode: 27 }));
+
+            await recordWindowOpen(page);
+            await clickRowTitle(ctx, '[Scenario: 只有一個平台] 點只有 YouTube 的未定場次', 'Board TBD tube');
+            await expect('[Scenario: 只有一個平台] 直接開 YouTube 頻道，沒有跳選單', (yt) => {
+                if (document.querySelector('[role=menu]')) return null;
+                return window.__opened?.length === 1 && window.__opened[0].includes(yt) ? window.__opened[0] : null;
+            }, { args: [TBD_DEMO.youtubeOnly] });
+
+            await act('[Scenario: 篩選 Twitch] 平台篩選按「Twitch」', () => page.clickEl(() => [...document.querySelectorAll('[role=radiogroup] [role=radio], [role=radiogroup] button')].find((b) => b.innerText.trim() === 'Twitch')));
+            await expect('[Scenario: 篩選 Twitch] 有 Twitch 頻道的未定場次還在（仍標未定），沒有的不列', (args) => {
+                const text = document.querySelector('main')?.innerText ?? document.body.innerText;
+                return text.includes('Board TBD both') && text.includes(args.label) && !text.includes('Board TBD tube') && !text.includes('Board regular') ? true : null;
+            }, { args: [{ label }] });
+
+            await clickRowTitle(ctx, '[Scenario: 兩個平台都有] 再點一次未定場次', 'Board TBD both');
+            await clickMenuItem(ctx, '[Scenario: 兩個平台都有] 選「Twitch」', 'Twitch');
+            await expect('[Scenario: 兩個平台都有] 選了才加入畫布：出現該實況主的 Twitch 播放器', (ch) => [...document.querySelectorAll('iframe')].some((f) => f.src.includes('player.twitch.tv') && f.src.includes(`channel=${ch}`)), { args: [TBD_DEMO.twitchLogin] });
+        },
+    },
+    {
+        id: 'schedule-platform-tbd-mobile',
+        feature: 'schedule',
+        desc: '375px 寬：平台未定標籤與平台選單不造成橫向捲動，觸控尺寸下點得開',
+        viewport: { width: 375, height: 812 },
+        routeState: boardRouteState,
+        async run(ctx) {
+            const { page, url, act, expect, lang } = ctx;
+            const label = tbdLabel(lang);
+            await act('開啟開台週表', () => page.goto(url('/schedule')));
+            await expect('時段檢視看得到「平台未定」', (l) => [...document.querySelectorAll('li')].some((li) => li.innerText.includes(l)), { args: [label] });
+            await expect('時段檢視沒有橫向捲動', noHorizontalOverflow);
+            await expect('時段檢視的標籤整個看得到，沒有被截掉', tagsNotClipped, { args: [label] });
+            await clickRowTitle(ctx, '點兩個平台都有的那一格', TBD_DEMO.both);
+            await expect('出現平台選項', menuItems);
+            await clickMenuItem(ctx, '選「YouTube」', 'YouTube');
+            await expect('那一格變成已勾選，出現選取列', (n) => !!document.querySelector('[role=region] button') && [...document.querySelectorAll('li input[type=checkbox]')].some((c) => c.checked && c.closest('label')?.title.startsWith(n)), { args: [TBD_DEMO.both] });
+            await recordWindowOpen(page);
+            await act('按「在畫布同時觀看」（只勾了一場沒有影片網址的 YouTube）', () => page.clickEl(() => [...document.querySelectorAll('[role=region] button')].find((b) => /在畫布同時觀看|Watch/.test(b.innerText))));
+            await expect('改開 YouTube 頻道，而不是跳「沒有加入任何直播」', (yt) => (window.__opened?.[0]?.includes(yt) ? window.__opened[0] : null), { args: [TBD_DEMO.youtube] });
+            await switchToDetailed(ctx);
+            await expect('詳細檢視也看得到「平台未定」', (l) => [...document.querySelectorAll('li')].some((li) => li.innerText.includes(l)), { args: [label] });
+            await expect('詳細檢視沒有橫向捲動', noHorizontalOverflow);
+            await expect('詳細檢視的標籤整個看得到，沒有被截掉', tagsNotClipped, { args: [label] });
+            await clickRowTitle(ctx, '點未定場次的整列', 'Board TBD both');
+            await expect('選單兩個選項都在畫面內', () => {
+                const items = [...document.querySelectorAll('[role=menu] [role=menuitem]')];
+                const w = document.documentElement.clientWidth;
+                return items.length === 2 && items.every((i) => i.getBoundingClientRect().left >= 0 && i.getBoundingClientRect().right <= w) ? true : null;
+            });
+        },
+    },
+    {
+        id: 'schedule-platform-tbd-person',
+        feature: 'schedule',
+        desc: '個人週表頁與嵌入小工具寫「平台未定」；開台後併成一場 Twitch 直播、不列「也在 YouTube」',
+        routeState: () => ({ platformTbd: { twitch: 'demo_channel' } }),
+        async run(ctx) {
+            const { page, base, url, act, expect, lang, server, DEMO_SLUG } = ctx;
+            const label = tbdLabel(lang);
+            await act('開啟個人週表頁', () => page.goto(url(`/schedule/${DEMO_SLUG}`)));
+            await expect('[Scenario: 個人頁與嵌入小工具] 個人頁那一列寫「平台未定」、不寫 YouTube、沒有色點', (l) => {
+                const rows = [...document.querySelectorAll('li')].filter((li) => !li.querySelector('li') && li.querySelector('[role=checkbox]'));
+                const tbd = rows.filter((li) => li.innerText.includes(l));
+                return tbd.length === 1 && !tbd[0].innerText.includes('YouTube') && !tbd[0].querySelector('[data-platform-dot]') ? tbd[0].innerText.replace(/\s+/g, ' ') : null;
+            }, { args: [label] });
+            await expect('個人頁沒有橫向捲動', noHorizontalOverflow);
+            await act('開啟嵌入小工具', () => page.goto(`${base}/embed/schedule/${DEMO_SLUG}?lang=${lang === 'zh-TW' ? 'zh-TW' : 'en'}`)); // 嵌入端點沒有語言前綴，不能用 url()
+            await expect('[Scenario: 個人頁與嵌入小工具] 嵌入小工具第一場寫「平台未定」、不寫平台名', (l) => {
+                const li = document.querySelector('li');
+                return li && li.innerText.includes(l) && !/YouTube|Twitch/.test(li.innerText) ? li.innerText.replace(/\s+/g, ' ') : null;
+            }, { args: [label] });
+
+            server.platformTbd = { twitch: 'demo_channel', merged: true };
+            await act('[Scenario: 預告猜不到平台，實際開在 Twitch] 開台後重新開啟個人頁', () => page.goto(url(`/schedule/${DEMO_SLUG}`)));
+            await expect('[Scenario: 預告猜不到平台，實際開在 Twitch] 只有一場 Twitch 直播，沒有「也在 YouTube」', () => {
+                const text = document.body.innerText;
+                if (!text.includes('Now on Twitch')) return null;
+                return !/也在 YouTube|Also on YouTube/.test(text) ? true : null;
+            });
+        },
+    },
+    {
+        id: 'schedule-platform-tbd-canvas-home',
+        feature: 'schedule',
+        desc: '空畫布首頁「即將開台」的平台未定卡片寫「平台未定」，不掛 YouTube／Twitch 標籤',
+        routeState: () => ({ apiResponses: { 'GET /api/schedule/snapshot': () => ({ body: demoTbdSnapshot({ soon: true }) }) } }),
+        async run({ page, url, act, expect, lang }) {
+            await act('開啟空畫布', () => page.goto(url('/canvas')));
+            await expect('即將開台：未定卡片寫「平台未定」、沒有平台標籤；一般卡片有 YouTube 標籤', (l) => {
+                const card = (title) => [...document.querySelectorAll('a, div')].filter((e) => e.querySelector('.aspect-video') && e.innerText.includes(title)).pop();
+                const tbd = card('Board TBD both');
+                const regular = card('Board regular');
+                if (!tbd || !regular) return null;
+                return tbd.innerText.includes(l) && !/YouTube|Twitch/.test(tbd.innerText) && regular.innerText.includes('YouTube') ? tbd.innerText.replace(/\s+/g, ' ') : null;
+            }, { args: [tbdLabel(lang)] });
+        },
+    },
+    {
+        id: 'admin-schedule-health',
+        feature: 'schedule',
+        desc: '後台總覽的每日週表排程健康卡：異常列出原因、恢復後顯示正常、讀不到顯示未知',
+        lang: 'zh-TW',
+        storage: () => ({ [FAKE_SESSION_KEY]: JSON.stringify(fakeSession('zh-TW', { aal: 'aal2' })) }),
+        routeState: () => ({
+            apiResponses: { 'GET /api/admin/schedule-health': { body: { ok: true, health: { status: 'alert', last_finished_at: new Date(Date.now() - 40 * 3_600_000).toISOString(), problems: [{ code: 'stalled', detail: '超過 30 小時沒有跑完' }], sources: {} } } } },
+        }),
+        async run({ page, url, act, expect, server }) {
+            const respond = (health) => { server.apiResponses = { 'GET /api/admin/schedule-health': health ? { body: { ok: true, health } } : { status: 500, body: { ok: false } } }; };
+            const card = (word) => {
+                const s = document.querySelector('section[aria-label="每日週表排程"]');
+                return s && s.querySelector('[role=status]')?.innerText.trim() === word ? s.innerText.replace(/\s+/g, ' ') : null;
+            };
+            await act('開啟後台', () => page.goto(url('/admin')));
+            await expect('異常：紅燈與原因說明', card, { args: ['異常'] });
+            await expect('列出每個問題的說明', () => document.body.innerText.includes('超過 30 小時沒有跑完'));
+            respond({ status: 'ok', last_finished_at: new Date().toISOString(), problems: [], sources: {} });
+            await act('重新整理', () => page.goto(url('/admin')));
+            await expect('正常：綠燈與最後完成時間', card, { args: ['正常'] });
+            respond(null);
+            await act('重新整理（健康端點壞掉）', () => page.goto(url('/admin')));
+            await expect('讀不到：顯示未知，不是正常', card, { args: ['未知'] });
         },
     },
     {
@@ -1143,12 +1407,12 @@ export const JOURNEYS = [
             const { page, url, act, expect, check, sleep, DEMO_SLUG } = ctx;
             const NOTE = 'verify-secret-note';
             const CONTACT = 'verify-secret-contact';
-            const reportButton = () => [...document.querySelectorAll('main button')].find((b) => b.querySelector('.lucide-flag'));
+            const reportButton = () => [...document.querySelectorAll('[aria-labelledby=person-help] button')].find((b) => b.querySelector('.lucide-flag'));
             const firstReason = () => document.querySelector('#report-form fieldset label');
             const submitButton = () => document.querySelector('button[type=submit][form=report-form]');
 
             await act('[Scenario: 回報被伺服器拒絕] 開啟個人頁', () => page.goto(url(`/schedule/${DEMO_SLUG}`)));
-            await expect('[Scenario: 回報被伺服器拒絕] 個人頁有回報按鈕（旗子圖示）', () => !!document.querySelector('main button .lucide-flag'));
+            await expect('[Scenario: 回報被伺服器拒絕] 個人頁有回報按鈕（旗子圖示）', () => !!document.querySelector('[aria-labelledby=person-help] button .lucide-flag'));
             await act('[Scenario: 回報被伺服器拒絕] 按回報按鈕', () => page.clickEl(reportButton));
             await expect('[Scenario: 回報被伺服器拒絕] 回報對話框開啟，有原因可勾', () => (document.querySelectorAll('#report-form fieldset label').length > 1 ? document.querySelectorAll('#report-form fieldset label').length : null));
             await act('[Scenario: 回報被伺服器拒絕] 勾第一個原因（不需要補說明的那種）', () => page.clickEl(firstReason));
@@ -1244,7 +1508,8 @@ export const JOURNEYS = [
             });
             await expect('[Scenario: 投稿週表成功] 送出鈕可按', () => { const b = document.querySelector('button[type=submit][form=schedule-entries-form]'); return b && !b.disabled ? true : null; });
             await act('[Scenario: 投稿週表成功] 按送出（假後端回 ok）', () => page.clickEl(submitSchedule));
-            await expect('[Scenario: 投稿週表成功] 出現成功提示', toastObserved, { args: ['success'] });
+            await expect('[Scenario: 投稿週表成功] 對話框換成成功畫面', () => document.querySelector('[role=dialog] [role=status]')?.innerText.trim() || null);
+            await act('[Scenario: 投稿週表成功] 按「完成」', () => page.clickEl('[role=dialog] [role=status] button'));
             await expect('[Scenario: 投稿週表成功] 對話框關閉', () => (document.querySelector('[role=dialog]') ? null : true));
             await check('[Scenario: 投稿週表成功] contribute_submit 剛好一行，kind 是 schedule，沒有使用者填的內容', () => {
                 const lines = gaLines(page, 'contribute_submit');
@@ -1780,6 +2045,255 @@ export const JOURNEYS = [
                 if (document.documentElement.scrollWidth > w || over.length) throw new Error(`scrollWidth=${document.documentElement.scrollWidth} w=${w} over=${over.length}`);
                 return `寬 ${w}`;
             });
+        },
+    },
+    {
+        id: 'link-person-missing',
+        feature: 'schedule-songs',
+        desc: '個人頁：沒有時間軸的歌回顯示「補時間軸」並帶入影片；已有的顯示歌單；不適用的不顯示；補資料區塊與清單',
+        routeState: linkState(),
+        async run(ctx) {
+            const { page, url, act, expect, DEMO_SLUG } = ctx;
+            await act('[Scenario: 個人頁的補資料區塊] 開啟個人頁', () => page.goto(url(`/schedule/${DEMO_SLUG}`)));
+            await expect('[Scenario: 個人頁的補資料區塊] 三個入口與生效方式', () => {
+                const rows = [...document.querySelectorAll('[aria-labelledby=person-help] :is(a, button)')].map((e) => e.innerText.trim().split('\n').filter(Boolean));
+                return rows.length === 3 && rows.every((r) => r.length === 2) ? rows : null;
+            });
+            await expect('[Scenario: 結束的歌回沒有時間軸／不適用的場次] 只有 4 場顯示「補時間軸」', () => {
+                const ids = [...document.querySelectorAll('main a[href*="/songs/submit?v="]')].filter((a) => !a.closest('[data-missing-timelines]')).map((a) => new URL(a.href).searchParams.get('v'));
+                const all = ['雜談 !點歌', '存檔遺失', 'Twitch', '投稿場次'].every((x) => document.querySelector('main').innerText.includes(x));
+                return all && ids.join() === 'missingSng1,missingSng2,missingSng3,missingSng4' ? ids : null;
+            });
+            await expect('[Scenario: 已有時間軸] 只有一個「歌單」', () => {
+                const n = [...document.querySelectorAll('main a[href*="/songs?list="]')].filter((a) => !a.closest('[aria-labelledby=person-songs]')).length;
+                return n === 1 ? n : null;
+            });
+            await expect('[Scenario: 列出缺時間軸] 清單先列 3 場', () => {
+                const box = document.querySelector('[data-missing-timelines]');
+                return box?.querySelectorAll('li').length === 3 && box.innerText.includes('4') ? box.innerText.split('\n')[0] : null;
+            });
+            await act('[Scenario: 列出缺時間軸] 展開', async () => {
+                await page.eval(() => document.querySelector('[data-missing-timelines]').scrollIntoView({ block: 'center' }));
+                await page.clickEl('[data-missing-timelines] button');
+            });
+            await expect('[Scenario: 列出缺時間軸] 看得到第 4 場', () => (document.querySelectorAll('[data-missing-timelines] li').length === 4 ? 4 : null));
+            await act('[Scenario: 結束的歌回沒有時間軸] 點場次列的「補時間軸」', async () => {
+                await page.eval(() => document.querySelector('main a[href*="submit?v=missingSng1"]').scrollIntoView({ block: 'center' }));
+                await page.clickEl('main a[href*="submit?v=missingSng1"]');
+            });
+            await expect('[Scenario: 結束的歌回沒有時間軸] 投稿頁已帶入影片', () => (location.pathname.endsWith('/songs/submit') && document.getElementById('songs-submit-url')?.value.includes('missingSng1') ? document.getElementById('songs-submit-url').value : null));
+            await expect('[Scenario: 送出前看得到生效方式] 標示立即生效', () => document.querySelector('[data-submit-effect=instant]')?.innerText || null);
+        },
+    },
+    {
+        id: 'link-person-only-missing',
+        feature: 'schedule-songs',
+        desc: '個人頁：沒有已整理的歌回，仍列出 4 場缺時間軸的歌回',
+        routeState: linkState({ catalog: () => ({ body: [] }), ended: () => LINK_ENDED().slice(0, 4) }),
+        async run(ctx) {
+            const S = '[Scenario: 個人頁沒有歌單但有缺時間軸的歌回]';
+            await ctx.act(`${S} 開啟個人頁`, () => ctx.page.goto(ctx.url(`/schedule/${ctx.DEMO_SLUG}`)));
+            await ctx.expect(`${S} 歌回區有數量與前 3 場`, () => {
+                const box = document.querySelector('[aria-labelledby=person-songs] [data-missing-timelines]');
+                return box?.querySelectorAll('li').length === 3 ? box.innerText.split('\n')[0] : null;
+            });
+        },
+    },
+    {
+        id: 'link-person-empty',
+        feature: 'schedule-songs',
+        desc: '個人頁：沒有任何場次時「幫忙補資料」仍在',
+        routeState: linkState({ active: () => [], ended: () => [] }),
+        async run(ctx) {
+            const S = '[Scenario: 沒有場次的 VTuber]';
+            await ctx.act(`${S} 開啟個人頁`, () => ctx.page.goto(ctx.url(`/schedule/${ctx.DEMO_SLUG}`)));
+            await ctx.expect(`${S} 三個入口都在，沒有場次`, () => (document.querySelectorAll('[aria-labelledby=person-help] :is(a, button)').length === 3 && !document.querySelector('[aria-labelledby=person-recent]') ? true : null));
+        },
+    },
+    {
+        id: 'link-catalog-unavailable',
+        feature: 'schedule-songs',
+        desc: '歌回目錄讀不到：場次照常顯示，沒有「補時間軸」',
+        routeState: linkState({ catalog: () => ({ status: 500, body: { error: 'verify' } }) }),
+        async run(ctx) {
+            const S = '[Scenario: 歌回目錄讀不到]';
+            let calls = 0;
+            ctx.server.onApiRequest = (_, p) => { if (String(p).includes('songs/catalog')) calls += 1; };
+            await ctx.act(`${S} 開啟個人頁`, () => ctx.page.goto(ctx.url(`/schedule/${ctx.DEMO_SLUG}`)));
+            await ctx.expect(`${S} 場次出現`, () => document.querySelector('main').innerText.includes('存檔遺失') || null);
+            await ctx.check(`${S} 目錄請求已經失敗並重試過`, () => (calls >= 2 ? calls : null));
+            await ctx.sleep(500);
+            await ctx.expect(`${S} 沒有任何「補時間軸」`, () => (document.querySelectorAll('main a[href*="/songs/submit?v="]').length === 0 ? true : null));
+        },
+    },
+    {
+        id: 'link-schedule-recent',
+        feature: 'schedule-songs',
+        desc: '週表的「剛結束」：沒有時間軸的歌回顯示「補時間軸」',
+        routeState: recentState,
+        async run(ctx) {
+            const S = '[Scenario: 週表的剛結束也能補]';
+            await ctx.act(`${S} 開啟週表`, () => ctx.page.goto(ctx.url('/schedule')));
+            await ctx.expect(`${S} 一場「補時間軸」、一場「歌單」`, () => {
+                const add = [...document.querySelectorAll('main a[href*="/songs/submit?v="]')].map((a) => a.href.split('?')[1]);
+                const list = document.querySelectorAll('main a[href*="/songs?list="]').length;
+                return add.join() === 'v=missingSng1' && list === 1 ? add : null;
+            });
+        },
+    },
+    {
+        id: 'link-schedule-recent-mobile',
+        feature: 'schedule-songs',
+        desc: '375px 寬：「剛結束」有「補時間軸」時，名字與標題仍看得清楚（日文，文字最長）',
+        lang: 'ja',
+        viewport: { width: 375, height: 812 },
+        routeState: recentState,
+        async run(ctx) {
+            const S = '[Scenario: 週表的剛結束也能補]';
+            await ctx.act(`${S} 開啟週表`, () => ctx.page.goto(ctx.url('/schedule')));
+            await ctx.expect(`${S} 名字與標題寬度`, () => {
+                const row = document.querySelector('main a[href*="/songs/submit?v="]')?.closest('li');
+                if (!row) return null;
+                row.scrollIntoView({ block: 'center' });
+                const name = row.querySelector('a[href*="/schedule/mira-demo"]').getBoundingClientRect().width;
+                const title = row.querySelector('a[href*="watch?v="]').getBoundingClientRect().width;
+                if (name < 60 || title < 60) throw new Error(`name=${name} title=${title}`);
+                return { name, title };
+            });
+        },
+    },
+    {
+        id: 'link-schedule-recent-desktop',
+        feature: 'schedule-songs',
+        desc: '1440px 寬：「剛結束」有「補時間軸」時，名字與標題仍看得清楚（日文，文字最長）',
+        lang: 'ja',
+        routeState: recentState,
+        async run(ctx) {
+            const S = '[Scenario: 週表的剛結束也能補]';
+            await ctx.act(`${S} 開啟週表`, () => ctx.page.goto(ctx.url('/schedule')));
+            await ctx.expect(`${S} 名字與標題寬度`, () => {
+                const row = document.querySelector('main a[href*="/songs/submit?v="]')?.closest('li');
+                if (!row) return null;
+                row.scrollIntoView({ block: 'center' });
+                const name = row.querySelector('a[href*="/schedule/mira-demo"]').getBoundingClientRect().width;
+                const title = row.querySelector('a[href*="watch?v="]').getBoundingClientRect().width;
+                if (name < 60 || title < 60) throw new Error(`name=${name} title=${title}`);
+                return { name, title };
+            });
+        },
+    },
+    {
+        id: 'link-songs-vtuber',
+        feature: 'schedule-songs',
+        desc: '歌回頁：下一場歌回優先、連到個人週表、列出缺時間軸的場次；單場頁進 VTuber 頁與個人週表',
+        routeState: linkState(),
+        async run(ctx) {
+            const { page, url, act, expect } = ctx;
+            await act('[Scenario: 單場頁進個人週表] 開啟單場歌回頁', () => page.goto(url(`/songs?v=${LISTED_VIDEO}`)));
+            await expect('[Scenario: 單場頁進個人週表] 有「看開台週表」', () => { const a = document.querySelector('main a[href$="/schedule/mira-demo"]'); return a ? a.innerText.trim() : null; });
+            await act('[Scenario: 單場頁進個人週表] 點 VTuber 名字', () => page.clickEl(() => [...document.querySelectorAll('main h1 ~ * button, main h2 ~ * button')].find((b) => b.innerText.trim() === 'Mira Demo')));
+            await expect('[Scenario: 下一場歌回優先] VTuber 頁顯示後天的歌回，不是明天的雜談', () => {
+                const text = document.querySelector('[data-vtuber-schedule]')?.innerText;
+                if (text?.includes('明天雜談')) throw new Error(text);
+                return text?.includes('後天唱歌') ? text : null;
+            });
+            await act('[Scenario: 歌回頁列出缺時間軸的場次] 展開清單', () => page.clickEl('[data-missing-timelines] button'));
+            await expect('[Scenario: 歌回頁列出缺時間軸的場次] 4 場都連到帶入影片的投稿頁', () => {
+                const ids = [...document.querySelectorAll('[data-missing-timelines] a')].map((a) => new URL(a.href).searchParams.get('v'));
+                return ids.length === 4 ? ids : null;
+            });
+            await act('[Scenario: 下一場歌回優先] 點「看開台週表」', () => page.clickEl('[data-vtuber-schedule] a[href$="/schedule/mira-demo"]'));
+            await expect('[Scenario: 下一場歌回優先] 到了個人週表', () => (location.pathname.endsWith('/schedule/mira-demo') && document.querySelector('h1')?.innerText.trim() === 'Mira Demo' ? location.pathname : null));
+        },
+    },
+    {
+        id: 'link-songs-live',
+        feature: 'schedule-songs',
+        desc: '歌回頁：這位正在直播時顯示直播中',
+        routeState: linkState({ active: () => [...LINK_LIVE(), ...LINK_UPCOMING()] }),
+        async run(ctx) {
+            const S = '[Scenario: 正在直播]';
+            await ctx.act(`${S} 開啟 VTuber 頁`, () => ctx.page.goto(ctx.url(`/songs?vtuber=${LINK_VTUBER}`)));
+            await ctx.expect(`${S} 顯示直播中的標題`, () => { const text = document.querySelector('[data-vtuber-schedule]')?.innerText; return text?.includes('直播測試標題') ? text.split('\n')[0] : null; });
+        },
+    },
+    {
+        id: 'link-songs-schedule-unavailable',
+        feature: 'schedule-songs',
+        desc: '歌回頁：週表資料讀不到時沒有週表區塊，歌單照常',
+        routeState: linkState({ vtuberPageFails: true }),
+        async run(ctx) {
+            const S = '[Scenario: 週表資料讀不到]';
+            await ctx.act(`${S} 開啟 VTuber 頁`, () => ctx.page.goto(ctx.url(`/songs?vtuber=${LINK_VTUBER}`)));
+            await ctx.sleep(3000);
+            await ctx.expect(`${S} 沒有週表區塊與載入框，歌單還在`, () => {
+                const header = [...document.querySelectorAll('header')].find((h) => h.innerText.includes('Mira Demo') && h.nextElementSibling);
+                return header && !document.querySelector('[data-vtuber-schedule]') && !header.nextElementSibling.matches('[aria-hidden=true]') && document.querySelector('main').innerText.includes('Song One') ? true : null;
+            });
+        },
+    },
+    {
+        id: 'link-suggest-vtuber',
+        feature: 'schedule-songs',
+        desc: '找不到人：歌回投稿頁的推薦連結開新分頁並帶入名字，已填的內容還在；/songs 搜尋沒有結果時有兩個入口',
+        routeState: () => {
+            const state = linkState()();
+            state.apiResponses['GET /api/songs/timeline'] = { status: 404, body: { error: 'not_found' } };
+            state.restResponses.vtubers = () => ({ body: [] });
+            return state;
+        },
+        async run(ctx) {
+            const { page, url, act, expect, sibling } = ctx;
+            const S = '[Scenario: 投稿歌回時找不到 VTuber]';
+            await act(`${S} 開啟投稿頁並帶入影片`, () => page.goto(url('/songs/submit?v=missingSng1')));
+            await expect(`${S} 出現 VTuber 欄`, () => !!document.getElementById('songs-submit-vtuber'));
+            await act(`${S} 搜尋「新人小夜」`, async () => {
+                await page.eval(() => document.getElementById('songs-submit-vtuber').scrollIntoView({ block: 'center' }));
+                await page.clickEl('#songs-submit-vtuber');
+                await page.type('新人小夜');
+            });
+            await expect(`${S} 出現開新分頁的推薦連結`, () => { const a = document.querySelector('a[target=_blank][href*="/schedule/submit?name="]'); return a ? a.innerText.trim() : null; });
+            const href = await page.eval(() => document.querySelector('a[target=_blank][href*="/schedule/submit?name="]').href);
+            const b = await sibling();
+            await b.act(`${S} 在新分頁打開連結`, () => b.page.goto(href));
+            await b.expect(`${S} 推薦表單的名稱已填`, () => (document.getElementById('cf-name')?.value === '新人小夜' ? '新人小夜' : null));
+            await b.expect(`[Scenario: 送出前看得到生效方式] 標示審核後上架`, () => document.querySelector('[data-submit-effect=review]')?.innerText || null);
+            await expect(`${S} 原分頁填的影片與搜尋字還在`, () => (document.getElementById('songs-submit-url').value.includes('missingSng1') && document.getElementById('songs-submit-vtuber').value === '新人小夜' ? true : null));
+
+            const T = '[Scenario: 歌曲目錄搜尋沒有結果]';
+            await act(`${T} 開啟 /songs`, () => page.goto(url('/songs')));
+            await expect(`${T} 有搜尋框`, () => !!document.querySelector('[aria-labelledby=songs-catalog-h] input'));
+            await act(`${T} 搜尋沒有結果的字`, async () => {
+                await page.clickEl('[aria-labelledby=songs-catalog-h] input');
+                await page.type('zzzz沒有這個人');
+            });
+            await expect(`${T} 有推薦與補時間軸兩個入口`, () => {
+                const links = [...document.querySelectorAll('[aria-labelledby=songs-catalog-h] a')].map((a) => new URL(a.href).pathname);
+                return links.some((p) => p.endsWith('/schedule/submit')) && links.some((p) => p.endsWith('/songs/submit')) ? links : null;
+            });
+            await act(`${T} 點推薦 VTuber`, () => page.clickEl('[aria-labelledby=songs-catalog-h] a[href$="/schedule/submit"]'));
+            await expect(`${T} 推薦表單已填搜尋的字`, () => (document.getElementById('cf-name')?.value === 'zzzz沒有這個人' ? 'zzzz沒有這個人' : null));
+        },
+    },
+    {
+        id: 'link-mobile',
+        feature: 'schedule-songs',
+        desc: '375px 寬：個人頁、歌回 VTuber 頁、單場頁沒有橫向捲動',
+        viewport: { width: 375, height: 812 },
+        routeState: linkState(),
+        async run(ctx) {
+            const { page, url, act, expect } = ctx;
+            const S = '[手機寬度]';
+            for (const [name, path, ready] of [
+                ['個人頁', '/schedule/mira-demo', '[data-missing-timelines]'],
+                ['歌回 VTuber 頁', `/songs?vtuber=${LINK_VTUBER}`, '[data-vtuber-schedule]'],
+                ['單場頁', `/songs?v=${LISTED_VIDEO}`, 'main a[href$="/schedule/mira-demo"]'],
+            ]) {
+                await act(`${S} 開啟${name}`, () => page.goto(url(path)));
+                await expect(`${S} ${name}的新內容出現`, (sel) => !!document.querySelector(sel), { args: [ready] });
+                await act(`${S} ${name}捲到新內容`, () => page.eval((sel) => document.querySelector(sel).scrollIntoView({ block: 'center' }), ready));
+                await expect(`${S} ${name}沒有橫向捲動`, noSideScroll);
+            }
         },
     },
     // -----------------------------------------------------------------------

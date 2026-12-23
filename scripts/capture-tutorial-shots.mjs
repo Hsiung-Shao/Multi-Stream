@@ -531,7 +531,7 @@ SHOTS.push(
         async run({ page, url, slug }) {
             await page.goto(url(`/schedule/${slug}`));
             await ready(page, embedButton, 'person page', 600);
-            await page.clickEl(() => [...document.querySelectorAll('button')].find((b) => b.querySelector('svg[class*="flag"]')) ?? null);
+            await page.clickEl(() => [...document.querySelectorAll('[aria-labelledby=person-help] button')].find((b) => b.querySelector('svg[class*="flag"]')) ?? null);
             await ready(page, () => document.querySelector('[role=dialog] textarea'), 'report dialog', 900);
             return {};
         },

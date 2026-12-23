@@ -1,6 +1,33 @@
 // 由 snapshot 的精簡欄位推導觀看網址與縮圖（後端刻意不放這些可推導欄位，見 snapshot.ts 檔頭）。
 
-import type { ScheduleChannel, ScheduleStream } from './types';
+import type { ScheduleChannel, SchedulePlatform, ScheduleStream } from './types';
+
+/** 平台未定只在還沒開台時成立：開台（live／ended）後一律照 platform */
+export function isPlatformUndecided(s: Pick<ScheduleStream, 'platform_tbd' | 'status'>): boolean {
+    return s.platform_tbd === true && s.status === 'scheduled';
+}
+
+/** 這一場可以開哪些平台：已定的就是 platform；未定的是實況主登錄的頻道，兩個都有時要讓觀眾選 */
+export function platformOptions(s: Pick<ScheduleStream, 'platform' | 'platform_tbd' | 'status'>, ch: ScheduleChannel | undefined): SchedulePlatform[] {
+    if (!isPlatformUndecided(s)) return [s.platform];
+    const out: SchedulePlatform[] = [];
+    if (ch?.youtube) out.push('youtube');
+    if (ch?.twitch) out.push('twitch');
+    return out;
+}
+
+/** 觀眾（或唯一的頻道）決定平台之後的場次 */
+export function asPlatform(s: ScheduleStream, platform: SchedulePlatform): ScheduleStream {
+    const { platform_tbd: _undecided, ...rest } = s;
+    return { ...rest, platform };
+}
+
+/** 不用問觀眾就能決定平台的版本；兩個平台都有（或一個頻道都沒有）回 null */
+export function decidedStream(s: ScheduleStream, ch: ScheduleChannel | undefined): ScheduleStream | null {
+    if (!isPlatformUndecided(s)) return s;
+    const options = platformOptions(s, ch);
+    return options.length === 1 ? asPlatform(s, options[0]) : null;
+}
 
 /**
  * 沒有影片 ID 的場次：社群貼文週表圖解析（community_post）與使用者投稿（user_submission），
@@ -29,8 +56,10 @@ export function vodUrl(s: ScheduleStream, ch: ScheduleChannel | undefined): stri
     return ch?.twitch ? `https://www.twitch.tv/${ch.twitch}/videos` : null;
 }
 
-/** 在原平台觀看的網址（已結束的場次改為 VOD 規則） */
-export function watchUrl(s: ScheduleStream, ch: ScheduleChannel | undefined): string | null {
+/** 在原平台觀看的網址（已結束的場次改為 VOD 規則）；平台未定又要觀眾選時回 null */
+export function watchUrl(stream: ScheduleStream, ch: ScheduleChannel | undefined): string | null {
+    const s = decidedStream(stream, ch);
+    if (!s) return null;
     if (s.status === 'ended') return vodUrl(s, ch);
     if (s.platform === 'youtube') return isNonVideoStream(s) ? youtubeChannelLive(ch) : `https://www.youtube.com/watch?v=${s.external_id}`;
     return ch?.twitch ? `https://www.twitch.tv/${ch.twitch}` : null;
@@ -38,6 +67,7 @@ export function watchUrl(s: ScheduleStream, ch: ScheduleChannel | undefined): st
 
 /** 卡片縮圖（沒有影片的場次沒有縮圖，卡片退回頭像） */
 export function thumbnailUrl(s: ScheduleStream, ch: ScheduleChannel | undefined): string | null {
+    if (isPlatformUndecided(s)) return null;
     if (s.platform === 'youtube') return isNonVideoStream(s) ? null : `https://i.ytimg.com/vi/${s.external_id}/hqdefault.jpg`;
     return ch?.twitch ? `https://static-cdn.jtvnw.net/previews-ttv/live_user_${ch.twitch}-640x360.jpg` : null;
 }
@@ -54,7 +84,9 @@ export function largerAvatar(url: string): string {
  * 給 useStreamStore.addStream 的輸入：YouTube 用 watch 網址（addStream 不收頻道網址）、Twitch 用 login。
  * 拿不到（Twitch 沒有 login）就回 null，呼叫端略過。
  */
-export function canvasInput(s: ScheduleStream, ch: ScheduleChannel | undefined): string | null {
+export function canvasInput(stream: ScheduleStream, ch: ScheduleChannel | undefined): string | null {
+    const s = decidedStream(stream, ch);
+    if (!s) return null;
     if (s.platform === 'youtube') return isNonVideoStream(s) ? youtubeChannelLive(ch) : `https://www.youtube.com/watch?v=${s.external_id}`;
     return ch?.twitch ?? null;
 }

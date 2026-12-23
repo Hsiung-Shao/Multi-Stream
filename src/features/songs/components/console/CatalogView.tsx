@@ -9,6 +9,8 @@ import { useTranslation } from 'react-i18next';
 import { Search } from 'lucide-react';
 import { Button } from '../../../../components/ui/button';
 import { Input } from '../../../../components/ui/input';
+import { RouteLink } from '../../../../components/Navigation/RouteLink';
+import { setContributePrefill } from '../../../contribute/prefill';
 import { cn } from '../../../../components/ui/utils';
 import type { SongSegment, SongVideo } from '../../songsSource';
 import type { Playlist } from '../../store/usePlaylistStore';
@@ -20,6 +22,7 @@ import { AiSourceNotice } from './AiSourceNotice';
 import { CatalogPending } from './CatalogPending';
 
 const CATALOG_SORTS: CatalogSort[] = ['latest', 'popular'];
+const emptyLinkClass = 'rounded-sm font-medium text-foreground underline underline-offset-4 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 const KIND_FILTERS: KindFilter[] = ['all', 'stream', 'single'];
 
 export interface CatalogStatus {
@@ -57,6 +60,7 @@ export function CatalogView({
     onOpen: (video: SongVideo) => void;
 }) {
     const { t } = useTranslation('songs');
+    const { t: tSchedule } = useTranslation('schedule');
     const topRef = useRef<HTMLElement | null>(null);
     const setTop = (el: HTMLElement | null) => {
         topRef.current = el;
@@ -106,7 +110,22 @@ export function CatalogView({
         status.totalCount === 0 ? (
             <p className={emptyBox}>{t('catalog.empty')}</p>
         ) : videos.length === 0 ? (
-            <p className={emptyBox}>{t('catalog.noResults', { query: search?.deferredQuery.trim() ?? '' })}</p>
+            <div className={emptyBox}>
+                <p>{t('catalog.noResults', { query: search?.deferredQuery.trim() ?? '' })}</p>
+                <p className="mt-3 flex flex-wrap justify-center gap-x-5 gap-y-2">
+                    <RouteLink to="songsSubmit" className={emptyLinkClass}>{t('catalog.submitLink')}</RouteLink>
+                    <RouteLink
+                        to="scheduleSubmit"
+                        className={emptyLinkClass}
+                        onClick={(e) => {
+                            // 只有同分頁才預填：開新分頁時留著，會填進之後打開的投稿頁
+                            if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) setContributePrefill(search?.deferredQuery ?? '');
+                        }}
+                    >
+                        {tSchedule('contribute.entry')}
+                    </RouteLink>
+                </p>
+            </div>
         ) : shown.length === 0 ? (
             <p className={emptyBox}>{t('catalog.kind.none')}</p>
         ) : (

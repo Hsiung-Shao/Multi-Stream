@@ -7,7 +7,8 @@
 //   - 週表圖裡的頭像內嵌成 data URI：SVG 引用外部圖片會讓瀏覽器 canvas 被污染（tainted），產生器轉 PNG 會失敗。
 //   - 字型用觀看端系統字型；SVG 沒有自動換行，標題以「全形 2、半形 1」估寬截斷。
 // 資料形狀 subject：{ name, image: string|null, streams: { live: Stream[], upcoming: Stream[] } | null, pagePath }
-//   Stream = { title, platform: 'youtube'|'twitch', start: ISO|null, tbd?: true, member?: string }（member：團體嵌入列成員名）
+//   Stream = { title, platform: 'youtube'|'twitch', start: ISO|null, tbd?: true, platformTbd?: true, member?: string }（member：團體嵌入列成員名）
+//   platformTbd 時 platform 只是佔位值：一律寫「平台未定」，不上平台色
 import { escapeHtml, largerAvatar } from './schedule-person.js';
 
 /** SVG 是嚴格 XML：先去掉 XML 不允許的控制字元（一個標題就能讓整張圖解析失敗、PNG 下載 onerror），再做 HTML 逃脫 */
@@ -40,6 +41,7 @@ export const EMBED_TEXT = {
         upcoming: '接下來 {{days}} 天',
         none: '接下來 {{days}} 天沒有排程',
         timeTbd: '時間未定',
+        platformTbd: '平台未定',
         tz: '台北時間',
         more: '完整週表',
         powered: '開台週表由 MultiStream Hub 提供',
@@ -57,6 +59,7 @@ export const EMBED_TEXT = {
         upcoming: 'Next {{days}} days',
         none: 'No streams scheduled in the next {{days}} days',
         timeTbd: 'Time TBD',
+        platformTbd: 'Platform TBD',
         tz: 'Taipei time',
         more: 'Full schedule',
         powered: 'Stream schedule by MultiStream Hub',
@@ -71,6 +74,9 @@ export const EMBED_TEXT = {
 };
 const fill = (tpl, vars) => tpl.replace(/\{\{(\w+)\}\}/g, (_, k) => (k in vars ? String(vars[k]) : ''));
 const text = (lang) => EMBED_TEXT[lang] ?? EMBED_TEXT.en;
+const platformName = (s, t) => (s.platformTbd ? t.platformTbd : s.platform === 'twitch' ? 'Twitch' : 'YouTube');
+/** 沒有標題時用平台名頂替；平台未定就改用「開台週表」 */
+const titleOf = (s, t) => s.title || (s.platformTbd ? t.schedule : platformName(s, t));
 
 /** 查詢參數正規化：壞值一律退回預設，不回 400（嵌入碼手改錯了也要能顯示） */
 export function parseEmbedOptions(searchParams) {
@@ -198,12 +204,12 @@ function liveSince(s, t, now) {
 }
 
 function htmlItem(lang, s, t, live, now) {
-    const platform = s.platform === 'twitch' ? 'Twitch' : 'YouTube';
-    const pfClass = s.platform === 'twitch' ? 'pf tw' : 'pf yt';
+    const platform = escapeHtml(platformName(s, t));
+    const pfClass = s.platformTbd ? 'pf' : s.platform === 'twitch' ? 'pf tw' : 'pf yt';
     const member = s.member ? `<span class="member">${escapeHtml(s.member)}</span>` : '';
     const tbd = s.tbd ? ` <span class="pf">${escapeHtml(t.timeTbd)}</span>` : '';
     const cls = live ? ' class="live"' : s.tbd ? ' class="tbd"' : '';
-    return `<li${cls}>${whenCell(lang, s, t.tz)}<div>${member}<span class="title">${escapeHtml(s.title || platform)}</span>${tbd}<span class="${pfClass}">${platform}</span>${live ? liveSince(s, t, now) : ''}</div></li>`;
+    return `<li${cls}>${whenCell(lang, s, t.tz)}<div>${member}<span class="title">${escapeHtml(titleOf(s, t))}</span>${tbd}<span class="${pfClass}">${platform}</span>${live ? liveSince(s, t, now) : ''}</div></li>`;
 }
 
 /** 整份嵌入 HTML */
@@ -298,13 +304,13 @@ export function renderCardSvg(subject, { lang, theme, days }, avatar, now = Date
         const ts = x.start ? Date.parse(x.start) : NaN;
         const time = Number.isFinite(ts) ? (x.tbd ? t.timeTbd : TIME_FMT.format(ts)) : '—';
         const date = Number.isFinite(ts) ? (DATE_WD_FMT[lang] ?? DATE_WD_FMT.en).format(ts) : '';
-        const platform = x.platform === 'twitch' ? 'Twitch' : 'YouTube';
-        const title = x.member ? `${x.member}：${x.title || platform}` : x.title || platform;
+        const platform = platformName(x, t);
+        const title = x.member ? `${x.member}：${titleOf(x, t)}` : titleOf(x, t);
         p.push(`<rect x="48" y="${y}" width="1104" height="${rowH - 10}" rx="16" fill="${c.row}" stroke="${x.live ? c.live : c.line}" stroke-width="${x.live ? 3 : 1}"/>`);
         p.push(`<text x="72" y="${y + 36}" font-size="${x.tbd || x.live ? 22 : 30}" font-weight="700" fill="${x.live ? c.live : c.fg}">${escapeXml(x.live ? t.liveLabel : time)}</text>`);
         p.push(`<text x="72" y="${y + 58}" font-size="17" fill="${c.muted}">${escapeXml(date)}</text>`);
         p.push(`<text x="260" y="${y + 41}" font-size="26" fill="${c.fg}">${escapeXml(clip(title, CARD_TITLE_UNITS))}</text>`);
-        p.push(`<text x="1128" y="${y + 41}" font-size="18" fill="${c.muted}" text-anchor="end">${platform}</text>`);
+        p.push(`<text x="1128" y="${y + 41}" font-size="18" fill="${c.muted}" text-anchor="end">${escapeXml(platform)}</text>`);
         y += rowH;
     }
     if (more > 0) p.push(`<text x="72" y="${y + 24}" font-size="20" fill="${c.muted}">${escapeXml(fill(t.moreRows, { n: more }))}</text>`);

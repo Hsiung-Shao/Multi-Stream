@@ -7,15 +7,17 @@ import { cn } from '../../components/ui/utils';
 import { groupByDay, groupByHour, localDayKey, nowDividerIndex, pickDefaultDay } from './filters';
 import { formatClock } from './formatTime';
 import { SlotRow } from './ScheduleCard';
+import { timelineOf } from '../songs/lib/timelineStatus';
 import { DayBands } from './DayBands';
-import { streamKey, type ScheduleChannel, type ScheduleStream } from './types';
+import { platformOptions } from './streamLinks';
+import { streamKey, type ScheduleChannel, type SchedulePlatform, type ScheduleStream } from './types';
 
 interface DayTimelineProps {
     streams: ScheduleStream[];
     channels: Record<string, ScheduleChannel>;
     now: number;
     selected: ReadonlySet<string>;
-    onToggle: (s: ScheduleStream) => void;
+    onToggle: (s: ScheduleStream, platform?: SchedulePlatform) => void;
     onSelectMany: (list: ScheduleStream[]) => void;
     onDayChange?: (dayKey: string) => void;
     /** 名字是否連到個人週表頁（個人頁本身關掉） */
@@ -107,8 +109,9 @@ export function DayTimeline({ streams, channels, now, selected, onToggle, onSele
             ) : (
                 <ol className="relative">
                     {hours.map((h, i) => {
-                        const keys = h.streams.map(streamKey);
-                        const allSelected = keys.every((k) => selected.has(k));
+                        // 整批勾選沒辦法逐場問平台：兩個平台都有的未定場次要個別勾
+                        const bulk = h.streams.filter((s) => platformOptions(s, channels[s.vtuber_id]).length === 1);
+                        const allSelected = bulk.every((s) => selected.has(streamKey(s)));
                         const past = divider >= 0 && i < divider;
                         // 寬限內跨午夜留下的昨天場次：整點標「昨天」，免得「23:00」被看成今晚
                         // （只看「早於這一天」：超過 7 天併進最後一天的場次不是昨天）
@@ -125,13 +128,13 @@ export function DayTimeline({ streams, channels, now, selected, onToggle, onSele
                                         ) : (
                                             <div className="text-base font-bold tabular-nums leading-none text-foreground">{formatClock(h.hourIso, locale)}</div>
                                         )}
-                                        {h.streams.length > 1 && !allSelected && (
+                                        {bulk.length > 1 && !allSelected && (
                                             <button
                                                 type="button"
-                                                onClick={() => onSelectMany(h.streams)}
+                                                onClick={() => onSelectMany(bulk)}
                                                 className="mt-1.5 text-[11px] font-medium text-primary hover:underline focus-visible:underline focus-visible:outline-none"
                                             >
-                                                {t('selection.selectHourShort', { count: h.streams.length })}
+                                                {t('selection.selectHourShort', { count: bulk.length })}
                                             </button>
                                         )}
                                     </div>
@@ -147,7 +150,7 @@ export function DayTimeline({ streams, channels, now, selected, onToggle, onSele
                                                     selected={selected.has(streamKey(s))}
                                                     onToggle={onToggle}
                                                     personLinks={personLinks}
-                                                    songs={s.platform === 'youtube' ? songsByVideo?.get(s.external_id) ?? null : null}
+                                                    songs={timelineOf(s, songsByVideo)}
                                                 />
                                             ))}
                                         </ul>

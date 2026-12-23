@@ -12,7 +12,7 @@
 
 ## How to get to it (user POV)
 
-- 直接開 `/schedule/submit`，或在開台週表按「新增 VTuber」。
+- 直接開 `/schedule/submit`，或在開台週表按「推薦 VTuber」。
 - 後台：`/admin` →「投稿」。要管理者帳號而且已通過兩步驟驗證（aal2）。
 
 ## Driving it with verify.mjs

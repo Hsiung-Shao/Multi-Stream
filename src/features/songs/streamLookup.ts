@@ -13,10 +13,12 @@ export interface VtuberOption {
     id: string;
     name: string;
     img_url: string | null;
+    /** 個人週表頁 /schedule/<slug> */
+    slug: string | null;
 }
 
 const UUID_RE = /^[0-9a-fA-F-]{36}$/;
-const VTUBER_COLS = 'id,name,img_url';
+const VTUBER_COLS = 'id,name,img_url,slug';
 
 /** 依名稱模糊搜尋（PostgREST 的萬用字元與分隔符先拿掉，避免使用者輸入改到查詢語法） */
 export async function searchVtubers(query: string, signal?: AbortSignal): Promise<VtuberOption[]> {

@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useForm, Controller, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { AlertTriangle, CheckCircle2, ExternalLink, Loader2, Send } from 'lucide-react';
+import { AlertTriangle, ExternalLink, Loader2, Send } from 'lucide-react';
 import { Input } from '../../components/ui/input';
 import { Textarea } from '../../components/ui/textarea';
 import { Label } from '../../components/ui/label';
@@ -20,6 +20,7 @@ import { useChannelLookup } from './useChannelLookup';
 import { useGroups, type GroupsStatus } from './useGroups';
 import { matchGroup, type GroupInfo } from './groupMatch';
 import { ContributePreviewCard } from './ContributePreviewCard';
+import { SubmitDone } from './SubmitNotice';
 import { isHttpUrl } from './urlValidation';
 
 const NATIONALITIES = ['TW', 'HK', 'MY', 'JP', 'KR', 'OTHER'] as const;
@@ -215,27 +216,22 @@ export function ContributeForm({ initialName = '' }: { initialName?: string }) {
 
     if (done) {
         return (
-            <div role="status" className="mx-auto flex max-w-lg flex-col items-center gap-3 rounded-2xl border border-border px-6 py-14 text-center">
-                <CheckCircle2 className="size-10 text-emerald-500" aria-hidden="true" />
-                <h2 className="text-xl font-bold">{t('contribute.successTitle')}</h2>
-                <p className="text-sm text-muted-foreground">{t('contribute.successBody', { name: done })}</p>
-                <div className="mt-2 flex flex-wrap justify-center gap-2">
-                    <Button
-                        variant="outline"
-                        onClick={() => {
-                            reset(EMPTY);
-                            autoFilled.current = { name: '', avatarUrl: '' };
-                            setDone(null);
-                            setExisting(null);
-                        }}
-                    >
-                        {t('contribute.successAgain')}
-                    </Button>
-                    <Button asChild>
-                        <RouteLink to="schedule">{t('contribute.backToSchedule')}</RouteLink>
-                    </Button>
-                </div>
-            </div>
+            <SubmitDone title={t('contribute.successTitle')} body={t('contribute.successBody', { name: done })}>
+                <Button
+                    variant="outline"
+                    onClick={() => {
+                        reset(EMPTY);
+                        autoFilled.current = { name: '', avatarUrl: '' };
+                        setDone(null);
+                        setExisting(null);
+                    }}
+                >
+                    {t('contribute.successAgain')}
+                </Button>
+                <Button asChild>
+                    <RouteLink to="schedule">{t('contribute.backToSchedule')}</RouteLink>
+                </Button>
+            </SubmitDone>
         );
     }
 

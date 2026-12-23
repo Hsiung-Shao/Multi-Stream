@@ -1,6 +1,6 @@
 // 個人週表資料層：slug 檢查、查無此人、合併場次掛到主場次、7 天／30 天分段、連線設定來源
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { agencyOf, fetchPerson, resetPersonSourceCache, splitPersonStreams, type PersonStreamRow } from '../../../src/features/schedule/personSource';
+import { agencyOf, fetchPerson, fetchVtuberSchedule, resetPersonSourceCache, splitPersonStreams, type PersonStreamRow } from '../../../src/features/schedule/personSource';
 
 const NOW = Date.parse('2026-09-29T04:00:00Z');
 
@@ -147,5 +147,31 @@ describe('fetchPerson', () => {
     it('HTTP 錯誤丟出 SnapshotError（交給 TanStack Query 重試／顯示錯誤）', async () => {
         const fetchFn = vi.fn(async () => new Response('boom', { status: 500 }));
         await expect(fetchPerson('someone', { ...env, fetchFn })).rejects.toMatchObject({ name: 'SnapshotError', reason: 'http' });
+    });
+});
+
+describe('fetchVtuberSchedule', () => {
+    const run = async (body: unknown) => {
+        const urls: string[] = [];
+        const fetchFn = vi.fn(async (u: RequestInfo | URL) => { urls.push(String(u)); return jsonResponse(body); }) as unknown as typeof fetch;
+        const result = await fetchVtuberSchedule('v1', { now: NOW, fetchFn, envUrl: 'https://x.test', envAnonKey: 'k' });
+        return { result, urls };
+    };
+
+    it('一次查回個人頁網址與場次，切成接下來與最近', async () => {
+        const { result, urls } = await run([{
+            slug: 'taione',
+            active: [row({ id: 'soon', status: 'scheduled', scheduled_start: '2026-09-29T10:00:00Z' })],
+            recent: [row({ id: 'done', status: 'ended', actual_end: '2026-09-28T00:00:00Z' })],
+        }]);
+        expect(urls).toHaveLength(1);
+        expect(result?.slug).toBe('taione');
+        expect(result?.upcoming.map((s) => s.external_id)).toEqual(['soon']);
+        expect(result?.recent.map((s) => s.external_id)).toEqual(['done']);
+    });
+
+    it('查無此人或沒有個人頁 → null', async () => {
+        expect((await run([])).result).toBeNull();
+        expect((await run([{ slug: null, active: [], recent: [] }])).result).toBeNull();
     });
 });

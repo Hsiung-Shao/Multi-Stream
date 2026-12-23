@@ -19,6 +19,7 @@ function pickItem(it) {
         member: typeof it.member_name === 'string' ? it.member_name.slice(0, 120) : '',
     };
     if (it.time_tbd === true && !it.actual_start) s.tbd = true;
+    if (it.platform_tbd === true && it.status === 'scheduled') s.platformTbd = true;
     return s;
 }
 

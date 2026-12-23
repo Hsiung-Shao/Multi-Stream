@@ -55,6 +55,7 @@ import { PlayerBar } from '../../features/songs/components/console/PlayerBar';
 import { ShareNotice, type ShareNoticeState } from '../../features/songs/components/console/ShareNotice';
 
 const EMPTY_PLAYLISTS: Playlist[] = [];
+const EMPTY_VIDEOS: SongVideo[] = [];
 /**
  * 斷點與 Tailwind v4 的 lg（64rem）／xl（80rem）用同一種範圍語法：`width < 64rem` 與 CSS 的 `width >= 64rem` 剛好互補，
  * 小數寬度（例：1023.5、1279.3）也不會出現 JS 與 CSS 都不成立的 1px 空窗。查「窄螢幕」所以預渲染、hydration 首輪與 jsdom 都是桌機版。
@@ -532,6 +533,7 @@ export function SongsPage({ shareCodes = null, onShareConsumed }: SongsPageProps
                 onPlayAll={handlePlayAll}
                 onOpenVideo={handleOpenVideo}
                 collabs={profileCollabs}
+                catalogVideos={catalog?.videos ?? EMPTY_VIDEOS}
                 onOpenVtuber={handleSelectVtuber}
             />
         );
