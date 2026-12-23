@@ -969,7 +969,7 @@ export function InstructionsPage() {
                 {
                     id: 'how', heading: tx('embedGuide.how'), blocks: [
                         { type: 'steps', items: [tx('embedGuide.how.1'), tx('embedGuide.how.2'), tx('embedGuide.how.3'), tx('embedGuide.how.4')] },
-                        img('embed-person-entry.webp', 1072, 570, tx('img.embedPersonEntry.alt'), tx('img.embedPersonEntry.cap')),
+                        img('embed-person-entry.webp', 1072, 509, tx('img.embedPersonEntry.alt'), tx('img.embedPersonEntry.cap')),
                         img('embed-dialog.webp', 560, 874, tx('img.embedDialog.alt'), tx('img.embedDialog.cap')),
                     ],
                 },
