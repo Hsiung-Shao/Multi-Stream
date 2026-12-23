@@ -47,8 +47,8 @@
 單路靜音、全部靜音、快捷鍵、房間模式的焦點切換，以及手機版的總靜音，SHALL 讓 Kick 播放器變成對應的靜音或有聲狀態。Kick 沒有外部控制介面，系統 SHALL 以重新載入該路播放器達成；同一次操作 SHALL NOT 重新載入靜音狀態沒有改變的其他播放器，進入總靜音時例外：使用者可能在 Kick 播放器裡自己開了聲音而本站看不到，所以每一路 Kick 都 SHALL 重新載入成靜音。切換靜音 SHALL NOT 增加瀏覽器的上一頁紀錄。
 
 #### Scenario: 單路靜音
-- **WHEN** `demo_kick` 正在有聲播放，使用者在媒體控制按 `demo_kick` 的 M
-- **THEN** `demo_kick` 重新載入後以靜音播放，M 顯示為已靜音
+- **WHEN** `demo_kick` 正在有聲播放，使用者把滑鼠停在 `demo_kick` 的視窗上按 M
+- **THEN** `demo_kick` 重新載入後以靜音播放
 - **AND** 畫布上其他直播沒有重新載入
 
 #### Scenario: 全部靜音再解除
@@ -70,12 +70,20 @@
 - **AND** 按之後 `demo_kick` 以有聲播放
 
 ### Requirement: Kick 不提供本站的音量調整並說明原因
-媒體控制裡 Kick 那一路 SHALL NOT 顯示音量推桿、音量數字框或任何音量文字，SHALL 保留靜音、排序、重新整理與移除。每個 Kick 播放器下方 SHALL 一直顯示「音量請在 Kick 播放器調整」，不需要打開媒體控制，手機版也一樣；SHALL NOT 蓋住播放器。畫布上有 Kick 時，總音量旁 SHALL 說明總音量調不到 Kick，調到 0 才會靜音。調整總音量時，其他平台 SHALL 照原本的規則變化，Kick 播放器 SHALL NOT 重新載入；總音量調到 0 時 Kick SHALL 跟著靜音，從 0 調回時 SHALL 恢復有聲。
+媒體控制 SHALL NOT 列出 Kick 直播；路數、編號與左移右移 SHALL 只依列出來的直播計算。畫布上只有 Kick 時，媒體控制 SHALL 說明音量請在 Kick 播放器調整，SHALL NOT 顯示沒有串流。Kick 的重新載入與移除使用直播視窗自己的工具。每個 Kick 播放器下方 SHALL 一直顯示「音量請在 Kick 播放器調整」，不需要打開媒體控制，手機版也一樣；SHALL NOT 蓋住播放器。畫布上有 Kick 時，總音量旁 SHALL 說明總音量調不到 Kick，調到 0 才會靜音。調整總音量時，其他平台 SHALL 照原本的規則變化，Kick 播放器 SHALL NOT 重新載入；總音量調到 0 時 Kick SHALL 跟著靜音，從 0 調回時 SHALL 恢復有聲。
 
-#### Scenario: 媒體控制的 Kick 那一路
+#### Scenario: 媒體控制不列出 Kick
 - **WHEN** 畫布上有 `demo_kick` 與 `demo_channel`，使用者打開媒體控制
-- **THEN** `demo_channel` 有音量推桿與數字框
-- **AND** `demo_kick` 只有名稱與 M 鈕，沒有音量推桿、數字框與音量文字，M 鈕和 `demo_channel` 的在同一水平線上
+- **THEN** 媒體控制只列出 `demo_channel` 一路，有音量推桿、數字框與 M 鈕
+- **AND** 看不到 `demo_kick`
+
+#### Scenario: 兩路直播中間隔著 Kick 時排序
+- **WHEN** 畫布上依序是 `demo_channel`、`demo_kick`、`demo_other`，使用者在媒體控制選取 `demo_other` 按「左移」
+- **THEN** 媒體控制裡 `demo_other` 排到 `demo_channel` 前面
+
+#### Scenario: 畫布上只有 Kick
+- **WHEN** 畫布上只有 `demo_kick`，使用者打開媒體控制
+- **THEN** 媒體控制說明音量請在 Kick 播放器調整，沒有顯示「暫無串流」
 
 #### Scenario: 播放器下方的音量提示
 - **WHEN** 畫布上有 `demo_kick` 與 `demo_channel`，使用者沒有打開媒體控制
@@ -167,10 +175,10 @@ Kick 直播的聊天室視窗 SHALL 顯示該頻道的 Kick 聊天室，並提�
 - **AND** `demo_kick` 是另外一個分頁
 
 ### Requirement: 畫面上正確標示 Kick
-凡是列出畫布上直播並標示平台的地方（媒體控制、聊天室分頁與選單、布局縮圖、手機版觀看與聊天頁），Kick 直播 SHALL 使用 Kick 自己的標示色，SHALL NOT 顯示成 YouTube 或 Twitch。貼上不支援的網址時，錯誤訊息 SHALL 把 Kick 列在支援的平台裡。
+凡是列出畫布上直播並標示平台的地方（聊天室分頁與選單、布局縮圖、手機版觀看與聊天頁），Kick 直播 SHALL 使用 Kick 自己的標示色，SHALL NOT 顯示成 YouTube 或 Twitch。貼上不支援的網址時，錯誤訊息 SHALL 把 Kick 列在支援的平台裡。
 
 #### Scenario: 三個平台並列
-- **WHEN** 畫布上各有一個 Twitch、YouTube 與 Kick 直播，使用者打開媒體控制與布局清單
+- **WHEN** 畫布上各有一個 Twitch、YouTube 與 Kick 直播，使用者打開布局清單
 - **THEN** 三路的平台標示色各不相同
 
 #### Scenario: 不支援的網址

@@ -6,8 +6,8 @@
 
 - `kick-add` 貼 `kick.com/<頻道>`、`player.kick.com/<頻道>`（可省略 https、不分大小寫）加入；只打名稱仍是 Twitch；重新整理後可恢復。
 - `kick-unsupported` 錄影、剪輯、站內功能頁顯示 Kick 專用訊息。
-- `kick-mute` 單路靜音、全部靜音、總音量 0、第一次互動後開聲音；切換不增加上一頁紀錄。
-- `kick-volume` 媒體控制的 Kick 那一路只有名稱與 M 鈕，手機版沒有推桿；播放器下方與總音量旁一直有音量提示。
+- `kick-mute` 單路靜音（滑鼠停在視窗上按 M）、全部靜音、總音量 0、第一次互動後開聲音；切換不增加上一頁紀錄。
+- `kick-volume` 媒體控制不列出 Kick，只有 Kick 時改顯示說明；手機版沒有推桿；播放器下方與總音量旁一直有音量提示。
 - `kick-resize` 內部寬度至少 800px，窄的視窗等比例縮小。
 - `kick-uncovered` 本站的按鈕與文字不疊在播放器上（一般畫布、房間模式、放大）。
 - `kick-chat` 聊天室內嵌、另開視窗、共用聊天室與合併聊天室的分頁。
@@ -41,7 +41,7 @@ Preconditions:
 | 單路靜音、全部靜音再解除、在播放器裡開了聲音後全部靜音 | `kick-mute` |
 | 切換靜音後按上一頁 | `kick-mute-history` |
 | 從分享連結開啟且還沒有操作過頁面 | `kick-first-interaction` |
-| 媒體控制的 Kick 那一路、總音量旁的說明、調整總音量、總音量調到 0 再調回 | `kick-volume` |
+| 媒體控制不列出 Kick、兩路直播中間隔著 Kick 時排序、畫布上只有 Kick、總音量旁的說明、調整總音量、總音量調到 0 再調回 | `kick-volume` |
 | 手機版、手機版總音量調到 0 | `kick-mobile`（直向）、`kick-mobile-landscape`（橫向） |
 | 靜音的視窗拖小、視窗放大 | `kick-resize` |
 | 一般畫布、播放器下方的音量提示 | `kick-uncovered`、`kick-room` |

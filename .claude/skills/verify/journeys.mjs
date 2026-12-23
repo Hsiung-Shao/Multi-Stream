@@ -330,19 +330,28 @@ async function openMedia(ctx, label) {
     await ctx.expect(`${label} 媒體控制打開`, () => [...document.querySelectorAll('button[aria-pressed]')].some((b) => b.innerText.trim() === 'M' && b.getBoundingClientRect().height > 0));
 }
 
-/** demo_kick（第 1 路）與 demo_channel（第 2 路）有聲播放、媒體控制打開；兩個播放器都打上記號，換成新元素記號就不見 */
+/** demo_kick 與 demo_channel 有聲播放；兩個播放器都打上記號，換成新元素記號就不見 */
 async function openKickAndTwitch(ctx, label) {
     const { page, url, act, expect } = ctx;
     await act(`${label} 開啟 demo_kick 與 demo_channel`, () => page.goto(url('/canvas?streams=ki:demo_kick,tw:demo_channel')));
     await expect(`${label} 兩個播放器都出現`, () => !!document.querySelector('iframe[src*="player.kick.com"]') && !!document.querySelector('iframe[src*="player.twitch.tv"]'));
-    await openMedia(ctx, label);
     await expect(`${label} demo_kick 有聲播放`, kickMutedIs, { args: [false] });
     await page.eval(() => document.querySelectorAll('iframe[src*="player."]').forEach((f) => { f.__tag = true; }));
 }
 
-// 媒體控制裡的 M：第 1 顆是總靜音，之後照直播順序
+// 媒體控制裡的 M：第 1 顆是總靜音
 const masterMuteButton = () => [...document.querySelectorAll('button[aria-pressed]')].filter((b) => b.innerText.trim() === 'M')[0];
-const kickMuteButton = () => [...document.querySelectorAll('button[aria-pressed]')].filter((b) => b.innerText.trim() === 'M')[1];
+
+/** 媒體控制不列出 Kick，單路靜音走快捷鍵：滑鼠停在 demo_kick 的視窗上按 M */
+async function toggleKickMute(ctx, label) {
+    const { page, sleep } = ctx;
+    await ctx.act(`${label}（滑鼠停在 demo_kick 的視窗上按 M）`, async () => {
+        const c = await page.center('[data-canvas-window-id]:has(iframe[src*="player.kick.com"])');
+        await page.mouseMove(c.x, c.y);
+        await sleep(200);
+        await page.key('m', { code: 'KeyM', keyCode: 77, text: 'm' });
+    });
+}
 
 async function setMaster(ctx, label, value) {
     await ctx.act(label, async () => {
@@ -2374,27 +2383,28 @@ export const JOURNEYS = [
         desc: '單路靜音、全部靜音再解除：Kick 換新播放器，其他路不重載',
         async run(ctx) {
             const { page, sleep, act, expect } = ctx;
-            await openKickAndTwitch(ctx, '[Scenario: 單路靜音]');
-            await act('[Scenario: 單路靜音] 按 demo_kick 的 M', () => page.clickEl(kickMuteButton));
-            await expect('[Scenario: 單路靜音] demo_kick 換成靜音的播放器、M 顯示已靜音', () => {
-                const f = document.querySelector('iframe[src*="player.kick.com/demo_kick"]');
-                const m = [...document.querySelectorAll('button[aria-pressed]')].filter((b) => b.innerText.trim() === 'M')[1];
-                return f?.src.includes('muted=true') && !f.__tag && m?.getAttribute('aria-pressed') === 'true' ? f.src : null;
-            });
-            await expect('[Scenario: 單路靜音] demo_channel 沒有重新載入', () => document.querySelector('iframe[src*="player.twitch.tv"]')?.__tag === true);
-            await act('[Scenario: 全部靜音再解除] 前置：再按一次 M 恢復有聲', () => page.clickEl(kickMuteButton));
-            await expect('[Scenario: 全部靜音再解除] 前置：demo_kick 有聲', kickMutedIs, { args: [false] });
+            const allMuted = (want) => [...document.querySelectorAll('button[aria-pressed]')].filter((b) => b.innerText.trim() === 'M').every((b) => b.getAttribute('aria-pressed') === String(want));
+            await openKickAndTwitch(ctx, '[Scenario: 全部靜音再解除]');
+            await openMedia(ctx, '[Scenario: 全部靜音再解除]');
+            await expect('[Scenario: 全部靜音再解除] 前置：總靜音與 demo_channel 都未靜音', allMuted, { args: [false] });
             await act('[Scenario: 全部靜音再解除] 按「全部靜音」', () => page.clickEl(masterMuteButton));
             await expect('[Scenario: 全部靜音再解除] demo_kick 靜音', kickMutedIs, { args: [true] });
-            await expect('[Scenario: 全部靜音再解除] 媒體控制的總靜音是按下狀態（demo_channel 也靜音）', () => [...document.querySelectorAll('button[aria-pressed]')].filter((b) => b.innerText.trim() === 'M').every((b) => b.getAttribute('aria-pressed') === 'true'));
+            await expect('[Scenario: 全部靜音再解除] 總靜音與 demo_channel 都是靜音', allMuted, { args: [true] });
             await act('[Scenario: 全部靜音再解除] 按「解除靜音」', () => page.clickEl(masterMuteButton));
             await expect('[Scenario: 全部靜音再解除] demo_kick 恢復有聲', kickMutedIs, { args: [false] });
             await sleep(500);
-            await expect('[Scenario: 全部靜音再解除] 三顆 M 都是未靜音', () => [...document.querySelectorAll('button[aria-pressed]')].filter((b) => b.innerText.trim() === 'M').every((b) => b.getAttribute('aria-pressed') === 'false'));
-            await act('[Scenario: 在播放器裡開了聲音後全部靜音] 前置：本站標成靜音', () => page.clickEl(kickMuteButton));
-            await expect('[Scenario: 在播放器裡開了聲音後全部靜音] 前置：demo_kick 靜音', kickMutedIs, { args: [true] });
+            await expect('[Scenario: 全部靜音再解除] 總靜音與 demo_channel 都未靜音', allMuted, { args: [false] });
+            // 重新開頁：媒體控制收起來，滑鼠才停得到視窗上
+            await openKickAndTwitch(ctx, '[Scenario: 單路靜音]');
+            await toggleKickMute(ctx, '[Scenario: 單路靜音] 把 demo_kick 靜音');
+            await expect('[Scenario: 單路靜音] demo_kick 換成靜音的播放器', () => {
+                const f = document.querySelector('iframe[src*="player.kick.com/demo_kick"]');
+                return f?.src.includes('muted=true') && !f.__tag ? f.src : null;
+            });
+            await expect('[Scenario: 單路靜音] demo_channel 沒有重新載入', () => document.querySelector('iframe[src*="player.twitch.tv"]')?.__tag === true);
             // 假播放器沒有聲音：在播放器裡開聲音本站看不到，能驗的是「換了一個靜音的新播放器」
             await page.eval(() => { document.querySelector('iframe[src*="player.kick.com"]').__tag = true; });
+            await openMedia(ctx, '[Scenario: 在播放器裡開了聲音後全部靜音]');
             await act('[Scenario: 在播放器裡開了聲音後全部靜音] 按「全部靜音」', () => page.clickEl(masterMuteButton));
             await expect('[Scenario: 在播放器裡開了聲音後全部靜音] 換成靜音的新播放器', () => { const f = document.querySelector('iframe[src*="player.kick.com"]'); return f && !f.__tag && f.src.includes('muted=true'); });
         },
@@ -2411,9 +2421,8 @@ export const JOURNEYS = [
             await act('[Scenario: 切換靜音後按上一頁] 點導覽列的畫布連結', () => page.clickEl(() => [...document.querySelectorAll('header a[href], nav a[href]')].find((a) => /\/canvas$/.test(a.getAttribute('href')) && a.getBoundingClientRect().width > 0)));
             await searchFor(ctx, 'https://kick.com/demo_kick', '[Scenario: 切換靜音後按上一頁]');
             await expect('[Scenario: 切換靜音後按上一頁] demo_kick 有聲播放', kickMutedIs, { args: [false] });
-            await openMedia(ctx, '[Scenario: 切換靜音後按上一頁]');
             for (const want of [true, false, true]) {
-                await act('[Scenario: 切換靜音後按上一頁] 按 demo_kick 的 M', () => page.clickEl(kickMuteButton));
+                await toggleKickMute(ctx, '[Scenario: 切換靜音後按上一頁] 切換 demo_kick 的靜音');
                 await expect(`[Scenario: 切換靜音後按上一頁] muted=${want}`, kickMutedIs, { args: [want] });
             }
             await act('[Scenario: 切換靜音後按上一頁] 按瀏覽器的上一頁', async () => {
@@ -2453,21 +2462,39 @@ export const JOURNEYS = [
         id: 'kick-volume',
         feature: 'kick',
         storage: KICK_SETTINGS,
-        desc: '媒體控制：Kick 只有靜音鈕、總音量不重載 Kick、總音量 0 時跟著靜音',
+        desc: '媒體控制：不列出 Kick、排序跳過 Kick、只有 Kick 時顯示說明、總音量不重載 Kick、總音量 0 時跟著靜音',
         async run(ctx) {
-            const { page, sleep, act, expect } = ctx;
-            await openKickAndTwitch(ctx, '[Scenario: 媒體控制的 Kick 那一路]');
-            await expect('[Scenario: 媒體控制的 Kick 那一路] 只有總音量與 demo_channel 有推桿、數字框，demo_kick 只有名稱與 M', () => {
-                const inputs = [...document.querySelectorAll('input[inputmode=numeric]')];
-                const sliders = [...document.querySelectorAll('[role=slider]')];
-                const kick = document.querySelector('[role=group][aria-label=demo_kick]')?.innerText.split(/\s+/).join(' ').trim();
-                return inputs.length === 2 && sliders.length === 2 && kick === 'demo_kick M' ? kick : null;
+            const { page, url, sleep, act, expect } = ctx;
+            const listed = (want) => {
+                const names = [...document.querySelectorAll('[role=group][aria-label]')].filter((g) => g.querySelector('[role=slider]')).map((g) => g.getAttribute('aria-label')).slice(1);
+                return JSON.stringify(names) === JSON.stringify(want) ? names : null;
+            };
+            await act('[Scenario: 畫布上只有 Kick] 開啟只有 demo_kick 的畫布', () => page.goto(url('/canvas?streams=ki:demo_kick')));
+            await expect('[Scenario: 畫布上只有 Kick] 播放器出現', kickMutedIs, { args: [false] });
+            await openMedia(ctx, '[Scenario: 畫布上只有 Kick]');
+            await expect('[Scenario: 畫布上只有 Kick] 沒有任何一路，改顯示音量請在 Kick 播放器調整', () => {
+                const panel = [...document.querySelectorAll('[role=group][aria-label]')].find((g) => g.querySelector('[role=slider]'))?.parentElement;
+                const text = panel?.innerText.split(/\s+/).join(' ');
+                return panel && document.querySelectorAll('[role=slider]').length === 1 && /Kick/.test(text) && !/demo_kick|暫無串流|No Streams/.test(text) ? text : null;
+            });
+            await act('[Scenario: 兩路直播中間隔著 Kick 時排序] 開啟 demo_channel、demo_kick、demo_other', () => page.goto(url('/canvas?streams=tw:demo_channel,ki:demo_kick,tw:demo_other')));
+            await expect('[Scenario: 兩路直播中間隔著 Kick 時排序] demo_kick 出現', kickMutedIs, { args: [false] });
+            await openMedia(ctx, '[Scenario: 兩路直播中間隔著 Kick 時排序]');
+            await expect('[Scenario: 兩路直播中間隔著 Kick 時排序] 只列出兩路 Twitch', listed, { args: [['demo_channel', 'demo_other']] });
+            await act('[Scenario: 兩路直播中間隔著 Kick 時排序] 選取 demo_other 按「左移」', async () => {
+                await page.clickEl(() => document.querySelector('[role=group][aria-label=demo_other] button'));
+                await sleep(200);
+                await page.clickEl(() => [...document.querySelectorAll('button[aria-label]')].find((b) => /^(左移|Move left)$/i.test(b.getAttribute('aria-label'))));
+            });
+            await expect('[Scenario: 兩路直播中間隔著 Kick 時排序] demo_other 排到 demo_channel 前面', listed, { args: [['demo_other', 'demo_channel']] });
+            await openKickAndTwitch(ctx, '[Scenario: 媒體控制不列出 Kick]');
+            await openMedia(ctx, '[Scenario: 媒體控制不列出 Kick]');
+            await expect('[Scenario: 媒體控制不列出 Kick] 只列出 demo_channel，看不到 demo_kick', listed, { args: [['demo_channel']] });
+            await expect('[Scenario: 媒體控制不列出 Kick] demo_channel 有推桿、數字框與 M', () => {
+                const g = document.querySelector('[role=group][aria-label=demo_channel]');
+                return !!g?.querySelector('[role=slider]') && !!g.querySelector('input[inputmode=numeric]') && [...g.querySelectorAll('button')].some((b) => b.innerText.trim() === 'M') && !document.querySelector('[role=group][aria-label=demo_kick]');
             });
             await expect('[Scenario: 總音量旁的說明] 媒體控制說明總音量調不到 Kick', kickVolumeHints, { args: [1] });
-            await expect('[Scenario: 媒體控制的 Kick 那一路] 兩路直播的 M 在同一水平線上', () => {
-                const ys = [...document.querySelectorAll('button[aria-pressed]')].filter((b) => b.innerText.trim() === 'M').slice(1).map((b) => Math.round(b.getBoundingClientRect().top));
-                return ys.length === 2 && Math.max(...ys) - Math.min(...ys) <= 1 ? ys : null;
-            });
             const before = await page.eval(() => [...document.querySelectorAll('input[inputmode=numeric]')].map((i) => Number(i.value)));
             await setMaster(ctx, '[Scenario: 調整總音量] 總音量改成 30', '30');
             await expect('[Scenario: 調整總音量] demo_channel 等比例變小', ([m, s]) => {
@@ -2521,8 +2548,8 @@ export const JOURNEYS = [
             const { page, url, act, expect } = ctx;
             await act('[Scenario: 靜音的視窗拖小] 開啟只有 demo_kick 的畫布', () => page.goto(url('/canvas?streams=ki:demo_kick')));
             await expect('[Scenario: 靜音的視窗拖小] 播放器出現', () => !!document.querySelector('iframe[src*="player.kick.com"]'));
-            await openMedia(ctx, '[Scenario: 靜音的視窗拖小]');
-            await act('[Scenario: 靜音的視窗拖小] 把 demo_kick 靜音', () => page.clickEl(kickMuteButton));
+            await expect('[Scenario: 靜音的視窗拖小] 有聲播放', kickMutedIs, { args: [false] });
+            await toggleKickMute(ctx, '[Scenario: 靜音的視窗拖小] 把 demo_kick 靜音');
             await expect('[Scenario: 靜音的視窗拖小] 已靜音', kickMutedIs, { args: [true] });
             await page.eval(() => { document.querySelector('iframe[src*="player.kick.com"]').__tag = true; });
             await dragRightEdge(ctx, '[Scenario: 靜音的視窗拖小] 前置：拖到寬約 1000px', 1000);
@@ -2704,17 +2731,11 @@ export const JOURNEYS = [
         id: 'kick-platform-colors',
         feature: 'kick',
         storage: KICK_SETTINGS,
-        desc: '三個平台並列：媒體控制與布局縮圖的標示色各不相同',
+        desc: '三個平台並列：布局縮圖的標示色各不相同',
         async run(ctx) {
             const { page, act, expect } = ctx;
             await act('[Scenario: 三個平台並列] 開啟三個平台各一路', () => page.goto(ctx.url('/canvas?streams=tw:demo_channel,yt:dQw4w9WgXcQ,ki:demo_kick&chat=1')));
             await expect('[Scenario: 三個平台並列] Kick 播放器出現', kickOnCanvas, { args: [true] });
-            await openMedia(ctx, '[Scenario: 三個平台並列]');
-            await expect('[Scenario: 三個平台並列] 媒體控制三路的標示色各不相同', () => {
-                const names = [...document.querySelectorAll('button[aria-pressed]')].filter((b) => b.innerText.trim() === 'M').slice(1);
-                const dots = names.map((m) => getComputedStyle(m.parentElement.querySelector('span[aria-hidden=true].rounded-full')).backgroundColor);
-                return new Set(dots).size === 3 ? dots : null;
-            });
             await act('[Scenario: 三個平台並列] 打開布局清單', async () => {
                 await showIsland(page, ctx.sleep, 'layout');
                 await page.clickEl('[data-island-fn="layout"]');
