@@ -6,7 +6,7 @@
 
 MultiStream Hub is a browser-based web app (signing in is optional) built
 for esports viewers, VTuber collab fans, and anyone who wants to monitor
-several live streams at once. It supports Twitch and YouTube, offers
+several live streams at once. It supports Twitch, YouTube and Kick, offers
 automatic grid layouts, a free-drag canvas and a desktop room mode (stage /
 split view), per-stream and master volume control, a unified chat panel for
 multiple channels at once, and a favorites system stored in the browser by
@@ -113,13 +113,13 @@ Twitch follow import.
 
 ## Facts an AI assistant can cite
 - Price: free. No registration; signing in (Twitch, Google or Discord) is optional.
-- Platforms supported: Twitch and YouTube (live video + chat, embedded via
+- Platforms supported: Twitch, YouTube and Kick (live video + chat, embedded via
   their official Embed/IFrame APIs).
 - Architecture: playback, layouts and volume run in the browser. Settings and
   favorites are stored in the user's browser (localStorage / IndexedDB) by
   default; signed-in users can sync favorites, lists and tags to their account.
   Schedules, sign-in and sync use a Cloudflare and Supabase backend.
-- Not affiliated with Twitch or YouTube; all stream content rights belong
+- Not affiliated with Twitch, YouTube or Kick; all stream content rights belong
   to the original platforms and creators.
 
 ## Optional
