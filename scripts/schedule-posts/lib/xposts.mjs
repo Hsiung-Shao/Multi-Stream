@@ -6,7 +6,7 @@
 // 只收本人發的原創或自我串文；轉推、回覆別人的不收。
 // 第三方免費服務：X 服務條款不允許未授權爬取，fxtwitter 隨時可能失效或限流——失效時只影響 X 來源。
 
-import { POSTS_HEADERS, SCHEDULE_KEYWORD_RE } from './posts.mjs';
+import { POSTS_HEADERS, SCHEDULE_KEYWORD_RE, weekEnded } from './posts.mjs';
 import { sliceText } from './rules.mjs';
 
 export const X_ID_RE = /^\d{5,25}$/;
@@ -51,7 +51,7 @@ export function parseXTimeline(json, handle) {
 export function isXScheduleCandidate(post, now, { maxAgeDays }) {
   if (!post.images?.length) return false;
   if (now - post.createdAt > maxAgeDays * 86400e3 || post.createdAt > now + 3600e3) return false;
-  return SCHEDULE_KEYWORD_RE.test(post.text ?? '');
+  return SCHEDULE_KEYWORD_RE.test(post.text ?? '') && !weekEnded(post.text, post.createdAt, now);
 }
 
 /** 候選與 schedule_community_posts 用的貼文鍵（與 YouTube 的 Ugkx… 不會撞） */

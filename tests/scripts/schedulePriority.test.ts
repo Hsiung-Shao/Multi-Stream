@@ -100,7 +100,7 @@ describe('resumeIndex', () => {
 });
 
 describe('sortCandidates', () => {
-  it('T4 候選企業勢在前、同組依發文時間由舊到新', () => {
+  it('T4 候選企業勢在前、同組新貼文在前', () => {
     // 也確認回傳新陣列、不改原陣列
     const input = [
       { id: 'indieNew', isAgency: false, postDate: 4000 },
@@ -109,7 +109,7 @@ describe('sortCandidates', () => {
       { id: 'indieOld', isAgency: false, postDate: 500 },
     ];
     const out = sortCandidates(input);
-    expect(out.map((c) => c.id)).toEqual(['agencyOld', 'agencyNew', 'indieOld', 'indieNew']);
+    expect(out.map((c) => c.id)).toEqual(['agencyNew', 'agencyOld', 'indieNew', 'indieOld']);
     expect(out).not.toBe(input);
     expect(input[0].id).toBe('indieNew');
   });
