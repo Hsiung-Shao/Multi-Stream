@@ -136,11 +136,16 @@ Kick 視窗的工具列、名稱與操作提示 SHALL 放在播放器以外的�
 - **THEN** 停靠的把手看得到，沒有疊在播放器上
 
 ### Requirement: Kick 聊天室
-Kick 直播的聊天室視窗 SHALL 顯示該頻道的 Kick 聊天室，並提供「另開視窗」按鈕開啟同一個聊天室；按鈕的說明 SHALL 指出 Kick 要在新視窗才能發言。共用聊天室與房間模式的分頁 SHALL 把每個 Kick 頻道列為獨立分頁。合併聊天室 SHALL 維持只合併 Twitch。
+Kick 直播的聊天室視窗 SHALL 顯示該頻道的 Kick 聊天室，並提供「另開視窗」按鈕開啟同一個聊天室；按鈕的說明 SHALL 指出 Kick 要在新視窗才能發言。嵌入的 Kick 聊天室不能登入，所以聊天室下方 SHALL 一直顯示「發言請另開視窗」，SHALL NOT 蓋住聊天室；按它 SHALL 開啟同一個新視窗。共用聊天室與房間模式的分頁 SHALL 把每個 Kick 頻道列為獨立分頁。合併聊天室 SHALL 維持只合併 Twitch。
 
 #### Scenario: 另開視窗
 - **WHEN** 使用者按 `demo_kick` 聊天室的「另開視窗」
 - **THEN** 新視窗開啟 `demo_kick` 的 Kick 聊天室
+
+#### Scenario: 聊天室下方的發言提示
+- **WHEN** 畫布上有 `demo_kick` 的聊天室，使用者按聊天室下方的「發言請另開視窗」
+- **THEN** 新視窗開啟 `demo_kick` 的 Kick 聊天室
+- **AND** 提示沒有蓋住聊天室，Twitch 的聊天室沒有這個提示
 
 #### Scenario: 共用聊天室切換到 Kick
 - **WHEN** 畫布使用共用聊天室，有 `demo_channel` 與 `demo_kick`，使用者選 `demo_kick` 的分頁

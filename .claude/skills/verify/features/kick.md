@@ -49,7 +49,7 @@ Preconditions:
 | 邊緣停靠型動態島 | `kick-edge-dock` |
 | 房間模式、合併聊天室開著 | `kick-room` |
 | 房間模式的舞台是 Kick | `kick-room-stage` |
-| 另開視窗、共用聊天室切換到 Kick | `kick-chat` |
+| 另開視窗、聊天室下方的發言提示、共用聊天室切換到 Kick | `kick-chat` |
 | 三個平台並列 | `kick-platform-colors` |
 | 混合平台、只有 Kick | `kick-quick-save` |
 

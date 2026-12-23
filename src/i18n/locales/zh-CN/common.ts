@@ -41,6 +41,7 @@ const common = {
   'layout.chat_window': '聊天窗口',
   'chat.popout': '另开聊天窗口（无法发言时可用）',
   'chat.popout_kick': '另开聊天窗口（Kick 要在新窗口才能发言）',
+  'chat.kick_popout_hint': '发言请另开窗口',
   'layout.confirm_remove_window': '确定移除此窗口？',
   'layout.select_stream': '选择串流',
   'canvas.add_group': '新增空白组',

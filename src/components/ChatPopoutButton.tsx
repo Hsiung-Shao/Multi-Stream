@@ -26,6 +26,11 @@ function popoutUrl(platform: StreamPlatform, channelId: string, videoId: string 
     }
 }
 
+function openPopout(url: string) {
+    // noopener 防止開啟的第三方頁面透過 window.opener 反向操作本站
+    window.open(url, '_blank', 'noopener,noreferrer,width=420,height=640');
+}
+
 /**
  * 在新視窗開啟原生聊天室。
  *
@@ -44,8 +49,7 @@ export function ChatPopoutButton({ platform, channelId, videoId, className }: Ch
         const url = popoutUrl(platform, channelId, videoId);
         if (!url) return;
 
-        // noopener 防止開啟的第三方頁面透過 window.opener 反向操作本站
-        window.open(url, '_blank', 'noopener,noreferrer,width=420,height=640');
+        openPopout(url);
     }, [platform, channelId, videoId]);
 
     // YouTube 沒有 videoId 就無從組出聊天室網址（頻道未開台時會是這種狀態）
@@ -67,5 +71,23 @@ export function ChatPopoutButton({ platform, channelId, videoId, className }: Ch
         >
             <ExternalLink size={12} />
         </Button>
+    );
+}
+
+/**
+ * Kick 聊天室下方一直看得到的提示，整列可點。
+ * Kick 的登入 cookie 不允許跨網站使用，嵌入的聊天室一定不能發言，允許第三方 cookie 也沒用。
+ */
+export function KickChatHint({ channelId }: { channelId: string }) {
+    const { t } = useTranslation('common');
+    return (
+        <button
+            type="button"
+            onClick={() => openPopout(getKickChatUrl(channelId))}
+            className="nodrag flex min-h-7 w-full shrink-0 items-center justify-center gap-1.5 border-t border-white/10 bg-[#18181b] px-2 py-1 text-xs text-white/80 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-purple-400"
+        >
+            {t('chat.kick_popout_hint')}
+            <ExternalLink size={12} className="shrink-0" aria-hidden />
+        </button>
     );
 }

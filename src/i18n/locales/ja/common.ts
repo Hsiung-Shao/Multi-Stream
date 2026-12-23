@@ -41,6 +41,7 @@ const common = {
   'layout.chat_window': 'チャットウィンドウ',
   'chat.popout': 'チャットを別ウィンドウで開く（発言できない場合）',
   'chat.popout_kick': 'チャットを別ウィンドウで開く（Kick は別ウィンドウでのみ発言できます）',
+  'chat.kick_popout_hint': '発言は別ウィンドウで',
   'layout.confirm_remove_window': 'このウィンドウを削除しますか？',
   'layout.select_stream': 'ストリームを選択',
   'canvas.add_group': '空のグループを追加',

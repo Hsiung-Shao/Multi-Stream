@@ -2652,6 +2652,17 @@ export const JOURNEYS = [
             });
             await expect('[Scenario: 另開視窗] 開的是 demo_kick 的 Kick 聊天室', () => window.__opened.find((u) => u === 'https://kick.com/popout/demo_kick/chat') ?? null);
 
+            const S = '[Scenario: 聊天室下方的發言提示]';
+            await expect(`${S} 提示在 demo_kick 聊天室下方、沒有重疊；demo_channel 的聊天室沒有`, () => {
+                const hints = [...document.querySelectorAll('iframe[src*="kick.com/popout"] ~ button')];
+                const f = document.querySelector('iframe[src*="kick.com/popout"]').getBoundingClientRect();
+                const r = hints[0]?.getBoundingClientRect();
+                const total = [...document.querySelectorAll('button')].filter((b) => b.innerText.trim() === hints[0]?.innerText.trim()).length;
+                return hints.length === 1 && total === 1 && r.top >= f.bottom - 1 && r.bottom <= innerHeight ? hints[0].innerText.trim() : null;
+            });
+            await act(`${S} 按提示`, async () => { await page.eval(() => { window.__opened = []; }); await page.clickEl('iframe[src*="kick.com/popout"] ~ button'); });
+            await expect(`${S} 開的是 demo_kick 的 Kick 聊天室`, () => window.__opened.find((u) => u === 'https://kick.com/popout/demo_kick/chat') ?? null);
+
             await act('[Scenario: 共用聊天室切換到 Kick] 前置：從布局清單套用共用聊天室', async () => {
                 await showIsland(page, ctx.sleep, 'layout');
                 await page.clickEl('[data-island-fn="layout"]');

@@ -41,6 +41,7 @@ const common = {
   'layout.chat_window': 'Chat Window',
   'chat.popout': 'Open chat in a new window (use if you cannot send messages)',
   'chat.popout_kick': 'Open chat in a new window (you need the new window to send messages on Kick)',
+  'chat.kick_popout_hint': 'Open a new window to chat',
   'layout.confirm_remove_window': 'Remove this window?',
   'layout.select_stream': 'Select Stream',
   'canvas.add_group': 'Add Empty Group',

@@ -4,7 +4,7 @@ import { getKickChatUrl, getTwitchChatUrl, getYouTubeChatUrl } from '../utils/ch
 import type { StreamPlatform } from '../utils/platforms';
 import { Button } from './ui/button';
 import { RefreshCw } from 'lucide-react';
-import { ChatPopoutButton } from './ChatPopoutButton';
+import { ChatPopoutButton, KickChatHint } from './ChatPopoutButton';
 import { cn } from './ui/utils';
 
 interface StreamChatProps {
@@ -113,12 +113,14 @@ export function StreamChat({ platform, channelId, videoId, className, theme, sho
         );
     }
 
+    const isKick = platform === 'kick';
+    const framed = showToolbar || isKick;
     const iframe = (
         <iframe
             ref={iframeRef}
             key={`${loadKey}-${theme}`} // Force recreation on reload or theme change
             src={src}
-            className={showToolbar ? 'w-full flex-1 min-h-0 border-0' : `w-full h-full border-0 ${className || ''}`}
+            className={framed ? 'w-full flex-1 min-h-0 border-0' : `w-full h-full border-0 ${className || ''}`}
             title={`chat-${platform}-${channelId}`}
             // allow-forms：送出訊息需要表單提交
             // allow-storage-access-by-user-activation：讓 Twitch/YouTube 能透過 Storage Access API
@@ -127,14 +129,17 @@ export function StreamChat({ platform, channelId, videoId, className, theme, sho
         />
     );
 
-    if (!showToolbar) return iframe;
+    if (!framed) return iframe;
 
     return (
         <div className={cn('w-full h-full flex flex-col bg-black', className)}>
-            <div className="flex h-7 shrink-0 items-center justify-end gap-1 border-b border-white/10 bg-black/80 px-1">
-                <ChatPopoutButton platform={platform} channelId={channelId} videoId={videoId} />
-            </div>
+            {showToolbar && (
+                <div className="flex h-7 shrink-0 items-center justify-end gap-1 border-b border-white/10 bg-black/80 px-1">
+                    <ChatPopoutButton platform={platform} channelId={channelId} videoId={videoId} />
+                </div>
+            )}
             {iframe}
+            {isKick && <KickChatHint channelId={channelId} />}
         </div>
     );
 }

@@ -41,6 +41,7 @@ const common = {
   'layout.chat_window': '채팅 창',
   'chat.popout': '채팅을 새 창에서 열기 (메시지를 보낼 수 없을 때)',
   'chat.popout_kick': '채팅을 새 창에서 열기 (Kick은 새 창에서만 메시지를 보낼 수 있습니다)',
+  'chat.kick_popout_hint': '채팅은 새 창에서 입력하세요',
   'layout.confirm_remove_window': '이 창을 제거하시겠습니까?',
   'layout.select_stream': '스트림 선택',
   'canvas.add_group': '빈 그룹 추가',
