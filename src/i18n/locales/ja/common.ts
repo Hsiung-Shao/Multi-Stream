@@ -676,6 +676,8 @@ const common = {
   'media.mute_stream': 'ミュート',
   'media.unmute_stream': 'ミュート解除',
   'media.volume_in_player': '音量はプレーヤーで調整してください',
+  'media.kick_volume_hint': '音量は Kick のプレーヤーで調整',
+  'media.kick_master_hint': 'マスターボリュームは Kick に効きません（0 でミュート）',
   'media.stream_fallback_name': '配信 #{{id}}',
   'chat.not_configured': 'このウィンドウにはチャットが設定されていません',
   'common.got_it': 'わかりました',

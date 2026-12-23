@@ -674,6 +674,8 @@ const common = {
   'media.mute_stream': 'Mute',
   'media.unmute_stream': 'Unmute',
   'media.volume_in_player': 'Adjust volume in the player',
+  'media.kick_volume_hint': 'Adjust volume in the Kick player',
+  'media.kick_master_hint': "Master volume doesn't change Kick (0 mutes it)",
   'media.stream_fallback_name': 'Stream #{{id}}',
   'chat.not_configured': 'No chat for this window',
   'common.got_it': 'Got it',

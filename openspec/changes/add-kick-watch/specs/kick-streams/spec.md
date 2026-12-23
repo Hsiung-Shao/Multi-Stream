@@ -70,12 +70,21 @@
 - **AND** 按之後 `demo_kick` 以有聲播放
 
 ### Requirement: Kick 不提供本站的音量調整並說明原因
-媒體控制裡 Kick 那一路 SHALL NOT 顯示音量推桿與音量數字框，SHALL 顯示音量要在播放器裡調整的說明，並保留靜音、排序、重新整理與移除。手機版的 Kick 直播 SHALL 顯示同樣的說明。調整總音量時，其他平台 SHALL 照原本的規則變化，Kick 播放器 SHALL NOT 重新載入；總音量調到 0 時 Kick SHALL 跟著靜音，從 0 調回時 SHALL 恢復有聲。
+媒體控制裡 Kick 那一路 SHALL NOT 顯示音量推桿與音量數字框，SHALL 顯示音量要在播放器裡調整的說明，並保留靜音、排序、重新整理與移除。每個 Kick 播放器下方 SHALL 一直顯示「音量請在 Kick 播放器調整」，不需要打開媒體控制，手機版也一樣；SHALL NOT 蓋住播放器。畫布上有 Kick 時，總音量旁 SHALL 說明總音量調不到 Kick，調到 0 才會靜音。調整總音量時，其他平台 SHALL 照原本的規則變化，Kick 播放器 SHALL NOT 重新載入；總音量調到 0 時 Kick SHALL 跟著靜音，從 0 調回時 SHALL 恢復有聲。
 
 #### Scenario: 媒體控制的 Kick 那一路
 - **WHEN** 畫布上有 `demo_kick` 與 `demo_channel`，使用者打開媒體控制
 - **THEN** `demo_channel` 有音量推桿與數字框
 - **AND** `demo_kick` 沒有音量推桿與數字框，顯示音量要在播放器裡調整的說明，並有 M 鈕
+
+#### Scenario: 播放器下方的音量提示
+- **WHEN** 畫布上有 `demo_kick` 與 `demo_channel`，使用者沒有打開媒體控制
+- **THEN** `demo_kick` 的播放器下方看得到音量提示，沒有蓋住播放器
+- **AND** `demo_channel` 沒有這個提示
+
+#### Scenario: 總音量旁的說明
+- **WHEN** 畫布上有 `demo_kick`，使用者打開媒體控制，或使用手機版的總音量
+- **THEN** 總音量旁說明它調不到 Kick，調到 0 會靜音
 
 #### Scenario: 調整總音量
 - **WHEN** 畫布上有有聲播放的 `demo_kick` 與 `demo_channel`，使用者把總音量從 50 調到 30
@@ -94,8 +103,8 @@
 
 #### Scenario: 手機版
 - **WHEN** 使用者在手機寬度（375px）的觀看頁有 `demo_kick`
-- **THEN** `demo_kick` 那張卡片標示為 Kick，並顯示音量要在播放器裡調整的說明
-- **AND** 頁面沒有橫向捲動
+- **THEN** `demo_kick` 那張卡片標示為 Kick，播放器下方顯示音量提示，總音量旁說明調不到 Kick
+- **AND** 頁面沒有橫向捲動，直向與橫向都一樣
 
 ### Requirement: 改變視窗大小不影響 Kick 的播放與靜音
 Kick 播放器內部的寬度 SHALL 一律不小於 800px，視窗較窄時 SHALL 以等比例縮小顯示並填滿視窗可用的寬度。使用者拖曳調整視窗、切換布局、或進出劇院模式時，系統 SHALL NOT 因為大小改變而重新載入播放器，靜音狀態 SHALL 維持不變。旋轉手機會換成另一種版面，三個平台的播放器都會重新載入；重新載入後 SHALL 沿用本站記錄的靜音狀態。

@@ -676,6 +676,8 @@ const common = {
   'media.mute_stream': '음소거',
   'media.unmute_stream': '음소거 해제',
   'media.volume_in_player': '음량은 플레이어에서 조절하세요',
+  'media.kick_volume_hint': '음량은 Kick 플레이어에서 조절하세요',
+  'media.kick_master_hint': '마스터 볼륨은 Kick에 적용되지 않습니다 (0이면 음소거)',
   'media.stream_fallback_name': '스트림 #{{id}}',
   'chat.not_configured': '이 창에는 채팅이 설정되어 있지 않습니다',
   'common.got_it': '확인',

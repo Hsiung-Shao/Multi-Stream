@@ -676,6 +676,8 @@ const common = {
   'media.mute_stream': '静音',
   'media.unmute_stream': '取消静音',
   'media.volume_in_player': '音量请在播放器调整',
+  'media.kick_volume_hint': '音量请在 Kick 播放器调整',
+  'media.kick_master_hint': '总音量调不到 Kick（调到 0 会静音）',
   'media.stream_fallback_name': '串流 #{{id}}',
   'chat.not_configured': '这个窗口没有设置聊天室',
   'common.got_it': '我知道了',

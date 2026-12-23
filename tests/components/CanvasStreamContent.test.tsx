@@ -323,6 +323,15 @@ describe('CanvasStreamContent 的 Kick 視窗', () => {
         useStreamStore.setState({ streams: [kick], canvasItems: [{ i: 'w1', type: 'stream', contentId: 9, layout: L(0, 0, 24, 24) }] });
     });
 
+    it.each(['original', 'room'] as const)('%s：播放器下方一直有音量提示，Twitch 視窗沒有', (islandStyle) => {
+        useUIStore.setState({ islandStyle });
+        const { unmount } = show();
+        expect(isAbove(screen.getByTestId('stream-iframe'), screen.getByText('音量請在 Kick 播放器調整'))).toBe(true);
+        unmount();
+        render(<CanvasStreamContent stream={{ ...kick, platform: 'twitch' }} windowType="stream" renderProps={renderProps} windowId="w1" />);
+        expect(screen.queryByText('音量請在 Kick 播放器調整')).toBeNull();
+    });
+
     it('一般畫布：工具列一直顯示在播放器上方，沒有操作提示', () => {
         const { container } = show();
         const toolbar = container.querySelector('[data-window-toolbar="stream"]')!;

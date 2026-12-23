@@ -4,7 +4,8 @@ import { getKickChatUrl, getTwitchChatUrl, getYouTubeChatUrl } from '../utils/ch
 import type { StreamPlatform } from '../utils/platforms';
 import { Button } from './ui/button';
 import { RefreshCw } from 'lucide-react';
-import { ChatPopoutButton, KickChatHint } from './ChatPopoutButton';
+import { ChatPopoutButton } from './ChatPopoutButton';
+import { KickChatHint } from './KickHints';
 import { cn } from './ui/utils';
 
 interface StreamChatProps {
