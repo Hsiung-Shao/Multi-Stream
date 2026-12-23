@@ -7,7 +7,7 @@
 - `kick-add` 貼 `kick.com/<頻道>`、`player.kick.com/<頻道>`（可省略 https、不分大小寫）加入；只打名稱仍是 Twitch；重新整理後可恢復。
 - `kick-unsupported` 錄影、剪輯、站內功能頁顯示 Kick 專用訊息。
 - `kick-mute` 單路靜音、全部靜音、總音量 0、第一次互動後開聲音；切換不增加上一頁紀錄。
-- `kick-volume` 媒體控制與手機版沒有推桿，改顯示說明。
+- `kick-volume` 媒體控制與手機版沒有推桿，改顯示說明；播放器下方與總音量旁一直有音量提示。
 - `kick-resize` 內部寬度至少 800px，窄的視窗等比例縮小。
 - `kick-uncovered` 本站的按鈕與文字不疊在播放器上（一般畫布、房間模式、放大）。
 - `kick-chat` 聊天室內嵌、另開視窗、共用聊天室與合併聊天室的分頁。
@@ -25,7 +25,7 @@ Preconditions:
 - `node .claude/skills/verify/verify.mjs doctor` 回 `DOCTOR OK`。
 - 大部分 journey 用 `storage` 放 `userSettings.autoMuteNewStream=false`：新直播預設會靜音，不關掉就驗不到「有聲」。
 
-- **整組跑。** `node .claude/skills/verify/verify.mjs run kick-add kick-unsupported-url kick-mute kick-mute-history kick-first-interaction kick-volume kick-mobile kick-resize kick-uncovered kick-collapsed-tab kick-edge-dock kick-room kick-room-stage kick-chat kick-platform-colors kick-quick-save`。最後一行 `VERIFY PASS（16/16）`。
+- **整組跑。** `node .claude/skills/verify/verify.mjs run kick-add kick-unsupported-url kick-mute kick-mute-history kick-first-interaction kick-volume kick-mobile kick-mobile-landscape kick-resize kick-uncovered kick-collapsed-tab kick-edge-dock kick-room kick-room-stage kick-chat kick-platform-colors kick-quick-save`。最後一行 `VERIFY PASS（17/17）`。
 - **看靜音狀態。** 播放器是 `src` 為 `https://player.kick.com/<頻道>?autoplay=true&muted=<true|false>` 的 iframe，靜音看網址的 `muted`。
 - **看有沒有重新載入。** 先在 iframe 元素上放記號（`f.__tag = true`），重新載入會換成新元素，記號就不見。
 - **看有沒有遮住播放器。** `kickUncovered` 列出和播放器重疊、看得到的本站元素；`kick-uncovered` 有一步在 Twitch 視窗上對照，證明 hover 工具列在這個環境出得來。
@@ -41,15 +41,15 @@ Preconditions:
 | 單路靜音、全部靜音再解除、在播放器裡開了聲音後全部靜音 | `kick-mute` |
 | 切換靜音後按上一頁 | `kick-mute-history` |
 | 從分享連結開啟且還沒有操作過頁面 | `kick-first-interaction` |
-| 媒體控制的 Kick 那一路、調整總音量、總音量調到 0 再調回 | `kick-volume` |
-| 手機版、手機版總音量調到 0 | `kick-mobile` |
+| 媒體控制的 Kick 那一路、總音量旁的說明、調整總音量、總音量調到 0 再調回 | `kick-volume` |
+| 手機版、手機版總音量調到 0 | `kick-mobile`（直向）、`kick-mobile-landscape`（橫向） |
 | 靜音的視窗拖小、視窗放大 | `kick-resize` |
-| 一般畫布 | `kick-uncovered` |
+| 一般畫布、播放器下方的音量提示 | `kick-uncovered`、`kick-room` |
 | 聊天室收合後的展開標籤 | `kick-collapsed-tab` |
 | 邊緣停靠型動態島 | `kick-edge-dock` |
 | 房間模式、合併聊天室開著 | `kick-room` |
 | 房間模式的舞台是 Kick | `kick-room-stage` |
-| 另開視窗、共用聊天室切換到 Kick | `kick-chat` |
+| 另開視窗、聊天室下方的發言提示、共用聊天室切換到 Kick | `kick-chat` |
 | 三個平台並列 | `kick-platform-colors` |
 | 混合平台、只有 Kick | `kick-quick-save` |
 

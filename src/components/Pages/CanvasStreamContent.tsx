@@ -12,6 +12,7 @@ import { syncAudioDrift } from '../Canvas/WindowParts/syncAudioDrift';
 import { streamLevel } from '../../utils/audioLevels';
 import { StreamChat } from '../StreamChat';
 import { ChatPopoutButton } from '../ChatPopoutButton';
+import { KickVolumeHint } from '../KickHints';
 import { Button } from '../ui/button';
 import { cn } from '../ui/utils';
 import type { StreamData } from '../../utils/streamUtils';
@@ -349,6 +350,8 @@ export const CanvasStreamContent = memo(function CanvasStreamContent({
                     />
                 )}
             </div>
+
+            {isKickPlayer && <KickVolumeHint scope="stream" />}
 
             {/* hover 操作說明：放在工具列正下方（底部是播放器控制列）。拖曳／縮放過幾次後收起。
                 排在內容之後 append，出現或消失都不會搬動播放器節點 */}

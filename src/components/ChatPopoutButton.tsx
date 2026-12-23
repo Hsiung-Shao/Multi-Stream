@@ -26,6 +26,11 @@ function popoutUrl(platform: StreamPlatform, channelId: string, videoId: string 
     }
 }
 
+export function openPopout(url: string) {
+    // noopener 防止開啟的第三方頁面透過 window.opener 反向操作本站
+    window.open(url, '_blank', 'noopener,noreferrer,width=420,height=640');
+}
+
 /**
  * 在新視窗開啟原生聊天室。
  *
@@ -44,8 +49,7 @@ export function ChatPopoutButton({ platform, channelId, videoId, className }: Ch
         const url = popoutUrl(platform, channelId, videoId);
         if (!url) return;
 
-        // noopener 防止開啟的第三方頁面透過 window.opener 反向操作本站
-        window.open(url, '_blank', 'noopener,noreferrer,width=420,height=640');
+        openPopout(url);
     }, [platform, channelId, videoId]);
 
     // YouTube 沒有 videoId 就無從組出聊天室網址（頻道未開台時會是這種狀態）

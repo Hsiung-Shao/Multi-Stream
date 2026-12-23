@@ -4,9 +4,10 @@ import { useStreamStore } from '../../store/useStreamStore';
 import { useUIStore } from '../../store/useUIStore';
 import { Volume2, VolumeX, X, Tv, ChevronDown, ChevronUp } from 'lucide-react';
 import { Slider } from '../ui/slider';
+import { KickVolumeHint } from '../KickHints';
 import { StreamIframe } from '../Canvas/WindowParts/StreamIframe';
-import { streamLevel, supportsVolume } from '../../utils/audioLevels';
-import { PLATFORM_STYLE, type StreamPlatform } from '../../utils/platforms';
+import { streamLevel } from '../../utils/audioLevels';
+import { PLATFORM_STYLE } from '../../utils/platforms';
 import { setMasterLevel } from '../../store/audioLevelActions';
 
 interface MobileWatchPageProps {
@@ -38,12 +39,7 @@ export function MobileWatchPage({ isLandscape = false }: MobileWatchPageProps) {
         if (masterMuted !== (level === 0)) setMasterMuted(level === 0);
     };
 
-    /** 本站調不了音量的平台：在卡片上標出平台並說明 */
-    const volumeNote = ({ platform }: { platform: StreamPlatform }) => (supportsVolume(platform) ? null : (
-        <p className="shrink-0 px-3 pb-1.5 text-[11px] leading-4 text-muted-foreground">
-            {PLATFORM_STYLE[platform].name} · {t('media.volume_in_player')}
-        </p>
-    ));
+    const hasKick = activeStreams.some(s => s.platform === 'kick');
 
     if (activeStreams.length === 0) {
         return (
@@ -84,6 +80,7 @@ export function MobileWatchPage({ isLandscape = false }: MobileWatchPageProps) {
                         {masterMuted ? 0 : masterVolume}
                     </span>
                 </div>
+                {hasKick && <KickVolumeHint scope="master" />}
 
                 {/* Horizontal stream grid */}
                 <div className="flex-1 min-h-0 flex gap-1 p-1 overflow-x-auto">
@@ -124,7 +121,7 @@ export function MobileWatchPage({ isLandscape = false }: MobileWatchPageProps) {
                                         <X className="w-3.5 h-3.5" />
                                     </button>
                                 </div>
-                                {volumeNote(stream)}
+                                {stream.platform === 'kick' && <KickVolumeHint scope="stream" />}
                             </div>
                         );
                     })}
@@ -137,23 +134,26 @@ export function MobileWatchPage({ isLandscape = false }: MobileWatchPageProps) {
     return (
         <div className="flex-1 flex flex-col gap-2 px-2 pt-2 pb-2 overflow-y-auto">
             {/* Global Volume Control */}
-            <div className="flex items-center gap-3 px-3 py-2 bg-gray-900/50 rounded-xl border border-white/5 shrink-0">
-                <button
-                    onClick={() => setMasterMuted(!masterMuted)}
-                    className="text-muted-foreground hover:text-white transition-colors"
-                >
-                    {masterMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-                </button>
-                <Slider
-                    value={[masterMuted ? 0 : masterVolume]}
-                    onValueChange={([level]) => applyMasterVolume(level)}
-                    max={100}
-                    step={1}
-                    className="flex-1"
-                />
-                <span className="text-xs text-muted-foreground w-8 text-right tabular-nums">
-                    {masterMuted ? 0 : masterVolume}
-                </span>
+            <div className="overflow-hidden rounded-xl border border-white/5 bg-gray-900/50 shrink-0">
+                <div className="flex items-center gap-3 px-3 py-2">
+                    <button
+                        onClick={() => setMasterMuted(!masterMuted)}
+                        className="text-muted-foreground hover:text-white transition-colors"
+                    >
+                        {masterMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+                    </button>
+                    <Slider
+                        value={[masterMuted ? 0 : masterVolume]}
+                        onValueChange={([level]) => applyMasterVolume(level)}
+                        max={100}
+                        step={1}
+                        className="flex-1"
+                    />
+                    <span className="text-xs text-muted-foreground w-8 text-right tabular-nums">
+                        {masterMuted ? 0 : masterVolume}
+                    </span>
+                </div>
+                {hasKick && <KickVolumeHint scope="master" />}
             </div>
 
             {/* Stream List */}
@@ -195,7 +195,7 @@ export function MobileWatchPage({ isLandscape = false }: MobileWatchPageProps) {
                                 <X className="w-4 h-4" />
                             </button>
                         </div>
-                        {volumeNote(stream)}
+                        {stream.platform === 'kick' && <KickVolumeHint scope="stream" />}
                     </div>
                 );
             })}

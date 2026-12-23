@@ -119,8 +119,16 @@ describe('MobileWatchPage 的 Kick 卡片', () => {
     });
     afterEach(() => { streams.pop(); });
 
-    it.each([false, true])('橫向＝%s：只有 Kick 卡片標示平台並說明音量在播放器調整', (isLandscape) => {
+    it.each([false, true])('橫向＝%s：只有 Kick 卡片有音量提示，總音量旁說明調不到 Kick', (isLandscape) => {
         render(<MobileWatchPage isLandscape={isLandscape} />);
-        expect(screen.getAllByText(`Kick · ${i18n.t('common:media.volume_in_player')}`)).toHaveLength(1);
+        expect(screen.getAllByText(i18n.t('common:media.kick_volume_hint'))).toHaveLength(1);
+        expect(screen.getAllByText(i18n.t('common:media.kick_master_hint'))).toHaveLength(1);
+    });
+
+    it('沒有 Kick 時兩種提示都不出現', () => {
+        streams.pop();
+        const { container } = render(<MobileWatchPage />);
+        expect(container.querySelector('[data-kick-volume-hint]')).toBeNull();
+        streams.push({} as never); // afterEach 會移掉一筆
     });
 });

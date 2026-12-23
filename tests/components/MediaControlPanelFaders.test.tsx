@@ -133,6 +133,7 @@ describe('MediaControlPanel 的 Kick 那一路', () => {
         expect(within(k).queryByRole('slider')).toBeNull();
         expect(within(k).queryByRole('textbox')).toBeNull();
         expect(within(k).getByText('音量請在播放器調整')).toBeTruthy();
+        expect(screen.getByText('總音量調不到 Kick（調到 0 會靜音）')).toBeTruthy();
         fireEvent.click(within(k).getByRole('button', { name: '靜音' }));
         expect(streams()[1].isMuted).toBe(true);
         expect(streams()[0].isMuted).toBe(false);

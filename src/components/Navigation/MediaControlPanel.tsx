@@ -17,6 +17,7 @@ import { ChevronLeft, ChevronRight, RefreshCw, X } from 'lucide-react';
 import { Slider } from '../ui/slider';
 import { ScrollArea } from '../ui/scroll-area';
 import { StreamListItem, faderClass, muteBtnClass, streamDisplayName } from './StreamListItem';
+import { KickVolumeHint } from '../KickHints';
 import { VolumeNumberInput } from './VolumeNumberInput';
 import { useUIStore } from '../../store/useUIStore';
 import { useStreamStore } from '../../store/useStreamStore';
@@ -224,6 +225,8 @@ export const MediaControlPanel = ({ isExpanded, onMouseLeave, variant = 'popover
                     </ScrollArea>
                 )}
             </div>
+
+            {streams.some(s => s.platform === 'kick') && <KickVolumeHint scope="master" />}
 
             <div className="flex min-h-10 items-center justify-between gap-2 border-t border-[rgba(237,237,237,0.06)] px-4 py-1.5">
                 {selected ? (
