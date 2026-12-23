@@ -3,7 +3,7 @@
 // T 編號對應計畫〈社群週表讀圖排程調整〉的測試規格表
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { extractInitialData, imageBaseUrl, imageFullUrl, isScheduleCandidate, parsePostsHtml, POST_ID_RE, relativeToDate, SCHEDULE_KEYWORD_RE } from '../../scripts/schedule-posts/lib/posts.mjs';
+import { extractInitialData, imageBaseUrl, imageFullUrl, isScheduleCandidate, parsePostsHtml, POST_ID_RE, relativeToDate, SCHEDULE_KEYWORD_RE, weekEnded } from '../../scripts/schedule-posts/lib/posts.mjs';
 import { buildStreamRows, decide, isAuditSample, postExternalId, reconcile, rereadKind, resolvePost, sliceText, taipeiDate, taipeiToIso, validateScheduleEntries } from '../../scripts/schedule-posts/lib/rules.mjs';
 import { buildInstructions, candidateSection, RESULT_SCHEMA } from '../../scripts/schedule-posts/lib/instructions.mjs';
 import { isLocalUrl, loadEnv, parseEnvText } from '../../scripts/schedule-posts/lib/env.mjs';
@@ -50,6 +50,27 @@ describe('relativeToDate', () => {
     expect(relativeToDate('剛剛', NOW)).toBe(NOW);
     expect(relativeToDate('不明', NOW)).toBeNull();
     expect(relativeToDate(null, NOW)).toBeNull();
+  });
+});
+
+describe('weekEnded', () => {
+  const tw = (s: string) => Date.parse(`${s}+08:00`);
+  const now = tw('2026-12-23T09:00');
+  const post = tw('2026-12-14T09:00');
+  it('文字寫的範圍已經結束就不用讀', () => {
+    for (const s of ['【12/14~12/20直播週表】', '【𝟏𝟐/𝟏𝟒 - 𝟏𝟐/𝟐𝟎】週表', '【1214-1220週表】', '12.14 - 12.20 周表', '12/14(月) ～ 12/20(日)', '2026/12/14~2026/12/20']) expect(weekEnded(s, post, now), s).toBe(true);
+  });
+  it('還沒結束、沒寫範圍、或有另一段未結束的都照讀', () => {
+    for (const s of ['12/21-12/27 週表', '本週週表', '12/14-12/20、12/21-12/27', '週二 12/15 有連動', '20.30-22.00 週表']) expect(weekEnded(s, post, now), s).toBe(false);
+  });
+  it('發文時範圍早已結束＝忘了改日期，照讀', () => {
+    expect(weekEnded('【12/14~12/20周表更新】', tw('2026-12-21T20:00'), now)).toBe(false);
+  });
+  it('最後一天的深夜場留到隔天早上六點；跨年範圍', () => {
+    expect(weekEnded('12/14-12/20', post, tw('2026-12-21T02:00'))).toBe(false);
+    expect(weekEnded('12/14-12/20', post, tw('2026-12-21T06:00'))).toBe(true);
+    expect(weekEnded('12/28-1/3 週表', tw('2026-12-28T10:00'), tw('2027-01-02T10:00'))).toBe(false);
+    expect(weekEnded('12/28-1/3 週表', tw('2027-01-01T10:00'), tw('2027-01-04T10:00'))).toBe(true);
   });
 });
 

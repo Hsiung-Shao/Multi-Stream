@@ -70,9 +70,9 @@ export function dueXPeople(people, accounts, { now, intervalMs }) {
     .sort((a, b) => at(stateOf(a).triedAt) - at(stateOf(b).triedAt) || Number(!!b.isAgency) - Number(!!a.isAgency) || cmp(a.handle.toLowerCase(), b.handle.toLowerCase()));
 }
 
-/** 候選：企業勢在前，同組依發文時間由舊到新；回傳新陣列 */
+/** 候選的讀圖順序：企業勢在前，同組新貼文在前（一輪讀不完時先讀本週的）；寫入順序由 apply 另外依發文時間排。回傳新陣列 */
 export function sortCandidates(candidates) {
-  return [...candidates].sort((a, b) => Number(!!b.isAgency) - Number(!!a.isAgency) || a.postDate - b.postDate);
+  return [...candidates].sort((a, b) => Number(!!b.isAgency) - Number(!!a.isAgency) || b.postDate - a.postDate);
 }
 
 /**
