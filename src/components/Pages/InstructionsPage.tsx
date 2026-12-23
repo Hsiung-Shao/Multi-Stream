@@ -567,7 +567,7 @@ export function InstructionsPage() {
                 {
                     id: 'formats', heading: tx('features.search.formats'), blocks: [
                         { type: 'p', text: tx('features.search.formats.p1') },
-                        { type: 'steps', items: [tx('features.search.formats.s1'), tx('features.search.formats.s2')] },
+                        { type: 'steps', items: [tx('features.search.formats.s1'), tx('features.search.formats.s2'), tx('features.search.formats.s3')] },
                         { type: 'p', text: tx('features.search.formats.p2') },
                     ],
                 },
@@ -671,7 +671,7 @@ export function InstructionsPage() {
                 },
                 {
                     id: 'limits', heading: tx('features.favorites.limits'), blocks: [
-                        { type: 'steps', items: [tx('features.favorites.limits.s1'), tx('features.favorites.limits.s2'), tx('features.favorites.limits.s3'), tx('features.favorites.limits.s4')] },
+                        { type: 'steps', items: [tx('features.favorites.limits.s1'), tx('features.favorites.limits.s2'), tx('features.favorites.limits.s3'), tx('features.favorites.limits.s4'), tx('features.favorites.limits.s5')] },
                     ],
                 },
             ],
@@ -705,7 +705,7 @@ export function InstructionsPage() {
                 },
                 {
                     id: 'notes', heading: tx('features.media.notes'), blocks: [
-                        { type: 'steps', items: [tx('features.media.notes.s1'), tx('features.media.notes.s2'), tx('features.media.notes.s3'), tx('features.media.notes.s4')] },
+                        { type: 'steps', items: [tx('features.media.notes.s1'), tx('features.media.notes.s2'), tx('features.media.notes.s3'), tx('features.media.notes.s4'), tx('features.media.notes.s5')] },
                     ],
                 },
             ],

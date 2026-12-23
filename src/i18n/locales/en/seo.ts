@@ -3,30 +3,30 @@
 export default {
     'home.title': 'Free Multistream Viewer – Up to 16 Twitch & YouTube Streams',
     'home.description':
-        'Free multistream viewer & Twitch multiview: watch up to 16 Twitch and YouTube live streams at once with multi-chat, per-stream volume and shareable layouts. No sign-up.',
+        'Free multistream viewer & Twitch multiview: watch up to 16 Twitch, YouTube and Kick streams at once with multi-chat, per-stream volume and shareable layouts. No sign-up.',
     'canvas.title': 'Start Watching - MultiStream Hub | Multistream Viewer',
     'canvas.description':
-        'Start using MultiStream Hub now. Build a custom multi-window layout and watch Twitch and YouTube live streams side by side.',
+        'Start using MultiStream Hub now. Build a custom multi-window layout and watch Twitch, YouTube and Kick live streams side by side.',
     'about.title': 'About Us - MultiStream Hub',
     'about.description':
-        "Learn about MultiStream Hub's features, architecture and the developer behind it. A free multi-platform stream viewer supporting Twitch and YouTube.",
+        "Learn about MultiStream Hub's features, architecture and the developer behind it. A free multi-platform stream viewer supporting Twitch, YouTube and Kick.",
     'terms.title': 'Terms of Service - MultiStream Hub',
     'terms.description': 'The terms for using MultiStream Hub: accounts, submissions, YouTube API Services, acceptable use, source code license and liability.',
     'privacy.title': 'Privacy Policy - MultiStream Hub',
     'privacy.description':
         'MultiStream Hub privacy policy. Learn how we protect your privacy — you can use every viewing feature without signing in and most data stays in your browser; signing in is optional.',
     'instructions.title': 'MultiStream Hub Guides: Multi-Stream Layouts, Chat, Volume & Sharing',
-    'instructions.description': 'Step-by-step MultiStream Hub guides: add Twitch and YouTube streams, arrange multi-stream layouts, manage chat and volume, save favorites and share your line-up.',
+    'instructions.description': 'Step-by-step MultiStream Hub guides: add Twitch, YouTube and Kick streams, arrange multi-stream layouts, manage chat and volume, save favorites and share your line-up.',
     'support.title': 'Support Us - MultiStream Hub',
     'support.description':
         'MultiStream Hub is a free multi-stream viewer. Support the site through Patreon or Buy Me a Coffee to keep it free for everyone.',
     // 教學文章頁（/instructions/<slug>，見 src/config/guides.ts）
     'instructions.quick-start.title': 'Quick Start: From Adding Streams to Auto Layout - MultiStream Hub',
-    'instructions.quick-start.description': 'New to MultiStream Hub? Add your first Twitch or YouTube stream from a URL, then learn channel search, layouts and integrated chat.',
+    'instructions.quick-start.description': 'New to MultiStream Hub? Add your first Twitch, YouTube or Kick stream from a URL, then learn channel search, layouts and integrated chat.',
     'instructions.canvas.title': 'Canvas & Layouts: Arrange Multiple Streams Freely - MultiStream Hub',
     'instructions.canvas.description': 'Get to know the MultiStream Hub canvas: automatic layouts, a drag grip and four corner handles, swapping two windows by dropping one on the other, neighbours stepping aside as you enlarge, and gaps backfilled when you close a window.',
     'instructions.search.title': 'Smart Search: Add Twitch / YouTube Streams by URL or Channel - MultiStream Hub',
-    'instructions.search.description': 'More than a URL box: type a Twitch channel or YouTube channel, see live status and add it to the canvas in one click.',
+    'instructions.search.description': 'More than a URL box: type a Twitch channel or YouTube channel, see live status and add it to the canvas in one click. Kick streams are added by URL.',
     'instructions.dynamic-island.title': 'Dynamic Island Control Center: Layout, Media and Favorites - MultiStream Hub',
     'instructions.dynamic-island.description': 'The dynamic island is MultiStream Hub\'s control center: layouts, master volume, favorites, fullscreen and clear canvas.',
     'instructions.favorites.title': 'Favorites: Track Streamers, Save Layouts and Live Detection - MultiStream Hub',

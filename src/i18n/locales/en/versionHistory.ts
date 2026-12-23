@@ -10,7 +10,7 @@ const versionHistory = {
   'v4.1.0.help': 'VTuber pages have a new “Help fill in the gaps” section: share a schedule, add karaoke timestamps or report an error in one place, with a note on whether it is reviewed first or goes live right away',
   'v4.1.0.platform': 'When a streamer has not said which platform they will use, the schedule now shows “Platform TBD” instead of guessing YouTube or Twitch',
   'v4.1.0.groups': 'When you suggest a VTuber, you can now submit a group that is not on our list and add its website or X link. Existing groups with similar names are listed as you type',
-  'v4.1.0.docs': 'New FAQ entry on Kick’s limits; the privacy policy and terms now cover Kick',
+  'v4.1.0.docs': 'The home page, About, guides, comparison page, privacy policy and terms now cover Kick, and the FAQ has a new entry on its limits',
   'v4.0.0.date': '2026-12-06',
   'v4.0.0.account': 'New sign-in (Twitch, Google, Discord). Signing in is optional and every viewing feature still works without it. Once signed in, your favorites, lists and tags sync to the cloud so another device can use them by signing in to the same account; one account can be signed in on only one device at a time. You can link several sign-in methods, follow your submissions under “My submissions”, and delete your account at any time',
   'v4.0.0.twoFactor': 'Optional two-step verification: turn it on under Settings → Account with an authenticator app and get 8 backup codes; if you can’t get a code, one backup code turns two-step verification off',

@@ -123,7 +123,7 @@ describe('MediaControlPanel 的 Kick 那一路', () => {
         setup([mk(1, 'demo_channel', { volume: undefined, level: 40 }), kick()]);
     };
 
-    it('沒有推桿與數字框，顯示說明並保留 M 鈕；其他平台照舊', () => {
+    it('只有名稱與 M 鈕，沒有推桿、數字框與音量文字；其他平台照舊', () => {
         setupMixed();
         const other = group('demo_channel');
         expect(within(other).getByRole('slider')).toBeTruthy();
@@ -132,7 +132,7 @@ describe('MediaControlPanel 的 Kick 那一路', () => {
         const k = group('demo_kick');
         expect(within(k).queryByRole('slider')).toBeNull();
         expect(within(k).queryByRole('textbox')).toBeNull();
-        expect(within(k).getByText('音量請在播放器調整')).toBeTruthy();
+        expect(k.textContent).toBe('demo_kickM');
         expect(screen.getByText('總音量調不到 Kick（調到 0 會靜音）')).toBeTruthy();
         fireEvent.click(within(k).getByRole('button', { name: '靜音' }));
         expect(streams()[1].isMuted).toBe(true);

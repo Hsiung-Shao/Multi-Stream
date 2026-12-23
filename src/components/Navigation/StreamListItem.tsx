@@ -113,10 +113,8 @@ export const StreamListItem = ({
                     />
                 </>
             ) : (
-                // 高度比照推桿＋數字框，M 鈕和其他路對齊
-                <p className={cn('flex items-center justify-center px-1 text-center text-[11px] leading-4 text-[#85858b]', compact ? 'h-[156px]' : 'h-[216px]')}>
-                    {t('media.volume_in_player')}
-                </p>
+                // Kick 調不了音量，只留靜音。留白的高度比照推桿＋數字框，M 鈕和其他路對齊
+                <div aria-hidden="true" className={compact ? 'h-[156px]' : 'h-[216px]'} />
             )}
             <button
                 type="button"

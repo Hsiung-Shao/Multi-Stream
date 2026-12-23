@@ -51,7 +51,7 @@ export function MobileWatchPage({ isLandscape = false }: MobileWatchPageProps) {
                     {t('mobile.watch.empty_title', '尚未新增串流')}
                 </h2>
                 <p className="text-sm text-muted-foreground max-w-[280px]">
-                    {t('mobile.watch.empty_desc', '點擊下方 + 按鈕來新增 Twitch 或 YouTube 串流')}
+                    {t('mobile.watch.empty_desc', '點擊下方 + 按鈕來新增 Twitch、YouTube 或 Kick 串流')}
                 </p>
             </div>
         );

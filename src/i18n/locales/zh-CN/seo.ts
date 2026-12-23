@@ -2,27 +2,27 @@
 export default {
     'home.title': 'MultiStream Hub｜免费 Twitch & YouTube 多直播同时观看工具',
     'home.description':
-        'MultiStream Hub 是一个免费的多平台直播观看工具，支持同时观看多个 Twitch 和 YouTube 直播。提供多种布局模式、聊天室整合、音量控制和收藏功能，无需注册即可使用。',
+        'MultiStream Hub 是一个免费的多平台直播观看工具，支持同时观看多个 Twitch、YouTube 和 Kick 直播。提供多种布局模式、聊天室整合、音量控制和收藏功能，无需注册即可使用。',
     'canvas.title': '开始观看直播 - MultiStream Hub | Multistream Viewer',
     'canvas.description':
-        '立即开始使用 MultiStream Hub。自定义您的多窗口直播布局，同时欣赏 Twitch 与 YouTube 的精彩内容。',
+        '立即开始使用 MultiStream Hub。自定义您的多窗口直播布局，同时欣赏 Twitch、YouTube 与 Kick 的精彩内容。',
     'about.title': '关于我们 - MultiStream Hub',
     'about.description':
-        '了解 MultiStream Hub 的功能特色、技术架构和开发者信息。一个免费的多平台直播观看工具，支持 Twitch 和 YouTube。',
+        '了解 MultiStream Hub 的功能特色、技术架构和开发者信息。一个免费的多平台直播观看工具，支持 Twitch、YouTube 和 Kick。',
     'privacy.title': '隐私政策 - MultiStream Hub',
     'privacy.description': 'MultiStream Hub 隐私政策。了解我们如何保护您的隐私，以及我们收集和使用数据的方式。不登录也能使用全部观看功能，绝大多数数据仅存储在您的浏览器本地；登录是选用的。',
     'instructions.title': '使用教程：多直播排版、聊天室、音量与分享 - MultiStream Hub',
-    'instructions.description': '一步步学会 MultiStream Hub：添加 Twitch 与 YouTube 直播、多直播排版、聊天室与音量、收藏与分享链接，完整功能指南。',
+    'instructions.description': '一步步学会 MultiStream Hub：添加 Twitch、YouTube 与 Kick 直播、多直播排版、聊天室与音量、收藏与分享链接，完整功能指南。',
     'support.title': '支持我们 - MultiStream Hub',
     'support.description':
         'MultiStream Hub 是免费的多直播观看工具。通过 Patreon 或 Buy Me a Coffee 赞助支持网站运营，让服务持续免费。',
     // 教學文章頁（/instructions/<slug>，見 src/config/guides.ts）
     'instructions.quick-start.title': '快速上手：添加串流到自动排版 - MultiStream Hub',
-    'instructions.quick-start.description': '第一次使用 MultiStream Hub？从粘贴 Twitch / YouTube 网址添加直播开始，学会搜索频道、切换布局与整合聊天室。',
+    'instructions.quick-start.description': '第一次使用 MultiStream Hub？从粘贴 Twitch / YouTube / Kick 网址添加直播开始，学会搜索频道、切换布局与整合聊天室。',
     'instructions.canvas.title': '画布与布局：自由拖拽多直播窗口 - MultiStream Hub',
     'instructions.canvas.description': '认识 MultiStream Hub 的画布工作区：自动排版、拖曳把手与四角缩放、拖到另一个窗口上互换，以及放大时邻居自动让位、关闭后空白自动填补。',
     'instructions.search.title': '智能搜索：用网址或频道名添加 Twitch / YouTube 直播 - MultiStream Hub',
-    'instructions.search.description': '搜索框不只粘贴网址：直接输入 Twitch 频道名或 YouTube 频道，即时查看开播状态并一键加入画布。',
+    'instructions.search.description': '搜索框不只粘贴网址：直接输入 Twitch 频道名或 YouTube 频道，即时查看开播状态并一键加入画布。Kick 直播粘贴频道网址就能加入。',
     'instructions.dynamic-island.title': '动态岛控制中心：布局、媒体、收藏一站操作 - MultiStream Hub',
     'instructions.dynamic-island.description': '动态岛是 MultiStream Hub 的控制中心：切换布局、全局音量、收藏列表、全屏与清空画布都在这里。',
     'instructions.favorites.title': '收藏管理：追踪主播、保存常用组合与开播检测 - MultiStream Hub',

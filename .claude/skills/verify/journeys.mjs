@@ -2453,15 +2453,15 @@ export const JOURNEYS = [
         id: 'kick-volume',
         feature: 'kick',
         storage: KICK_SETTINGS,
-        desc: '媒體控制：Kick 沒有推桿、總音量不重載 Kick、總音量 0 時跟著靜音',
+        desc: '媒體控制：Kick 只有靜音鈕、總音量不重載 Kick、總音量 0 時跟著靜音',
         async run(ctx) {
             const { page, sleep, act, expect } = ctx;
             await openKickAndTwitch(ctx, '[Scenario: 媒體控制的 Kick 那一路]');
-            await expect('[Scenario: 媒體控制的 Kick 那一路] 只有總音量與 demo_channel 有推桿、數字框，demo_kick 有說明', () => {
+            await expect('[Scenario: 媒體控制的 Kick 那一路] 只有總音量與 demo_channel 有推桿、數字框，demo_kick 只有名稱與 M', () => {
                 const inputs = [...document.querySelectorAll('input[inputmode=numeric]')];
                 const sliders = [...document.querySelectorAll('[role=slider]')];
-                const note = [...document.querySelectorAll('p')].find((p) => /播放器|player/i.test(p.innerText) && p.getBoundingClientRect().height > 100);
-                return inputs.length === 2 && sliders.length === 2 && note ? note.innerText : null;
+                const kick = document.querySelector('[role=group][aria-label=demo_kick]')?.innerText.split(/\s+/).join(' ').trim();
+                return inputs.length === 2 && sliders.length === 2 && kick === 'demo_kick M' ? kick : null;
             });
             await expect('[Scenario: 總音量旁的說明] 媒體控制說明總音量調不到 Kick', kickVolumeHints, { args: [1] });
             await expect('[Scenario: 媒體控制的 Kick 那一路] 兩路直播的 M 在同一水平線上', () => {

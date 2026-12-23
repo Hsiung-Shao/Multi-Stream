@@ -83,7 +83,7 @@ describe('SiteFooter', () => {
     it('renders copyright, disclaimer and the labelled nav', () => {
         render(<SiteFooter />);
         expect(screen.getByText(/MultiStream Hub\. All rights reserved/)).toBeInTheDocument();
-        expect(screen.getByText(/Twitch 或 YouTube 無官方關聯/)).toBeInTheDocument();
+        expect(screen.getByText(/Twitch、YouTube 或 Kick 無官方關聯/)).toBeInTheDocument();
         expect(screen.getByRole('navigation', { name: '網站導覽' })).toBeInTheDocument();
     });
 });

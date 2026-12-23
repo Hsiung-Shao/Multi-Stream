@@ -1,6 +1,6 @@
 const terms = {
   'title': 'Terms of Service',
-  'updated': 'Last updated: December 22, 2026',
+  'updated': 'Last updated: December 23, 2026',
   'intro': 'These terms cover your use of MultiStream Hub (the "site"), run by Hsiung-Shao as an individual. By using the site you agree to them; if you do not agree, please do not use it. How personal data is handled is described in the Privacy Policy.',
   's1.title': '1. The service and changes to it',
   's1.body': 'The site lets you watch several Twitch, YouTube and Kick streams on one screen, and offers schedules, song playlists, favorites sync and more.\nIt is currently free, and every viewing feature works without signing in. Features may be added, changed or removed, and new features may be paid in the future. Any charge will be announced first, and you will never be charged without your consent.\nThe site may show ads or sponsor links.',
@@ -12,7 +12,7 @@ const terms = {
   's3.googlePrivacy': 'Google Privacy Policy',
   's3.googlePermissions': 'Google Account permissions',
   's4.title': '4. Other platforms and stream content',
-  's4.body': 'When you use content or features from Twitch, Kick, Discord and other platforms, their terms apply too.\nStreams, videos, images, names and trademarks belong to their owners. The site embeds official players and does not store or re-broadcast video. The site is not affiliated with or endorsed by these platforms.',
+  's4.body': 'When you use content or features from Twitch, Kick, Discord and other platforms, their terms apply too.\nStreams, videos, images, names and trademarks belong to their owners. The site embeds official players and does not store or re-broadcast video.\nWhat each platform allows other sites to do differs and may change at any time. For example, Kick currently does not let other sites change its player volume, and you cannot post in its embedded chat. If a platform changes or ends its embedding features, the matching features here may be affected or stop working.\nThe site is not affiliated with or endorsed by these platforms.',
   's4.twitchTerms': 'Twitch Terms of Service',
   's4.kickTerms': 'Kick Terms of Service',
   's5.title': '5. Content you submit',

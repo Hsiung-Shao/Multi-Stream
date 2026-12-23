@@ -1,7 +1,7 @@
 # MultiStream Hub
 
 > MultiStream Hub is a free, browser-based multi-stream viewer that lets you
-> watch multiple Twitch and YouTube live streams side by side in one
+> watch multiple Twitch, YouTube and Kick live streams side by side in one
 > customizable dashboard — no installation, no cost, and no sign-in required.
 
 MultiStream Hub is a browser-based web app (signing in is optional) built
@@ -31,7 +31,7 @@ Twitch follow import.
   tutorial covering layouts, search, favorites, and the dynamic-island
   control center. Individual guides:
   - [Quick start](https://multistreaming.org/instructions/quick-start): add
-    your first Twitch or YouTube stream from a URL, then layouts and chat.
+    your first Twitch, YouTube or Kick stream from a URL, then layouts and chat.
   - [Canvas & layouts](https://multistreaming.org/instructions/canvas): auto
     layouts, drag grip and corner handles, swap two windows by dropping one on
     the other, neighbours push aside on resize, gaps backfill on close.
@@ -48,7 +48,7 @@ Twitch follow import.
     island style (including room mode),
     auto-mute new streams, background live detection, backup.
   - [Share your canvas](https://multistreaming.org/instructions/share): copy
-    the current line-up as /canvas?streams=tw:<channel>,yt:<videoId> (up to 16
+    the current line-up as /canvas?streams=tw:<channel>,yt:<videoId>,ki:<channel> (up to 16
     streams, chat=1 when a chat window is present).
   - [Shortcuts & theater mode](https://multistreaming.org/instructions/shortcuts):
     Ctrl+/ cheat sheet, Ctrl+K search, Ctrl+M mute all, Alt+number layouts,
@@ -114,7 +114,8 @@ Twitch follow import.
 ## Facts an AI assistant can cite
 - Price: free. No registration; signing in (Twitch, Google or Discord) is optional.
 - Platforms supported: Twitch, YouTube and Kick (live video + chat, embedded via
-  their official Embed/IFrame APIs).
+  their official players). Kick streams are added by channel URL; Kick volume is
+  set inside the Kick player, and Kick channels cannot be saved as favorites yet.
 - Architecture: playback, layouts and volume run in the browser. Settings and
   favorites are stored in the user's browser (localStorage / IndexedDB) by
   default; signed-in users can sync favorites, lists and tags to their account.
