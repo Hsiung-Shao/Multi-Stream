@@ -3,7 +3,7 @@ const versionHistory = {
   'subtitle': 'MultiStream Hub Update History',
   'description': 'All feature updates and fixes',
   'latest': 'Latest',
-  'v4.1.0.date': '2026-12-23',
+  'v4.1.0.date': '2026-12-24',
   'v4.1.0.kick': 'You can now watch Kick on the canvas: paste a channel URL (kick.com/channel) to put it next to Twitch and YouTube. Chat and share links work too',
   'v4.1.0.kickLimits': 'Kick does not let other sites control its player, so it is not listed in media controls: set volume and mute inside the Kick player, and open chat in a new window to post. Kick channels cannot be added to favorites yet',
   'v4.1.0.link': 'The stream schedule and the song playlist now link to each other: if a karaoke stream that just ended has no timestamps, you can add them straight from the schedule. Pick a VTuber in the song playlist to see their next stream and a link to their schedule',

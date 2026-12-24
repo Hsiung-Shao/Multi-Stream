@@ -3,7 +3,7 @@ const versionHistory = {
   'subtitle': 'MultiStream Hub 更新历史',
   'description': '查看所有功能更新与修正记录',
   'latest': '最新',
-  'v4.1.0.date': '2026-12-23',
+  'v4.1.0.date': '2026-12-24',
   'v4.1.0.kick': '画布可以看 Kick 直播了：粘贴频道网址（kick.com/频道名），就能和 Twitch、YouTube 放在同一个画面，聊天室和分享链接也支持',
   'v4.1.0.kickLimits': 'Kick 的播放器不允许其他网站控制，所以不会列在媒体控制里：音量和静音请在 Kick 播放器里操作，聊天室发言要另开窗口。目前还不能收藏 Kick 频道',
   'v4.1.0.link': '开播周表和歌回播放列表互相链接：刚结束的歌回如果还没有时间轴，可以直接从周表补上；在歌回播放列表点一位 VTuber，会显示下一场开播和周表链接',
