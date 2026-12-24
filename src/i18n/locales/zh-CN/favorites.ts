@@ -235,6 +235,8 @@ export default {
   no_streams_to_save: '没有可收藏的直播流',
   save_entire_canvas: '一键收藏当前画布',
   batch_save_success_simple: '已收藏 {{count}} 个直播流',
+  'kick_skipped': '有 {{count}} 个 Kick 直播没有收藏',
+  'kick_only': '目前无法收藏 Kick 直播',
   'tagWellPlaceholder': '选择或搜索标签…',
 
   // Manager toasts / bulk load

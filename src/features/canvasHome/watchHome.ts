@@ -7,7 +7,7 @@
 import type { FavoriteStream } from '../favorites/types';
 import type { ScheduleChannel, ScheduleSnapshot, ScheduleStream } from '../schedule/types';
 import { favoriteChannelKey, isFavoriteChannel, isPastScheduled, toFavoriteKeys, type FavoriteKeys } from '../schedule/filters';
-import { canvasInput, thumbnailUrl } from '../schedule/streamLinks';
+import { canvasInput, isPlatformUndecided, thumbnailUrl } from '../schedule/streamLinks';
 
 /** 精選輪播最多幾張 */
 export const FEATURED_MAX = 5;
@@ -42,6 +42,8 @@ export interface ScheduleCard extends CardBase {
     channel: ScheduleChannel | undefined;
     isFavorite: boolean;
     reason: RecommendReason;
+    /** 平台未定（此時 platform 是 'other'，不上平台色與品牌標籤） */
+    platformTbd: boolean;
 }
 
 export type HomeCard = FavoriteCard | ScheduleCard;
@@ -109,8 +111,9 @@ function scheduleCard(stream: ScheduleStream, channel: ScheduleChannel | undefin
         channel,
         isFavorite,
         reason,
+        platformTbd: isPlatformUndecided(stream),
         name: channel?.name ?? stream.vtuber_id,
-        platform: stream.platform,
+        platform: isPlatformUndecided(stream) ? 'other' : stream.platform,
         title: stream.title ?? null,
         category: stream.category ?? null,
         // Twitch 預覽圖只有開台中才有；還沒開的會拿到 Twitch 的灰色離線圖，改退回頭像

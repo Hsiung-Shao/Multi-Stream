@@ -15,7 +15,7 @@ export const TUTORIAL_IMAGE_LOCALES: Readonly<Record<string, Partial<Record<Tuto
     'custom-layout-saved.webp': { 'en': [1440, 900], 'zh-CN': [1440, 900], 'ja': [1440, 900], 'ko': [1440, 900] },
     'embed-card.webp': { 'en': [1200, 675], 'zh-CN': [1200, 675], 'ja': [1200, 675], 'ko': [1200, 675] },
     'embed-dialog.webp': { 'en': [560, 892], 'zh-CN': [560, 892], 'ja': [560, 896], 'ko': [560, 892] },
-    'embed-person-entry.webp': { 'en': [1072, 614], 'zh-CN': [1072, 570], 'ja': [1072, 614], 'ko': [1072, 614] },
+    'embed-person-entry.webp': { 'en': [1072, 553], 'zh-CN': [1072, 509], 'ja': [1072, 553], 'ko': [1072, 553] },
     'embed-widget.webp': { 'en': [480, 420], 'zh-CN': [480, 420], 'ja': [480, 420], 'ko': [480, 420] },
     'empty-window-picker.webp': { 'en': [1440, 900], 'zh-CN': [1440, 900], 'ja': [1440, 900], 'ko': [1440, 900] },
     'favorites-add-dialog.webp': { 'en': [480, 533], 'zh-CN': [480, 533], 'ja': [480, 533], 'ko': [480, 533] },

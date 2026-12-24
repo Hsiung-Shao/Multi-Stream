@@ -5,7 +5,9 @@ import { useTranslation } from 'react-i18next';
 import { cn } from '../../components/ui/utils';
 import { groupByBand, type Band } from './bands';
 import { formatClock } from './formatTime';
-import { streamKey, type ScheduleChannel, type ScheduleStream } from './types';
+import { PlatformMenu, PlatformTbdTag } from './PlatformChoice';
+import { isPlatformUndecided, platformOptions } from './streamLinks';
+import { streamKey, type ScheduleChannel, type SchedulePlatform, type ScheduleStream } from './types';
 
 export const DEFAULT_ROW_LIMIT = 14;
 
@@ -14,14 +16,14 @@ interface DayBandsProps {
     channels: Record<string, ScheduleChannel>;
     now: number;
     selected: ReadonlySet<string>;
-    onToggle: (s: ScheduleStream) => void;
+    onToggle: (s: ScheduleStream, platform?: SchedulePlatform) => void;
     /** 收藏的 vtuber_id：排該時段最前面 */
     favorites?: ReadonlySet<string>;
     /** 每段先顯示幾場（預設一排 14） */
     rowLimit?: number;
 }
 
-function BandSection({ band, items, channels, selected, onToggle, favorites, rowLimit, locale }: { band: Band; items: ScheduleStream[]; channels: Record<string, ScheduleChannel>; selected: ReadonlySet<string>; onToggle: (s: ScheduleStream) => void; favorites?: ReadonlySet<string>; rowLimit: number; locale: string }) {
+function BandSection({ band, items, channels, selected, onToggle, favorites, rowLimit, locale }: { band: Band; items: ScheduleStream[]; channels: Record<string, ScheduleChannel>; selected: ReadonlySet<string>; onToggle: (s: ScheduleStream, platform?: SchedulePlatform) => void; favorites?: ReadonlySet<string>; rowLimit: number; locale: string }) {
     const { t } = useTranslation('schedule');
     const [expanded, setExpanded] = useState(false);
     const ordered = useMemo(() => {
@@ -42,27 +44,42 @@ function BandSection({ band, items, channels, selected, onToggle, favorites, row
                     const time = s.time_tbd ? t('card.timeTbd') : startIso ? formatClock(startIso, locale) : '';
                     const checked = selected.has(streamKey(s));
                     const live = s.status === 'live';
+                    const undecided = isPlatformUndecided(s);
+                    const options = platformOptions(s, ch);
+                    const cellClass = cn(
+                        'flex w-[72px] cursor-pointer flex-col items-center gap-1 rounded-lg px-0.5 py-1.5 transition-colors hover:bg-foreground/[0.05]',
+                        checked && 'bg-primary/10',
+                    );
+                    const cell = (input: React.ReactNode) => (
+                        <>
+                            <span className="relative block size-11">
+                                {ch?.avatar ? (
+                                    <img src={ch.avatar} alt="" loading="lazy" referrerPolicy="no-referrer" className={cn('size-11 rounded-full bg-muted object-cover', checked && 'ring-2 ring-primary ring-offset-2 ring-offset-background', live && !checked && 'ring-2 ring-[#e5173f] ring-offset-2 ring-offset-background')} />
+                                ) : (
+                                    <span className={cn('block size-11 rounded-full bg-muted', checked && 'ring-2 ring-primary ring-offset-2 ring-offset-background')} aria-hidden="true" />
+                                )}
+                                {!undecided && <span className={cn('absolute -bottom-px -right-px size-3 rounded-full border-2 border-background', s.platform === 'youtube' ? 'bg-[#ff3b3b]' : 'bg-[#a970ff]')} data-platform-dot aria-hidden="true" />}
+                                {input}
+                            </span>
+                            <span className="block w-full truncate text-center text-[11px] font-semibold leading-tight text-foreground">{name}</span>
+                            <span className="-mt-0.5 block text-[10px] tabular-nums text-muted-foreground">{time}</span>
+                            {undecided && <PlatformTbdTag className="-mt-0.5 max-w-full whitespace-normal px-1 text-center text-[10px] leading-tight" />}
+                        </>
+                    );
                     return (
                         <li key={streamKey(s)}>
-                            <label
-                                title={`${name} · ${time}`}
-                                className={cn(
-                                    'flex w-[72px] cursor-pointer flex-col items-center gap-1 rounded-lg px-0.5 py-1.5 transition-colors hover:bg-foreground/[0.05]',
-                                    checked && 'bg-primary/10',
-                                )}
-                            >
-                                <span className="relative block size-11">
-                                    {ch?.avatar ? (
-                                        <img src={ch.avatar} alt="" loading="lazy" referrerPolicy="no-referrer" className={cn('size-11 rounded-full bg-muted object-cover', checked && 'ring-2 ring-primary ring-offset-2 ring-offset-background', live && !checked && 'ring-2 ring-[#e5173f] ring-offset-2 ring-offset-background')} />
-                                    ) : (
-                                        <span className={cn('block size-11 rounded-full bg-muted', checked && 'ring-2 ring-primary ring-offset-2 ring-offset-background')} aria-hidden="true" />
-                                    )}
-                                    <span className={cn('absolute -bottom-px -right-px size-3 rounded-full border-2 border-background', s.platform === 'youtube' ? 'bg-[#ff3b3b]' : 'bg-[#a970ff]')} aria-hidden="true" />
-                                    <input type="checkbox" checked={checked} onChange={() => onToggle(s)} aria-label={t('bands.pick', { name })} className="absolute inset-0 size-full cursor-pointer opacity-0" />
-                                </span>
-                                <span className="w-full truncate text-center text-[11px] font-semibold leading-tight text-foreground">{name}</span>
-                                <span className="-mt-0.5 text-[10px] tabular-nums text-muted-foreground">{time}</span>
-                            </label>
+                            {options.length > 1 && !checked ? (
+                                // 兩個平台都有的未定場次：勾選前先選平台，所以整格是選單按鈕而不是 checkbox
+                                <PlatformMenu options={options} onChoose={(p) => onToggle(s, p)}>
+                                    <button type="button" aria-label={t('bands.pick', { name })} title={`${name} · ${time}`} className={cn(cellClass, 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring')}>
+                                        {cell(null)}
+                                    </button>
+                                </PlatformMenu>
+                            ) : (
+                                <label title={`${name} · ${time}`} className={cellClass}>
+                                    {cell(<input type="checkbox" checked={checked} onChange={() => onToggle(s)} aria-label={t('bands.pick', { name })} className="absolute inset-0 size-full cursor-pointer opacity-0" />)}
+                                </label>
+                            )}
                         </li>
                     );
                 })}

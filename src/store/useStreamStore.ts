@@ -343,11 +343,13 @@ export const useStreamStore = create<StreamStoreState>()(
                     let finalUrl = trimmedUrl;
 
                     // 1. Validate & Parse
-                    if (!validateUrl(finalUrl).valid) {
+                    const validation = validateUrl(finalUrl);
+                    if (!validation.valid) {
                         if (!finalUrl.includes('.') && !finalUrl.includes('/')) {
                             finalUrl = `https://twitch.tv/${finalUrl}`;
                         } else {
-                            return { success: false, message: i18n.t('stream:url_invalid_format') };
+                            // 帶上驗證的原因：不支援的平台要看得到支援哪些
+                            return { success: false, message: validation.error || i18n.t('stream:url_invalid_format') };
                         }
                     }
 
@@ -356,6 +358,9 @@ export const useStreamStore = create<StreamStoreState>()(
                     if (!streamData || !streamData.platform) {
                         return { success: false, message: streamData?.error || i18n.t('stream:url_invalid_format') };
                     }
+
+                    // Kick 頻道名不分大小寫、又有兩個網域：正規化後重複檢查才抓得到
+                    if (streamData.platform === 'kick') finalUrl = `https://kick.com/${streamData.channelId}`;
 
                     // 2. Check Duplicates
                     const existing = state.streams.find(s => s.originalUrl === finalUrl);

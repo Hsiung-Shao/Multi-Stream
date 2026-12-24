@@ -5,6 +5,7 @@ import type { CanvasItem, LayoutSlot } from '../../types/canvas';
 import type { GridRect } from '../../utils/layoutPresets';
 import { fitChatColumn, isSharedChatLayout } from '../../utils/canvasItemOps';
 import type { LayoutPresetSpec, PresetMode } from '../../utils/layoutCatalog';
+import { STREAM_PLATFORMS, type StreamPlatform } from '../../utils/platforms';
 
 export type PickerTab = 'video' | 'chat' | 'custom';
 
@@ -40,13 +41,13 @@ export interface ThumbCell {
     /** 直播格與每路一聊的聊天室序號（1 起） */
     label?: number;
     platform?: string;
-    /** 聊天格上緣的平台色線 */
-    stripe?: 'twitch' | 'youtube' | 'both';
+    /** 聊天格上緣的平台色線，可能多色 */
+    stripe?: StreamPlatform[];
 }
 
 function stripeOf(platforms: readonly string[]): ThumbCell['stripe'] {
-    const t = platforms.includes('twitch'), y = platforms.includes('youtube');
-    return t && y ? 'both' : t ? 'twitch' : y ? 'youtube' : undefined;
+    const present = STREAM_PLATFORMS.filter(p => platforms.includes(p));
+    return present.length > 0 ? present : undefined;
 }
 
 /** 版型縮圖。platforms＝目前直播依序的平台（超過版型路數的不放上畫布） */
@@ -57,7 +58,8 @@ export function thumbCells(streams: readonly GridRect[], chats: readonly GridRec
         : { rect, kind: 'empty', label: i + 1 }));
     const chatCells = chats.map((rect, i): ThumbCell => {
         if (mode === 'e') return { rect, kind: 'chat', label: i + 1, stripe: stripeOf(placed[i] ? [placed[i]] : []) };
-        if (mode === 'm') return { rect, kind: 'chat', stripe: i === 0 ? 'twitch' : 'youtube' };
+        // 兩個聊天室：一個收 Twitch、一個收其他平台（版型預覽還沒有直播時畫 YouTube）
+        if (mode === 'm') return { rect, kind: 'chat', stripe: i === 0 ? ['twitch'] : stripeOf(placed.filter(p => p !== 'twitch')) ?? ['youtube'] };
         return { rect, kind: 'chat', stripe: stripeOf(placed) };
     });
     return [...streamCells, ...chatCells];

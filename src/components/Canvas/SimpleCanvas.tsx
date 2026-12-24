@@ -135,6 +135,9 @@ interface SimpleCanvasProps {
     renderContent: (window: CanvasWindow, renderProps: WindowRenderProps) => ReactNode;
     /** 拖曳右側聊天室欄的左緣：回報新的欄寬（格數），由上層重排。不必是穩定身分（從 ref 讀） */
     onChatColumnResize?: (cols: number) => void;
+    /** 畫布比瀏覽器視窗窄、矮多少像素（讓給不能疊在播放器上的把手） */
+    insetX?: number;
+    insetY?: number;
     className?: string;
 }
 
@@ -144,11 +147,13 @@ export const SimpleCanvas = memo(function SimpleCanvas({
     onWindowRemove,
     renderContent,
     onChatColumnResize,
+    insetX = 0,
+    insetY = 0,
     className
 }: SimpleCanvasProps) {
     // Grid configuration - recalculates on resize
     const [gridConfig, setGridConfig] = useState<GridConfig>(() =>
-        calculateGridConfig(window.innerWidth, window.innerHeight, calculateRequiredRows(toLayoutItems(windows)))
+        calculateGridConfig(window.innerWidth - insetX, window.innerHeight - insetY, calculateRequiredRows(toLayoutItems(windows)))
     );
 
     const theaterWindowId = useUIStore(s => s.theaterWindowId);
@@ -172,20 +177,21 @@ export const SimpleCanvas = memo(function SimpleCanvas({
     const onChatColumnResizeRef = useRef(onChatColumnResize);
     onChatColumnResizeRef.current = onChatColumnResize;
 
-    // Handle window resize（監聽只掛一次；視窗清單從 ref 讀）
+    // Handle window resize（視窗清單從 ref 讀；留空改變時重掛並立刻重算）
     useEffect(() => {
         const handleResize = () => {
             const next = calculateGridConfig(
-                window.innerWidth,
-                window.innerHeight,
+                window.innerWidth - insetX,
+                window.innerHeight - insetY,
                 calculateRequiredRows(toLayoutItems(windowsRef.current)),
             );
             setGridConfig(prev => (sameGrid(prev, next) ? prev : next));
         };
 
+        handleResize();
         window.addEventListener('resize', handleResize);
         return () => window.removeEventListener('resize', handleResize);
-    }, []);
+    }, [insetX, insetY]);
 
     // Recalculate grid when windows change (for infinite scrolling)
     useEffect(() => {

@@ -11,12 +11,8 @@ import { useTranslation } from 'react-i18next';
 import { useShallow } from 'zustand/react/shallow';
 import { useStreamStore } from '../../store/useStreamStore';
 import { streamContentIdsByPosition } from '../../utils/canvasItemOps';
+import { platformStyle } from '../../utils/platforms';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
-
-export const PLATFORM_DOT: Record<string, string> = {
-    twitch: '#9146FF',
-    youtube: '#FF0000',
-};
 
 interface ChatStreamSelectProps {
     /** 聊天室視窗的 canvas item id */
@@ -68,7 +64,7 @@ export const ChatStreamSelect = memo(function ChatStreamSelect({ chatItemId, act
                         <span
                             aria-hidden
                             className="size-1.5 shrink-0 rounded-full"
-                            style={{ background: PLATFORM_DOT[platforms[idx]] ?? '#94a3b8' }}
+                            style={{ background: platformStyle(platforms[idx])?.brand ?? '#94a3b8' }}
                         />
                         <span className="truncate">{labels[idx]}</span>
                     </SelectItem>

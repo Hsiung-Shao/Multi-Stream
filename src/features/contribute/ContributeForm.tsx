@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useForm, Controller, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { AlertTriangle, CheckCircle2, ExternalLink, Loader2, Send } from 'lucide-react';
+import { AlertTriangle, ExternalLink, Loader2, Send } from 'lucide-react';
 import { Input } from '../../components/ui/input';
 import { Textarea } from '../../components/ui/textarea';
 import { Label } from '../../components/ui/label';
@@ -17,8 +17,10 @@ import { TurnstileWidget, type TurnstileHandle } from '../../components/turnstil
 import { schedulePersonPage } from '../../config/schedulePerson';
 import { submitContribution, SubmitError, type AffiliationType } from './api';
 import { useChannelLookup } from './useChannelLookup';
-import { useGroupNames } from './useGroupNames';
+import { useGroups, type GroupsStatus } from './useGroups';
+import { matchGroup, type GroupInfo } from './groupMatch';
 import { ContributePreviewCard } from './ContributePreviewCard';
+import { SubmitDone } from './SubmitNotice';
 import { isHttpUrl } from './urlValidation';
 
 const NATIONALITIES = ['TW', 'HK', 'MY', 'JP', 'KR', 'OTHER'] as const;
@@ -29,6 +31,7 @@ interface FormValues {
     name: string;
     affiliation: AffiliationType;
     groupName: string;
+    groupUrl: string;
     nationality: (typeof NATIONALITIES)[number];
     evidenceUrl: string;
     bio: string;
@@ -47,6 +50,7 @@ const EMPTY: FormValues = {
     name: '',
     affiliation: 'personal',
     groupName: '',
+    groupUrl: '',
     nationality: 'TW',
     evidenceUrl: '',
     bio: '',
@@ -59,6 +63,13 @@ const EMPTY: FormValues = {
     note: '',
     contact: '',
 };
+
+/** 填的公司或社團不在資料庫時回比對結果。清單讀取中或失敗時不下判斷，回 null */
+function findNewGroup(affiliation: AffiliationType, groupName: string, groups: GroupInfo[], status: GroupsStatus) {
+    if (affiliation === 'personal' || status !== 'ready') return null;
+    const match = matchGroup(groupName, groups);
+    return match.state === 'new' ? match : null;
+}
 
 /** 欄位外框：label、必填標記、提示或錯誤；子元素拿到 aria 屬性（連到提示與錯誤） */
 function Field({
@@ -104,8 +115,8 @@ function SectionHeading({ children }: { children: ReactNode }) {
 
 export function ContributeForm({ initialName = '' }: { initialName?: string }) {
     const { t } = useTranslation('schedule');
-    const groupNames = useGroupNames();
-    const { control, register, handleSubmit, setValue, getValues, reset, formState } = useForm<FormValues>({
+    const { groups, status: groupsStatus } = useGroups();
+    const { control, register, handleSubmit, setValue, setFocus, getValues, reset, formState } = useForm<FormValues>({
         defaultValues: { ...EMPTY, name: initialName },
         mode: 'onTouched',
     });
@@ -158,6 +169,16 @@ export function ContributeForm({ initialName = '' }: { initialName?: string }) {
         [values, groupLabel, lookup.status],
     );
 
+    const newGroup = useMemo(
+        () => findNewGroup(values.affiliation ?? 'personal', values.groupName ?? '', groups, groupsStatus),
+        [values.affiliation, values.groupName, groups, groupsStatus],
+    );
+    const pickGroup = (name: string) => {
+        setValue('groupName', name, { shouldValidate: true });
+        // 被點的按鈕會消失，焦點移回名稱欄位
+        setFocus('groupName');
+    };
+
     const onSubmit = async (v: FormValues) => {
         setServerError(null);
         const avatar = v.avatarUrl.trim();
@@ -168,7 +189,12 @@ export function ContributeForm({ initialName = '' }: { initialName?: string }) {
                 nationality: v.nationality,
                 // 台灣不需要證據：欄位隱藏後殘留的舊值不送
                 nationalityEvidenceUrl: v.nationality === 'TW' ? undefined : v.evidenceUrl.trim() || undefined,
-                affiliation: { type: v.affiliation, groupName: v.affiliation === 'personal' ? undefined : v.groupName.trim() },
+                affiliation: {
+                    type: v.affiliation,
+                    groupName: v.affiliation === 'personal' ? undefined : v.groupName.trim(),
+                    // 只有新團體才送：欄位隱藏後殘留的舊值不送
+                    groupUrl: findNewGroup(v.affiliation, v.groupName, groups, groupsStatus) ? v.groupUrl.trim() || undefined : undefined,
+                },
                 bio: v.bio.trim() || undefined,
                 avatarUrl: avatar && avatar !== autoFilled.current.avatarUrl ? avatar : undefined,
                 subscriberCount: v.subscribers.trim() || undefined,
@@ -190,27 +216,22 @@ export function ContributeForm({ initialName = '' }: { initialName?: string }) {
 
     if (done) {
         return (
-            <div role="status" className="mx-auto flex max-w-lg flex-col items-center gap-3 rounded-2xl border border-border px-6 py-14 text-center">
-                <CheckCircle2 className="size-10 text-emerald-500" aria-hidden="true" />
-                <h2 className="text-xl font-bold">{t('contribute.successTitle')}</h2>
-                <p className="text-sm text-muted-foreground">{t('contribute.successBody', { name: done })}</p>
-                <div className="mt-2 flex flex-wrap justify-center gap-2">
-                    <Button
-                        variant="outline"
-                        onClick={() => {
-                            reset(EMPTY);
-                            autoFilled.current = { name: '', avatarUrl: '' };
-                            setDone(null);
-                            setExisting(null);
-                        }}
-                    >
-                        {t('contribute.successAgain')}
-                    </Button>
-                    <Button asChild>
-                        <RouteLink to="schedule">{t('contribute.backToSchedule')}</RouteLink>
-                    </Button>
-                </div>
-            </div>
+            <SubmitDone title={t('contribute.successTitle')} body={t('contribute.successBody', { name: done })}>
+                <Button
+                    variant="outline"
+                    onClick={() => {
+                        reset(EMPTY);
+                        autoFilled.current = { name: '', avatarUrl: '' };
+                        setDone(null);
+                        setExisting(null);
+                    }}
+                >
+                    {t('contribute.successAgain')}
+                </Button>
+                <Button asChild>
+                    <RouteLink to="schedule">{t('contribute.backToSchedule')}</RouteLink>
+                </Button>
+            </SubmitDone>
         );
     }
 
@@ -322,27 +343,63 @@ export function ContributeForm({ initialName = '' }: { initialName?: string }) {
                     />
                 </fieldset>
                 {values.affiliation !== 'personal' && (
-                    <Field id="cf-group" label={t('contribute.groupName')} required error={errors.groupName?.message}>
-                        {(aria) => (
-                            <>
-                                <Input
-                                    {...aria}
-                                    list="cf-group-options"
-                                    maxLength={100}
-                                    placeholder={t('contribute.groupNamePlaceholder')}
-                                    {...register('groupName', {
-                                        ...maxLen(100),
-                                        validate: (v) => getValues('affiliation') === 'personal' || !!v.trim() || t('contribute.required'),
-                                    })}
-                                />
-                                <datalist id="cf-group-options">
-                                    {groupNames.map((a) => (
-                                        <option key={a} value={a} />
-                                    ))}
-                                </datalist>
-                            </>
+                    <div>
+                        <Field id="cf-group" label={t('contribute.groupName')} required error={errors.groupName?.message}>
+                            {(aria) => (
+                                <>
+                                    <Input
+                                        {...aria}
+                                        list="cf-group-options"
+                                        maxLength={100}
+                                        placeholder={t('contribute.groupNamePlaceholder')}
+                                        {...register('groupName', {
+                                            ...maxLen(100),
+                                            validate: (v) => getValues('affiliation') === 'personal' || !!v.trim() || t('contribute.required'),
+                                        })}
+                                    />
+                                    <datalist id="cf-group-options">
+                                        {groups
+                                            .filter((g) => g.kind === 'agency' || g.kind === 'circle')
+                                            .map((g) => (
+                                                <option key={g.name} value={g.name} />
+                                            ))}
+                                    </datalist>
+                                </>
+                            )}
+                        </Field>
+                        {/* live region 要先在畫面上，內容出現時螢幕閱讀器才會唸 */}
+                        <p aria-live="polite" className="text-xs text-muted-foreground [&:not(:empty)]:mt-1.5">
+                            {newGroup ? t('contribute.newGroup') : ''}
+                        </p>
+                        {newGroup && newGroup.similar.length > 0 && (
+                            <div role="group" aria-labelledby="cf-group-similar" className="mt-2 flex flex-wrap items-center gap-2">
+                                <span id="cf-group-similar" className="text-xs text-muted-foreground">{t('contribute.similarGroups')}</span>
+                                {newGroup.similar.map((g) => (
+                                    <Button key={g.name} type="button" variant="outline" size="sm" onClick={() => pickGroup(g.name)} className="h-auto min-h-8 max-w-full whitespace-normal break-all py-1 text-left">
+                                        {g.name}
+                                    </Button>
+                                ))}
+                            </div>
                         )}
-                    </Field>
+                        {newGroup && (
+                            <div className="mt-5">
+                                <Field id="cf-group-url" label={t('contribute.groupUrl')} error={errors.groupUrl?.message}>
+                                    {(aria) => (
+                                        <Input
+                                            {...aria}
+                                            inputMode="url"
+                                            maxLength={2048}
+                                            placeholder="https://…"
+                                            {...register('groupUrl', {
+                                                validate: (v) =>
+                                                    !findNewGroup(getValues('affiliation'), getValues('groupName'), groups, groupsStatus) || !v.trim() || isHttpUrl(v) || t('contribute.invalidUrl'),
+                                            })}
+                                        />
+                                    )}
+                                </Field>
+                            </div>
+                        )}
+                    </div>
                 )}
 
                 <Field id="cf-bio" label={t('contribute.bio')} error={errors.bio?.message}>

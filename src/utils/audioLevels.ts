@@ -1,3 +1,5 @@
+import type { StreamPlatform } from './platforms';
+
 /**
  * 每路音量（level）＝播放器實際播的音量，0～100，可以有小數。2026-12 起取代「推桿 × 總音量」：
  * 面板上的數字跟播放器上看到的一樣（用戶回報「推桿 38、播放器 11%」看不懂）。
@@ -21,6 +23,9 @@ export function streamLevel(stream: { level?: number; volume?: number }, master:
     if (typeof stream.level === 'number' && Number.isFinite(stream.level)) return clampLevel(stream.level);
     return roundStoredLevel(((stream.volume ?? 100) * master) / 100);
 }
+
+/** 本站能不能調這個平台的音量：Kick 播放器沒有控制介面（store 仍照舊保存它的 level，只是沒有人讀） */
+export const supportsVolume = (platform: StreamPlatform) => platform !== 'kick';
 
 /** 新增一路的預設音量：不超過目前總音量，免得大家都很小聲時突然冒出一路 50% */
 export function defaultNewLevel(master: number): number {

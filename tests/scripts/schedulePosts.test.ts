@@ -3,11 +3,9 @@
 // T 編號對應計畫〈社群週表讀圖排程調整〉的測試規格表
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { extractInitialData, imageBaseUrl, imageFullUrl, isScheduleCandidate, parsePostsHtml, POST_ID_RE, relativeToDate, SCHEDULE_KEYWORD_RE } from '../../scripts/schedule-posts/lib/posts.mjs';
-import { buildStreamRows, decide, postExternalId, reviewEntries, taipeiDate, taipeiToIso, validateScheduleEntries } from '../../scripts/schedule-posts/lib/rules.mjs';
+import { extractInitialData, imageBaseUrl, imageFullUrl, isScheduleCandidate, parsePostsHtml, POST_ID_RE, relativeToDate, SCHEDULE_KEYWORD_RE, weekEnded } from '../../scripts/schedule-posts/lib/posts.mjs';
+import { buildStreamRows, decide, isAuditSample, postExternalId, reconcile, rereadKind, resolvePost, sliceText, taipeiDate, taipeiToIso, validateScheduleEntries } from '../../scripts/schedule-posts/lib/rules.mjs';
 import { buildInstructions, candidateSection, RESULT_SCHEMA } from '../../scripts/schedule-posts/lib/instructions.mjs';
-// buildReviewPayload 尚未實作：用命名空間呼叫，函式不存在時只讓 T27 以「不是函式」失敗
-import * as rules from '../../scripts/schedule-posts/lib/rules.mjs';
 import { isLocalUrl, loadEnv, parseEnvText } from '../../scripts/schedule-posts/lib/env.mjs';
 
 // jsdom 環境下 import.meta.url 不是 file:，用相對於 repo 根目錄的路徑
@@ -55,6 +53,27 @@ describe('relativeToDate', () => {
   });
 });
 
+describe('weekEnded', () => {
+  const tw = (s: string) => Date.parse(`${s}+08:00`);
+  const now = tw('2026-12-23T09:00');
+  const post = tw('2026-12-14T09:00');
+  it('文字寫的範圍已經結束就不用讀', () => {
+    for (const s of ['【12/14~12/20直播週表】', '【𝟏𝟐/𝟏𝟒 - 𝟏𝟐/𝟐𝟎】週表', '【1214-1220週表】', '12.14 - 12.20 周表', '12/14(月) ～ 12/20(日)', '2026/12/14~2026/12/20']) expect(weekEnded(s, post, now), s).toBe(true);
+  });
+  it('還沒結束、沒寫範圍、或有另一段未結束的都照讀', () => {
+    for (const s of ['12/21-12/27 週表', '本週週表', '12/14-12/20、12/21-12/27', '週二 12/15 有連動', '20.30-22.00 週表']) expect(weekEnded(s, post, now), s).toBe(false);
+  });
+  it('發文時範圍早已結束＝忘了改日期，照讀', () => {
+    expect(weekEnded('【12/14~12/20周表更新】', tw('2026-12-21T20:00'), now)).toBe(false);
+  });
+  it('最後一天的深夜場留到隔天早上六點；跨年範圍', () => {
+    expect(weekEnded('12/14-12/20', post, tw('2026-12-21T02:00'))).toBe(false);
+    expect(weekEnded('12/14-12/20', post, tw('2026-12-21T06:00'))).toBe(true);
+    expect(weekEnded('12/28-1/3 週表', tw('2026-12-28T10:00'), tw('2027-01-02T10:00'))).toBe(false);
+    expect(weekEnded('12/28-1/3 週表', tw('2027-01-01T10:00'), tw('2027-01-04T10:00'))).toBe(true);
+  });
+});
+
 describe('isScheduleCandidate', () => {
   const posts = parsePostsHtml(html);
   it('有圖＋10 天內＋文字含關鍵字才送', () => {
@@ -99,66 +118,63 @@ describe('rules：台北時間與列檢查', () => {
     // 2026-10-14 改版：10/04 早於今天 → past_day；10/08 沒時間 → 時間未定（台北當天 00:00，排在 10/07 20:00 之後）
     expect(v.accepted.map((e) => `${e.date} ${e.time} ${e.platform}`)).toEqual(['2026-10-05 20:00 youtube', '2026-10-06 20:00 youtube', '2026-10-07 20:00 twitch', '2026-10-08 null youtube']);
     expect(v.rejected.map((r) => r.reason).sort()).toEqual(['date_out_of_window', 'duplicate', 'past_day', 'rest']);
-    // 時間未定那列信心 0.3 低於單列門檻 → 整批送審
-    expect(decide(parsed, v)).toBe('review');
+    // 時間未定那列信心 0.3 低於單列門檻 → 要再讀一次圖
+    expect(decide(parsed, v)).toBe('reread');
   });
 
-  it('決策：不是週表→none；信心不足→review；剔除太多→review；沒有可用列但有可疑列→review', () => {
+  it('決策：不是週表→none；信心不足→reread；剔除太多→reread；一列可用的都沒有→none', () => {
     const postDate = NOW;
     const ok = { date: '2026-10-06', time: '20:00', title: 'x', platform: 'youtube', is_rest: false, confidence: 0.9 };
     expect(decide({ is_schedule: false, confidence: 0.9, entries: [] }, validateScheduleEntries({ entries: [] }, { postDate, now: NOW }))).toBe('none');
     const low = { is_schedule: true, confidence: 0.5, entries: [ok] };
-    expect(decide(low, validateScheduleEntries(low, { postDate, now: NOW }))).toBe('review');
+    expect(decide(low, validateScheduleEntries(low, { postDate, now: NOW }))).toBe('reread');
     const lowEntry = { is_schedule: true, confidence: 0.9, entries: [{ ...ok, confidence: 0.4 }] };
-    expect(decide(lowEntry, validateScheduleEntries(lowEntry, { postDate, now: NOW }))).toBe('review');
+    expect(decide(lowEntry, validateScheduleEntries(lowEntry, { postDate, now: NOW }))).toBe('reread');
     const far = { date: '2026-11-06', time: '20:00', title: 'y', platform: 'youtube', is_rest: false, confidence: 0.9 };
     const tooMany = { is_schedule: true, confidence: 0.9, entries: [ok, far, { ...far, date: '2026-11-07' }] };
-    expect(decide(tooMany, validateScheduleEntries(tooMany, { postDate, now: NOW }))).toBe('review');
+    expect(decide(tooMany, validateScheduleEntries(tooMany, { postDate, now: NOW }))).toBe('reread');
     const onlyBad = { is_schedule: true, confidence: 0.9, entries: [far] };
-    expect(decide(onlyBad, validateScheduleEntries(onlyBad, { postDate, now: NOW }))).toBe('review');
+    expect(decide(onlyBad, validateScheduleEntries(onlyBad, { postDate, now: NOW }))).toBe('none');
     const onlyRest = { is_schedule: true, confidence: 0.9, entries: [{ ...ok, is_rest: true }] };
-    expect(decide(onlyRest, validateScheduleEntries(onlyRest, { postDate, now: NOW }))).toBe('none');
-    // 圖上只有日期與標題、沒有時間：2026-10-14 起改成時間未定場次通過；整體信心不足仍送審
+    // 全部休息也要處理：舊週表那幾天的場次要撤掉
+    expect(decide(onlyRest, validateScheduleEntries(onlyRest, { postDate, now: NOW }))).toBe('publish');
+    // 圖上只有日期與標題、沒有時間：2026-10-14 起改成時間未定場次通過；整體信心不足要重讀
     const noTime = { is_schedule: true, confidence: 0.5, entries: [{ ...ok, time: null }, { ...ok, date: '2026-10-07', time: null }, { ...ok, is_rest: true }] };
     const vNoTime = validateScheduleEntries(noTime, { postDate, now: NOW });
     expect(vNoTime.rejected.map((r) => r.reason)).toEqual(['rest']);
     expect(vNoTime.accepted.map((e) => `${e.date} ${e.time} ${e.timeTbd}`)).toEqual(['2026-10-06 null true', '2026-10-07 null true']);
-    expect(decide(noTime, vNoTime)).toBe('review');
-    // 時間未定列＋一列超出範圍：通過的唯一一列是時間未定（過半，T20）→ 送審，送審內容就是通過的列
+    expect(decide(noTime, vNoTime)).toBe('reread');
+    // 時間未定列＋一列超出範圍：通過的那列照常上架
     const noTimeAndFar = { is_schedule: true, confidence: 0.9, entries: [{ ...ok, time: null }, far] };
     const vFar = validateScheduleEntries(noTimeAndFar, { postDate, now: NOW });
-    expect(decide(noTimeAndFar, vFar)).toBe('review');
-    expect(reviewEntries(vFar).map((e) => `${e.date} ${e.time}`)).toEqual(['2026-10-06 null']);
-    // 沒日期（模型給 null 或非 ISO 字串）＋沒時間：也不送審（review 修正：原本會建出 0 列待審）
+    expect(decide(noTimeAndFar, vFar)).toBe('publish');
+    expect(vFar.accepted.map((e) => `${e.date} ${e.time}`)).toEqual(['2026-10-06 null']);
+    // 沒日期（模型給 null 或非 ISO 字串）＋沒時間：沒有可用的列
     const noDate = { is_schedule: true, confidence: 0.5, entries: [{ ...ok, date: null, time: null }, { ...ok, date: '10/7' }] };
     const vNoDate = validateScheduleEntries(noDate, { postDate, now: NOW });
     expect(vNoDate.rejected.map((r) => r.reason).sort()).toEqual(['no_date', 'no_date']);
     expect(decide(noDate, vNoDate)).toBe('none');
-    expect(reviewEntries(vNoDate)).toEqual([]);
-    // 日曆上不存在、又超出範圍的日期（先被判 date_out_of_window）：不送審（核准 RPC 的 ::date 會報錯）
+    // 日曆上不存在、又超出範圍的日期（先被判 date_out_of_window）：沒有可用的列
     const badCal = { is_schedule: true, confidence: 0.9, entries: [{ ...ok, date: '2027-02-30' }] };
     const vBadCal = validateScheduleEntries(badCal, { postDate, now: NOW });
     expect(vBadCal.rejected.map((r) => r.reason)).toEqual(['date_out_of_window']);
-    expect(reviewEntries(vBadCal)).toEqual([]);
     expect(decide(badCal, vBadCal)).toBe('none');
-    // 全部是今天以前的日期：不送審（審核者也無法讓過去的場次變成可寫）
+    // 全部是今天以前的日期：沒有可用的列
     const allPast = { is_schedule: true, confidence: 0.9, entries: [{ ...ok, date: '2026-10-04' }] };
     expect(validateScheduleEntries(allPast, { postDate, now: NOW }).rejected.map((r) => r.reason)).toEqual(['past_day']);
     const vPast = validateScheduleEntries(allPast, { postDate, now: NOW });
     expect(decide(allPast, vPast)).toBe('none');
-    expect(reviewEntries(vPast)).toEqual([]);
     // 今天、但已過 3 小時寬限：仍是 past（NOW＝台北 14:00，10:00 那場）
     const todayPast = { is_schedule: true, confidence: 0.9, entries: [{ ...ok, date: '2026-10-05', time: '10:00' }] };
     const vTodayPast = validateScheduleEntries(todayPast, { postDate, now: NOW });
     expect(vTodayPast.rejected.map((r) => r.reason)).toEqual(['past']);
     expect(decide(todayPast, vTodayPast)).toBe('none');
-    // 有時間與沒時間的列混合：沒時間的列以時間未定通過；3 列中 2 列時間未定（過半，T20）→ 送審
+    // 有時間與沒時間的列混合：沒時間的列以時間未定通過；時間未定過半也照常上架
     const mixed = { is_schedule: true, confidence: 0.9, entries: [ok, { ...ok, date: '2026-10-07', time: null }, { ...ok, date: '2026-10-08', time: null }] };
     const vMixed = validateScheduleEntries(mixed, { postDate, now: NOW });
     expect(vMixed.accepted).toHaveLength(3);
     expect(vMixed.rejected).toEqual([]);
-    expect(decide(mixed, vMixed)).toBe('review');
-    expect(reviewEntries(vMixed)).toEqual(vMixed.accepted);
+    expect(decide(mixed, vMixed)).toBe('publish');
   });
 
   it('external_id 形狀', () => {
@@ -194,7 +210,7 @@ describe('rules：今天以前剔除與時間未定場次（2026-10-14）', () =
     const parsed = { is_schedule: true, confidence: 0.9, entries: week.map((d) => e(d, '20:00')) };
     const v = validateScheduleEntries(parsed, { postDate: POST12, now: NOW14 });
     expect(v.accepted).toHaveLength(5);
-    expect(decide(parsed, v)).toBe('write');
+    expect(decide(parsed, v)).toBe('publish');
   });
 
   it('T6 past_day 比通過的列多仍直接寫入', () => {
@@ -206,7 +222,7 @@ describe('rules：今天以前剔除與時間未定場次（2026-10-14）', () =
     const v = validateScheduleEntries(parsed, { postDate: POST12, now });
     expect(v.rejected.map((r) => r.reason)).toEqual(['past_day', 'past_day', 'past_day', 'past_day', 'past_day']);
     expect(v.accepted.map((x) => x.date)).toEqual(['2026-10-17', '2026-10-18']);
-    expect(decide(parsed, v)).toBe('write');
+    expect(decide(parsed, v)).toBe('publish');
   });
 
   it('T7 沒時間的列以時間未定通過', () => {
@@ -266,36 +282,8 @@ describe('rules：今天以前剔除與時間未定場次（2026-10-14）', () =
   });
 });
 
-describe('rules：時間未定過半就送審（2026-10-14）', () => {
-  const NOW14 = Date.parse('2026-10-14T10:00:00+08:00');
-  const e = (date: string, time: string | null) => ({ date, time, title: `${date} ${time}`, platform: 'youtube', is_rest: false, confidence: 0.9 });
-  const run = (entries: ReturnType<typeof e>[]) => {
-    const parsed = { is_schedule: true, confidence: 0.9, entries };
-    const v = validateScheduleEntries(parsed, { postDate: NOW14, now: NOW14 });
-    expect(v.rejected).toEqual([]);
-    return decide(parsed, v);
-  };
-
-  it('T20 通過的 3 列中 2 列時間未定時即使信心高也送審', () => {
-    expect(run([e('2026-10-15', '20:00'), e('2026-10-16', null), e('2026-10-17', null)])).toBe('review');
-  });
-
-  it('T20 通過的列全是時間未定時送審', () => {
-    expect(run([e('2026-10-15', null), e('2026-10-16', null)])).toBe('review');
-  });
-
-  it('T20 3 列中 1 列時間未定時照舊寫入', () => {
-    expect(run([e('2026-10-15', '20:00'), e('2026-10-16', '20:00'), e('2026-10-17', null)])).toBe('write');
-  });
-
-  it('T20 時間未定剛好一半時照舊寫入', () => {
-    expect(run([e('2026-10-15', '20:00'), e('2026-10-16', '20:00'), e('2026-10-17', null), e('2026-10-18', null)])).toBe('write');
-  });
-});
-
 describe('rules：讀圖結果組成 streams 列（2026-10-14）', () => {
   const c = { vtuberId: 'v1', channelId: 'ytCh', postId: 'UgkxPost', postDate: Date.parse('2026-10-14T00:00:00.000Z') };
-  const FETCHED = '2026-10-14T14:00:00.000Z';
   const entry = (date: string, time: string | null, platform = 'youtube') => ({
     date, time, timeTbd: time === null, title: `${date} ${time}`, platform, confidence: 0.9,
     scheduledStart: time === null ? `${date}T00:00:00+08:00` : `${date}T${time}:00+08:00`,
@@ -307,93 +295,144 @@ describe('rules：讀圖結果組成 streams 列（2026-10-14）', () => {
   ];
 
   it('每列的 announced_at 都是發文時間', () => {
-    const rows = buildStreamRows(c, items, { twitchChannelId: 'twCh', fetchedAt: FETCHED });
+    const rows = buildStreamRows(c, items, 'twCh');
     expect(rows.map((r) => r.announced_at)).toEqual(Array(3).fill('2026-10-14T00:00:00.000Z'));
   });
 
   it('time_tbd 依 timeTbd、external_id 保留原序號', () => {
-    const rows = buildStreamRows(c, items, { twitchChannelId: 'twCh', fetchedAt: FETCHED });
+    const rows = buildStreamRows(c, items, 'twCh');
     expect(rows.map((r) => r.time_tbd)).toEqual([false, true, false]);
     expect(rows.map((r) => r.external_id)).toEqual([postExternalId('UgkxPost', 1), postExternalId('UgkxPost', 3), postExternalId('UgkxPost', 4)]);
   });
 
-  it('Twitch 列有 Twitch 頻道時寫 Twitch、沒有時退回 YouTube 頻道', () => {
-    const withTw = buildStreamRows(c, items, { twitchChannelId: 'twCh', fetchedAt: FETCHED });
+  it('Twitch 列有 Twitch 頻道時寫 Twitch、沒有登錄時標平台未定', () => {
+    const withTw = buildStreamRows(c, items, 'twCh');
     expect(withTw.map((r) => [r.platform, r.channel_id])).toEqual([['youtube', 'ytCh'], ['youtube', 'ytCh'], ['twitch', 'twCh']]);
-    const noTw = buildStreamRows(c, items, { twitchChannelId: null, fetchedAt: FETCHED });
-    expect(noTw.map((r) => [r.platform, r.channel_id])).toEqual([['youtube', 'ytCh'], ['youtube', 'ytCh'], ['youtube', 'ytCh']]);
+    const noTw = buildStreamRows(c, items, null);
+    expect(noTw.map((r) => [r.platform, r.channel_id, r.platform_tbd])).toEqual([['youtube', 'ytCh', false], ['youtube', 'ytCh', false], ['youtube', 'ytCh', true]]);
   });
 
-  it('每列欄位集一致（PostgREST bulk upsert 欄位不一致會抹成 null）', () => {
-    const rows = buildStreamRows(c, items, { twitchChannelId: 'twCh', fetchedAt: FETCHED });
+  it('看不出平台時標平台未定，佔位固定用 YouTube 頻道', () => {
+    const [row] = buildStreamRows(c, [{ e: entry('2026-10-15', '20:00', 'unknown'), n: 1 }], 'twCh');
+    expect(row).toMatchObject({ platform: 'youtube', channel_id: 'ytCh', platform_tbd: true });
+  });
+
+  it('每列欄位集一致', () => {
+    const rows = buildStreamRows(c, items, 'twCh');
     const keys = Object.keys(rows[0]).sort();
     for (const r of rows) expect(Object.keys(r).sort()).toEqual(keys);
-    expect(rows[0]).toMatchObject({ vtuber_id: 'v1', source: 'community_post', status: 'scheduled', scheduled_start: items[0].e.scheduledStart, fetched_at: FETCHED, merged_with: null, is_schedule_frame: false });
+    expect(rows[0]).toMatchObject({ scheduled_start: items[0].e.scheduledStart, platform_tbd: false, time_tbd: false });
   });
 });
 
-describe('buildReviewPayload：送審 payload（2026-10-14）', () => {
+describe('rules：看不準的處理（免人工審核）', () => {
   const NOW14 = Date.parse('2026-10-14T10:00:00+08:00');
-  const POSTED = Date.parse('2026-10-13T21:30:00+08:00');
-  const base = {
-    vtuberId: '11111111-1111-4111-8111-111111111111',
-    name: '懶貓子',
-    slug: 'lazycat',
-    channelId: '22222222-2222-4222-8222-222222222222',
-    externalId: 'UCswRX8mNNdn1fjRctZqzjgA',
-    postId: 'UgkxArOhmT2c-kJTMe353hLottirT7KGGe4N',
-    postDate: POSTED,
-    imageUrl: 'https://yt3.ggpht.com/x=s1600',
-    text: '本週行程',
-  };
-  const parsed = {
-    is_schedule: true,
-    confidence: 0.6,
-    entries: [
-      { date: '2026-10-15', time: '20:00', title: '雜談', platform: 'twitch', is_rest: false, confidence: 0.9 },
-      { date: '2026-10-16', time: null, title: '歌回', platform: 'unknown', is_rest: false, confidence: 0.8 },
-      { date: '2026-10-17', time: null, title: '', platform: 'youtube', is_rest: true, confidence: 1 },
-    ],
-  };
-  const v = validateScheduleEntries(parsed, { postDate: POSTED, now: NOW14 });
-  const build = (c: Record<string, unknown>) => rules.buildReviewPayload(c, v, { confidence: 0.6, model: 'claude-test' });
+  const ctx = { postDate: NOW14, now: NOW14 };
+  const e = (date: string, time: string | null, over: Record<string, unknown> = {}) => ({ date, time, title: 'x', platform: 'youtube', is_rest: false, confidence: 0.9, ...over });
+  const read = (entries: unknown[], over: Record<string, unknown> = {}) => validateScheduleEntries({ is_schedule: true, confidence: 0.9, entries, ...over } as never, ctx);
+  const brief = (rows: Array<{ date: string; time: string | null; platform: string }>) => rows.map((r) => `${r.date.slice(8)} ${r.time} ${r.platform}`);
 
-  it('T27 YouTube 候選的送審 payload 與現行欄位一致並多了發文時間', () => {
-    expect(build(base)).toEqual({
-      vtuber_id: base.vtuberId,
-      vtuber_name: '懶貓子',
-      vtuber_slug: 'lazycat',
-      channel_id: base.channelId,
-      platform: 'youtube',
-      entries: [
-        { date: '2026-10-15', time: '20:00', title: '雜談', platform: 'twitch' },
-        { date: '2026-10-16', time: null, title: '歌回', platform: 'youtube' },
-      ],
-      source: 'vision',
-      post_id: base.postId,
-      post_url: `https://www.youtube.com/post/${base.postId}`,
-      published_at: '2026-10-13T13:30:00.000Z',
-      image_url: base.imageUrl,
-      confidence: 0.6,
-      model: 'claude-test',
-      rejected: [{ reason: 'rest', entry: parsed.entries[2] }],
-    });
+  it('圖上的星期和日期對不上時不收那一列；全部對不上要重讀', () => {
+    // 2026-10-15 是星期四
+    const v = read([e('2026-10-15', '20:00', { weekday: '四' }), e('2026-10-16', '20:00', { weekday: '四' }), e('2026-10-17', '20:00', { weekday: null })]);
+    expect(v.accepted.map((x) => x.date)).toEqual(['2026-10-15', '2026-10-17']);
+    expect(v.rejected.map((r) => r.reason)).toEqual(['weekday_mismatch']);
+    const parsed = { is_schedule: true, confidence: 0.9, entries: [e('2026-10-16', '20:00', { weekday: '四' })] };
+    expect(decide(parsed as never, validateScheduleEntries(parsed as never, ctx))).toBe('reread');
   });
 
-  it('T27 X 候選的 post_url 沿用候選自帶的網址', () => {
-    const xUrl = 'https://x.com/lazycat/status/1845000000000000000';
-    const p = build({ ...base, postId: 'x:1845000000000000000', postUrl: xUrl });
-    expect(p.post_id).toBe('x:1845000000000000000');
-    expect(p.post_url).toBe(xUrl);
-    expect(p.published_at).toBe('2026-10-13T13:30:00.000Z');
+  it('30:00 換成隔天早上時，星期差一天不算矛盾；白天的場次差一天仍算', () => {
+    const v = read([e('2026-10-16', '06:00', { weekday: '四' }), e('2026-10-17', '23:00', { weekday: '日' }), e('2026-10-18', '15:00', { weekday: '六' }), e('2026-10-19', null, { weekday: '日' })]);
+    expect(v.accepted.map((x) => x.date)).toEqual(['2026-10-16', '2026-10-17']);
   });
 
-  it('T27 送審列就是 reviewEntries 的結果（一列都沒通過時送超出範圍的列）', () => {
-    const far = { is_schedule: true, confidence: 0.9, entries: [{ date: '2026-11-20', time: '21:00', title: '遠', platform: 'youtube', is_rest: false, confidence: 0.9 }] };
-    const vFar = validateScheduleEntries(far, { postDate: POSTED, now: NOW14 });
-    const p = rules.buildReviewPayload(base, vFar, { confidence: 0.9, model: 'm' });
-    expect(p.entries).toEqual([{ date: '2026-11-20', time: '21:00', title: '遠', platform: 'youtube' }]);
-    expect(p.rejected.map((r: { reason: string }) => r.reason)).toEqual(['date_out_of_window']);
+  it('超過 10 天的日期只有圖上明寫月日才收，最多 31 天', () => {
+    const rows = [e('2026-10-24', '20:00'), e('2026-10-25', '20:00'), e('2026-11-14', '20:00'), e('2026-11-15', '20:00')];
+    expect(read(rows).accepted.map((x) => x.date)).toEqual(['2026-10-24']);
+    expect(read(rows, { dates_printed: true }).accepted.map((x) => x.date)).toEqual(['2026-10-24', '2026-10-25', '2026-11-14']);
+  });
+
+  it('沒公布平台保留「看不出來」，不猜 YouTube', () => {
+    expect(read([e('2026-10-15', '20:00', { platform: 'unknown' }), e('2026-10-16', '20:00', { platform: 'twitch' })]).accepted.map((x) => x.platform)).toEqual(['unknown', 'twitch']);
+  });
+
+  it('休息日只收今天起、且當天沒有其他場次的日期', () => {
+    const rest = (d: string) => e(d, null, { is_rest: true });
+    const v = read([rest('2026-10-13'), rest('2026-10-15'), rest('2026-10-16'), e('2026-10-16', '20:00')]);
+    expect(v.restDates).toEqual(['2026-10-15']);
+  });
+
+  it('抽查約一成，同一篇每次結果相同；不是週表的不抽', () => {
+    const ids = Array.from({ length: 2000 }, (_, i) => `Ugkx${i}`);
+    const picked = ids.filter(isAuditSample);
+    expect(picked.length).toBeGreaterThan(140);
+    expect(picked.length).toBeLessThan(260);
+    expect(ids.filter(isAuditSample)).toEqual(picked);
+    const parsed = { is_schedule: true, confidence: 0.9, entries: [e('2026-10-15', '20:00')] };
+    const v = validateScheduleEntries(parsed as never, ctx);
+    const notPicked = ids.find((id) => !isAuditSample(id))!;
+    expect(rereadKind(parsed as never, v, picked[0])).toBe('audit');
+    expect(rereadKind(parsed as never, v, notPicked)).toBeNull();
+    expect(rereadKind({ ...parsed, confidence: 0.5 } as never, v, notPicked)).toBe('low');
+    expect(rereadKind({ ...parsed, is_schedule: false } as never, v, picked[0])).toBeNull();
+  });
+
+  it('兩次讀圖一致的照寫；時間不同改時間未定；平台不同改平台未定；一邊沒開台就不寫那天', () => {
+    const a = read([e('2026-10-15', '20:00'), e('2026-10-16', '20:00', { platform: 'twitch' }), e('2026-10-17', '20:00'), e('2026-10-18', '20:00'), e('2026-10-19', '20:00')]);
+    const b = read([e('2026-10-15', '20:00'), e('2026-10-16', '20:00', { platform: 'unknown' }), e('2026-10-17', '21:00'), e('2026-10-19', '20:00')]);
+    const r = reconcile(a, b, true);
+    expect(brief(r.accepted)).toEqual(['15 20:00 youtube', '16 20:00 unknown', '17 null youtube', '19 20:00 youtube']);
+    expect(r.accepted[2]).toMatchObject({ timeTbd: true, scheduledStart: '2026-10-16T16:00:00.000Z' });
+    expect(r).toMatchObject({ unsureDates: ['2026-10-18'], days: 5, mismatch: 2, skip: null });
+  });
+
+  it('同一天兩場、只有一場兩次都讀到時，留下一致的那場', () => {
+    const r = reconcile(read([e('2026-10-15', '14:00'), e('2026-10-15', '20:00'), e('2026-10-16', '20:00')]), read([e('2026-10-15', '20:00'), e('2026-10-16', '20:00')]), true);
+    expect(brief(r.accepted)).toEqual(['15 20:00 youtube', '16 20:00 youtube']);
+    expect(r.mismatch).toBe(1);
+  });
+
+  it('同一天兩場、其中一場兩次時間不同時，那場改成時間未定', () => {
+    const r = reconcile(read([e('2026-10-15', '14:00'), e('2026-10-15', '20:00'), e('2026-10-16', '20:00')]), read([e('2026-10-15', '14:00'), e('2026-10-15', '21:00'), e('2026-10-16', '20:00')]), true);
+    expect(brief(r.accepted)).toEqual(['15 14:00 youtube', '15 null youtube', '16 20:00 youtube']);
+  });
+
+  it('星期對不上的日子不寫新的、不算休息，也不撤舊的', () => {
+    const post = { postId: 'UgkxWeekday', postDate: NOW14, awaitingSecond: false };
+    // 2026-10-15 是星期四
+    const parsed = { is_schedule: true, confidence: 0.9, entries: [e('2026-10-15', null, { is_rest: true, weekday: '三' }), e('2026-10-16', '20:00', { weekday: '日' }), e('2026-10-17', '20:00', { weekday: '六' }), e('2026-10-18', '20:00', { weekday: '日' })] };
+    const plan = resolvePost(post, parsed, parsed, NOW14);
+    expect(plan).toMatchObject({ kind: 'publish', unsureDates: ['2026-10-15', '2026-10-16'], v: { restDates: [] } });
+    expect(brief(plan.v.accepted)).toEqual(['17 20:00 youtube', '18 20:00 youtube']);
+  });
+
+  it('過半天數不一致或第二次認為不是週表時整張略過', () => {
+    const a = read([e('2026-10-15', '20:00'), e('2026-10-16', '20:00'), e('2026-10-17', '20:00')]);
+    const b = read([e('2026-10-15', '21:00'), e('2026-10-16', '21:00'), e('2026-10-17', '20:00')]);
+    expect(reconcile(a, b, true)).toMatchObject({ skip: 'reread_mismatch', accepted: [] });
+    expect(reconcile(a, read([]), false)).toMatchObject({ skip: 'reread_not_schedule', accepted: [] });
+  });
+
+  it('看不準又沒有第二次結果：先等一輪，再沒有就略過；抽查的照第一次上架', () => {
+    const ids = Array.from({ length: 200 }, (_, i) => `Ugkx${i}`);
+    const post = { postId: ids.find((id) => !isAuditSample(id))!, postDate: NOW14 };
+    const audit = { postId: ids.find(isAuditSample)!, postDate: NOW14 };
+    const good = { is_schedule: true, confidence: 0.9, entries: [e('2026-10-15', '20:00')] };
+    const low = { ...good, confidence: 0.5 };
+    expect(resolvePost(post, good, undefined, NOW14).kind).toBe('publish');
+    expect(resolvePost(post, low, undefined, NOW14).kind).toBe('wait');
+    expect(resolvePost({ ...post, awaitingSecond: true }, low, undefined, NOW14)).toMatchObject({ kind: 'skip', reason: 'no_second_read' });
+    expect(resolvePost(post, low, good, NOW14)).toMatchObject({ kind: 'publish', audit: null });
+    expect(resolvePost(post, low, { is_schedule: false, confidence: 0.9, entries: [] }, NOW14)).toMatchObject({ kind: 'skip', reason: 'reread_not_schedule' });
+    expect(resolvePost(audit, good, undefined, NOW14).kind).toBe('publish');
+    expect(resolvePost(audit, good, good, NOW14)).toMatchObject({ kind: 'publish', audit: { days: 1, mismatch: 0 } });
+    expect(resolvePost(post, { is_schedule: false, confidence: 0.9, entries: [] }, undefined, NOW14).kind).toBe('none');
+  });
+
+  it('休息日要兩次都標休息才算', () => {
+    const rest = (d: string) => e(d, null, { is_rest: true });
+    const r = reconcile(read([e('2026-10-15', '20:00'), rest('2026-10-16'), rest('2026-10-17')]), read([e('2026-10-15', '20:00'), rest('2026-10-16')]), true);
+    expect(r.restDates).toEqual(['2026-10-16']);
   });
 });
 
@@ -410,6 +449,7 @@ describe('instructions（給排程 Claude 的讀圖說明）', () => {
   it('候選段落帶發文日期（台北、星期）、圖片路徑與貼文文字', () => {
     const s = candidateSection(c);
     expect(s).toContain('### UgkxArOhmT2c-kJTMe353hLottirT7KGGe4N');
+    expect(candidateSection({ ...c, nationality: 'JP' } as never)).toContain('VTuber 國籍：日本');
     expect(s).toContain('發文日期（推算，台北）：2026-10-05（星期一）');
     expect(s).toContain(c.localImage);
     expect(s).toContain('🎈今週のschedule🎈 工作滿滿的一週');
@@ -420,7 +460,7 @@ describe('instructions（給排程 Claude 的讀圖說明）', () => {
     expect(md).toContain('JST／JP 的時間要減 1 小時');
     expect(md).toContain('D:\\x\\work\\results.json');
     expect(md).toContain('候選貼文（1 篇）');
-    expect(RESULT_SCHEMA.required).toEqual(['is_schedule', 'week_start', 'confidence', 'entries']);
+    expect(RESULT_SCHEMA.required).toEqual(['is_schedule', 'week_start', 'dates_printed', 'confidence', 'entries']);
     expect(md).toContain('"is_rest"');
   });
 });
@@ -436,5 +476,15 @@ describe('env', () => {
     const env = loadEnv('local', { status: () => ({ API_URL: 'http://127.0.0.1:57321', SERVICE_ROLE_KEY: 'local-key' }) });
     expect(env).toMatchObject({ supabaseUrl: 'http://127.0.0.1:57321', serviceRoleKey: 'local-key' });
     expect(() => loadEnv('local', { status: () => ({ API_URL: 'https://wrpuhocqfpxqvypvqzjf.supabase.co', SERVICE_ROLE_KEY: 'k' }) })).toThrow(/本地/);
+  });
+});
+
+describe('截斷第三方文字', () => {
+  it('不會把 emoji 切成半個，寫進資料庫的文字一定合法', () => {
+    const cut = sliceText('a'.repeat(299) + '🐾🐾', 300);
+    expect(cut).toBe('a'.repeat(299) + '🐾');
+    expect(cut.isWellFormed()).toBe(true);
+    expect(sliceText('壞\ud83d字', 10)).toBe('壞字');
+    expect(sliceText(null, 5)).toBe('');
   });
 });

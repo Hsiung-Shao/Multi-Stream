@@ -19,6 +19,7 @@ import { loadFavoritesToCanvas } from '../../features/favorites/loadFavoritesToC
 import { useScheduleSnapshot } from '../../features/schedule/useScheduleSnapshot';
 import { useWatchOnCanvas } from '../../features/schedule/useWatchOnCanvas';
 import { openOnCanvas, toOpenTargets } from '../../features/schedule/openOnCanvas';
+import { PlatformTbdTag } from '../../features/schedule/PlatformChoice';
 import { formatClock, formatRelative } from '../../features/schedule/formatTime';
 import { schedulePersonPage } from '../../config/schedulePerson';
 import { buildWatchHome, type HomeCard, type ScheduleCard } from '../../features/canvasHome/watchHome';
@@ -241,6 +242,9 @@ function Thumb({ card, className }: { card: HomeCard; className?: string }) {
                         ? <img src={card.avatar} alt="" loading="lazy" className="size-16 rounded-full object-cover" />
                         : <Play className="size-8 text-white/40" aria-hidden />}
                 </div>
+            )}
+            {card.kind === 'schedule' && card.platformTbd && (
+                <PlatformTbdTag className="pointer-events-none absolute right-1.5 top-1.5 border-white/20 bg-black/70 text-[10px] text-white/80" />
             )}
             {PLATFORM_LABEL[card.platform] && (
                 <span className="pointer-events-none absolute right-1.5 top-1.5 rounded px-1.5 py-0.5 text-[10px] font-semibold text-white"

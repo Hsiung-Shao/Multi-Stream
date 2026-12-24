@@ -4,7 +4,7 @@
  */
 
 import { memo, useState, useMemo, useCallback, useRef, useEffect } from 'react';
-import { GripHorizontal, X, RefreshCw, Maximize2, Minimize2, Star, MessageSquare, Volume2, VolumeX } from 'lucide-react';
+import { GripHorizontal, X, RefreshCw, Maximize2, Minimize2, Star, MessageSquare, Volume2, VolumeX, Focus, LayoutGrid } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { WindowRenderProps } from '../Canvas';
 import { StreamIframe } from '../Canvas/WindowParts/StreamIframe';
@@ -12,6 +12,7 @@ import { syncAudioDrift } from '../Canvas/WindowParts/syncAudioDrift';
 import { streamLevel } from '../../utils/audioLevels';
 import { StreamChat } from '../StreamChat';
 import { ChatPopoutButton } from '../ChatPopoutButton';
+import { KickVolumeHint } from '../KickHints';
 import { Button } from '../ui/button';
 import { cn } from '../ui/utils';
 import type { StreamData } from '../../utils/streamUtils';
@@ -50,6 +51,9 @@ export const CanvasStreamContent = memo(function CanvasStreamContent({
     const { t } = useTranslation('common');
     const { dragHandlers, isDragging, isResizing, onRemove } = renderProps;
     const isChatWindow = windowType === 'chat';
+    const isKickPlayer = !isChatWindow && stream.platform === 'kick';
+    // 工具列佔獨立一列、內容排在下面：聊天室不能被蓋住第三方介面；Kick 條款不准遮住播放器
+    const toolbarInRow = isChatWindow || isKickPlayer;
 
     // 以下 selector 都回傳原始值：只有結果改變時才重繪，拖曳、音量變動都不會牽動
     const isTheater = useUIStore(s => windowId !== undefined && s.theaterWindowId === windowId);
@@ -172,6 +176,18 @@ export const CanvasStreamContent = memo(function CanvasStreamContent({
         return stream.displayName || stream.channelId || 'Unknown';
     }, [stream.displayName, stream.channelId]);
 
+    const roomTileProps = {
+        title,
+        muted: effectiveMuted,
+        isStage: roomStage,
+        isMain,
+        dragHandlers,
+        onToggleMute: handleToggleMute,
+        onPrimary: handleRoomPrimary,
+        onFocus: handleRoomFocus,
+        onRemove: handleRemove,
+    };
+
     // 根節點的 id 是快捷鍵 F（視窗全螢幕）要找的元素：useHotkeys 用
     // document.getElementById(`stream-container-${hoveredWindowId}`) 取它來 requestFullscreen。
     // 在補上這個 id 之前，那個查詢永遠回 null，所以 F 按下去毫無反應。
@@ -180,7 +196,8 @@ export const CanvasStreamContent = memo(function CanvasStreamContent({
     return (
         <div
             id={isChatWindow ? undefined : `stream-container-${stream.id}`}
-            className={cn("w-full h-full relative bg-slate-900 group", isChatWindow && "@container flex flex-col")}
+            data-platform={isChatWindow ? undefined : stream.platform}
+            className={cn("w-full h-full relative bg-slate-900 group", toolbarInRow && "@container flex flex-col")}
         >
             {isRoom ? (
                 // 房間模式的聊天室：一排頻道標籤取代工具列；另開聊天室是第三方 cookie 被擋時的逃生口
@@ -190,9 +207,11 @@ export const CanvasStreamContent = memo(function CanvasStreamContent({
                         <ChatLayoutMenu />
                         <ChatPopoutButton platform={stream.platform} channelId={stream.channelId} videoId={stream.videoId} />
                     </div>
+                ) : isKickPlayer && windowId !== undefined ? (
+                    <RoomTileTools {...roomTileProps} inRow />
                 ) : null
             ) : (
-                // Stream windows keep floating controls; chat windows reserve space so Twitch UI is never covered.
+                // Stream windows keep floating controls; chat and Kick windows reserve space so the third-party UI is never covered.
                 <div
                     data-window-toolbar={windowType}
                     className={cn(
@@ -200,7 +219,7 @@ export const CanvasStreamContent = memo(function CanvasStreamContent({
                         "bg-black/80 backdrop-blur-md rounded-full",
                         "border border-white/10 shadow-lg",
                         "transition-opacity select-none",
-                        isChatWindow
+                        toolbarInRow
                             ? "relative z-10 m-1 mb-0 h-8 shrink-0 opacity-100 rounded-md @max-[18rem]:gap-0.5 @max-[18rem]:pl-1.5 @max-[13rem]:h-auto @max-[13rem]:flex-wrap"
                             : "absolute top-2 left-1/2 -translate-x-1/2 z-[60] opacity-0 group-hover:opacity-100",
                         isDragging && "opacity-100 bg-purple-900/80 cursor-grabbing"
@@ -208,7 +227,7 @@ export const CanvasStreamContent = memo(function CanvasStreamContent({
                     {...dragHandlers}
                 >
                     {/* Drag Handle with Title (Grid Size REMOVED) */}
-                    <div className={cn("cursor-grab flex items-center text-white/70 hover:text-white mr-1 gap-2", isChatWindow && "mr-0 @max-[13rem]:mr-auto")}>
+                    <div className={cn("cursor-grab flex items-center text-white/70 hover:text-white mr-1 gap-2", isChatWindow && "mr-0 @max-[13rem]:mr-auto", isKickPlayer && "mr-auto min-w-0")}>
                         <GripHorizontal size={14} className="shrink-0" />
                         {isChatWindow && windowId !== undefined ? null : (
                             <span className="text-[10px] font-medium max-w-[100px] truncate">
@@ -232,7 +251,7 @@ export const CanvasStreamContent = memo(function CanvasStreamContent({
                         </div>
                     )}
 
-                    <Divider className={isChatWindow ? "@max-[18rem]:hidden" : undefined} />
+                    <Divider className={toolbarInRow ? "@max-[18rem]:hidden" : undefined} />
 
                     {/* 聊天室欄寬（窄／標準／寬，也可以直接拖聊天室左緣）與收合。作用在畫面上所有聊天室 */}
                     {isChatWindow && <ChatLayoutMenu />}
@@ -306,7 +325,7 @@ export const CanvasStreamContent = memo(function CanvasStreamContent({
 
             {/* Stream Content - fills entire area */}
             <div
-                className={cn("w-full overflow-hidden", isChatWindow ? "flex-1 min-h-0" : "h-full")}
+                className={cn("w-full overflow-hidden", toolbarInRow ? "flex-1 min-h-0" : "h-full")}
                 style={{ pointerEvents: isDragging || isResizing ? 'none' : 'auto' }}
             >
                 {showMerged ? (
@@ -332,9 +351,11 @@ export const CanvasStreamContent = memo(function CanvasStreamContent({
                 )}
             </div>
 
+            {isKickPlayer && <KickVolumeHint scope="stream" />}
+
             {/* hover 操作說明：放在工具列正下方（底部是播放器控制列）。拖曳／縮放過幾次後收起。
                 排在內容之後 append，出現或消失都不會搬動播放器節點 */}
-            {!isChatWindow && !isRoom && !hintsLearned && !isTheater && (
+            {!toolbarInRow && !isRoom && !hintsLearned && !isTheater && (
                 <div
                     data-hover-hint
                     className="absolute top-11 left-1/2 -translate-x-1/2 z-[59] max-w-[92%] truncate rounded-full border border-white/10 bg-black/75 px-2.5 py-0.5 text-[10px] text-white/80 pointer-events-none select-none opacity-0 transition-opacity group-hover:opacity-100"
@@ -345,19 +366,7 @@ export const CanvasStreamContent = memo(function CanvasStreamContent({
             {/* 房間模式每格的懸浮工具（照 2026-11 原型）：滑上去才出現在左上角。
                 不再蓋整格的遮罩：遮罩會擋住 Twitch「點一下開始播放」，候場那路就播不出來。
                 iframe 裡的滑鼠事件網頁收不到，但父層的 CSS :hover 判斷得到，所以滑鼠在播放器上時工具照樣出現 */}
-            {isRoom && !isChatWindow && windowId !== undefined && (
-                <RoomTileTools
-                    title={title}
-                    muted={effectiveMuted}
-                    isStage={roomStage}
-                    isMain={isMain}
-                    dragHandlers={dragHandlers}
-                    onToggleMute={handleToggleMute}
-                    onPrimary={handleRoomPrimary}
-                    onFocus={handleRoomFocus}
-                    onRemove={handleRemove}
-                />
-            )}
+            {isRoom && !toolbarInRow && windowId !== undefined && <RoomTileTools {...roomTileProps} />}
         </div>
     );
 });
@@ -372,14 +381,77 @@ interface RoomTileToolsProps {
     onPrimary: (e: React.MouseEvent) => void;
     onFocus: (e: React.MouseEvent) => void;
     onRemove: (e: React.MouseEvent) => void;
+    /** Kick：不懸浮在播放器上，名稱、靜音狀態與按鈕排成播放器上方的一列，閒置也不收起（收起會改變播放器大小） */
+    inRow?: boolean;
 }
 
 const toolBtn = 'h-[30px] inline-flex items-center gap-1 rounded-lg border border-white/15 bg-[#0f1119]/90 px-2 text-xs text-white/90 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300';
+// 一列版本在窄格（候場約 220px）只留圖示，文字仍給報讀軟體
+const rowText = '@max-[26rem]:sr-only';
+const rowIcon = 'hidden @max-[26rem]:block';
 
-/** 房間模式每格左上的懸浮工具＋左下名稱（名稱不擋點擊，閒置時淡出） */
-const RoomTileTools = memo(function RoomTileTools({ title, muted, isStage, isMain, dragHandlers, onToggleMute, onPrimary, onFocus, onRemove }: RoomTileToolsProps) {
+/** 房間模式每格左上的懸浮工具＋左下名稱（名稱不擋點擊，閒置時淡出）；inRow 時合成一列 */
+const RoomTileTools = memo(function RoomTileTools({ title, muted, isStage, isMain, dragHandlers, onToggleMute, onPrimary, onFocus, onRemove, inRow }: RoomTileToolsProps) {
     const { t } = useTranslation('common');
     const idle = useUIStore(s => s.roomIdle);
+    const btn = cn(toolBtn, inRow && '@max-[26rem]:px-1.5');
+    const text = inRow ? rowText : undefined;
+    const primaryToGrid = isStage && isMain;
+    const primaryLabel = primaryToGrid ? t('room.mode_grid') : t('room.to_stage');
+    const buttons = (
+        <>
+            {!isStage && (
+                <button type="button" data-room-tool="drag" className={cn(btn, 'cursor-grab')} aria-label={t('room.tool_drag', { name: title })} title={t('room.tool_drag', { name: title })} {...dragHandlers}>
+                    <GripHorizontal size={14} />
+                </button>
+            )}
+            {!isStage && (
+                <button type="button" data-room-tool="focus" className={btn} title={inRow ? t('room.tool_focus') : undefined} onPointerDown={stopPointerDown} onClick={onFocus}>
+                    {inRow && <Focus size={14} className={rowIcon} />}
+                    <span className={text}>{t('room.tool_focus')}</span>
+                </button>
+            )}
+            <button type="button" data-room-tool="mute" className={btn} title={inRow ? (muted ? t('room.tool_unmute') : t('room.tool_mute')) : undefined} onPointerDown={stopPointerDown} onClick={onToggleMute} aria-pressed={muted}>
+                {muted ? <VolumeX size={14} /> : <Volume2 size={14} />} <span className={text}>{muted ? t('room.tool_unmute') : t('room.tool_mute')}</span>
+            </button>
+            <button
+                type="button"
+                data-room-tool="stage"
+                className={btn}
+                title={inRow ? primaryLabel : undefined}
+                onPointerDown={stopPointerDown}
+                onClick={onPrimary}
+                aria-label={primaryToGrid ? t('room.mode_grid') : t('room.wing_to_stage', { name: title })}
+            >
+                {inRow && (primaryToGrid ? <LayoutGrid size={14} className={rowIcon} /> : <Maximize2 size={14} className={rowIcon} />)}
+                <span className={text}>{primaryLabel}</span>
+            </button>
+            <button
+                type="button"
+                data-room-tool="close"
+                className={cn(btn, 'text-red-300 hover:bg-red-500/20')}
+                onPointerDown={stopPointerDown}
+                onClick={onRemove}
+                aria-label={`${t('canvas.toolbar_remove')} ${title}`}
+            >
+                <X size={14} /> <span className={text}>{t('room.tool_close')}</span>
+            </button>
+        </>
+    );
+    const status = <span className={muted ? 'text-white/40' : 'text-emerald-400'}>{muted ? t('room.tool_muted') : t('room.tool_audio_on')}</span>;
+
+    if (inRow) {
+        return (
+            <div data-room-tools="row" className="@container relative z-10 flex shrink-0 items-center gap-1 border-b border-white/10 bg-black/80 p-[3px]">
+                <div className="flex min-w-0 flex-1 items-center gap-2 px-1 text-xs">
+                    <b className="truncate text-white">{title}</b>
+                    <span className={cn('shrink-0', rowText)}>{status}</span>
+                </div>
+                <div className="flex shrink-0 gap-1">{buttons}</div>
+            </div>
+        );
+    }
+
     return (
         <>
             <div
@@ -390,39 +462,7 @@ const RoomTileTools = memo(function RoomTileTools({ title, muted, isStage, isMai
                     !idle && 'group-hover:opacity-100',
                 )}
             >
-                {!isStage && (
-                    <button type="button" data-room-tool="drag" className={cn(toolBtn, 'cursor-grab')} aria-label={t('room.tool_drag', { name: title })} title={t('room.tool_drag', { name: title })} {...dragHandlers}>
-                        <GripHorizontal size={14} />
-                    </button>
-                )}
-                {!isStage && (
-                    <button type="button" data-room-tool="focus" className={toolBtn} onPointerDown={stopPointerDown} onClick={onFocus}>
-                        {t('room.tool_focus')}
-                    </button>
-                )}
-                <button type="button" data-room-tool="mute" className={toolBtn} onPointerDown={stopPointerDown} onClick={onToggleMute} aria-pressed={muted}>
-                    {muted ? <VolumeX size={14} /> : <Volume2 size={14} />} {muted ? t('room.tool_unmute') : t('room.tool_mute')}
-                </button>
-                <button
-                    type="button"
-                    data-room-tool="stage"
-                    className={toolBtn}
-                    onPointerDown={stopPointerDown}
-                    onClick={onPrimary}
-                    aria-label={isStage && isMain ? t('room.mode_grid') : t('room.wing_to_stage', { name: title })}
-                >
-                    {isStage && isMain ? t('room.mode_grid') : t('room.to_stage')}
-                </button>
-                <button
-                    type="button"
-                    data-room-tool="close"
-                    className={cn(toolBtn, 'text-red-300 hover:bg-red-500/20')}
-                    onPointerDown={stopPointerDown}
-                    onClick={onRemove}
-                    aria-label={`${t('canvas.toolbar_remove')} ${title}`}
-                >
-                    <X size={14} /> {t('room.tool_close')}
-                </button>
+                {buttons}
             </div>
             <div
                 className={cn(
@@ -431,7 +471,7 @@ const RoomTileTools = memo(function RoomTileTools({ title, muted, isStage, isMai
                 )}
             >
                 <b className="truncate text-white">{title}</b>
-                <span className={muted ? 'text-white/40' : 'text-emerald-400'}>{muted ? t('room.tool_muted') : t('room.tool_audio_on')}</span>
+                {status}
             </div>
         </>
     );

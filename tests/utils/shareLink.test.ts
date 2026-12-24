@@ -72,3 +72,31 @@ describe('shareLink', () => {
         expect(parseShare('streams=tw:' + 'a'.repeat(64))?.streams).toHaveLength(1);
     });
 });
+
+describe('shareLink 的 Kick', () => {
+    const ki = (channelId: string) => ({ platform: 'kick' as const, channelId, videoId: '' });
+
+    it('站內功能頁不是頻道：只有這種項目時當成沒有分享內容', () => {
+        expect(parseShare('streams=ki:browse,ki:Clips,ki:login')).toBeNull();
+        expect(parseShare('streams=ki:browse,ki:demo_kick')?.streams).toEqual([{ platform: 'kick', id: 'demo_kick' }]);
+    });
+
+    it('序列化成 ki:<小寫頻道名>，解析回同一台', () => {
+        const qs = serializeShare([ki('Demo_Kick')], true);
+        expect(qs).toBe('streams=ki:demo_kick&chat=1');
+        expect(parseShare(qs)).toEqual({ streams: [{ platform: 'kick', id: 'demo_kick' }], chat: true });
+    });
+
+    it('大小寫不同的同一台只出現一次', () => {
+        expect(parseShare('streams=ki:demo_kick,ki:DEMO_KICK')?.streams).toEqual([{ platform: 'kick', id: 'demo_kick' }]);
+    });
+
+    it('同名的 Twitch 與 Kick 是不同的兩台', () => {
+        expect(serializeShare([tw('demo_channel'), ki('demo_channel')], false)).toBe('streams=tw:demo_channel,ki:demo_channel');
+        expect(parseShare('streams=tw:demo_channel,ki:demo_channel')?.streams).toHaveLength(2);
+    });
+
+    it('entryToUrl 還原成 Kick 頻道網址', () => {
+        expect(entryToUrl({ platform: 'kick', id: 'demo_kick' })).toBe('https://kick.com/demo_kick');
+    });
+});

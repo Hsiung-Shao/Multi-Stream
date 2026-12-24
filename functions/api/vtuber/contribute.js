@@ -58,6 +58,7 @@ export async function onRequestPost(context) {
         affiliation_type: v.affiliation.type,
         group_id: v.affiliation.groupId,
         group_name: v.affiliation.groupName,
+        group_url: v.affiliation.groupUrl,
         bio: v.bio,
         x_url: v.socials.x,
         facebook_url: v.socials.facebook,

@@ -25,7 +25,9 @@ import { handleCard } from '../../functions/embed/schedule/[slug]/card.js';
 // @ts-expect-error 同上
 import { handleGroupEmbed } from '../../functions/embed/schedule/group/[id].js';
 // @ts-expect-error 同上
-import { resolveSchedulePerson, renderPersonBodyHtml } from '../../functions/lib/schedule-person.js';
+import { resolveSchedulePerson, renderPersonBodyHtml, personStreamsFromRow } from '../../functions/lib/schedule-person.js';
+// @ts-expect-error 同上
+import { groupSubjectFromRpc } from '../../functions/lib/schedule-group-embed.js';
 
 const env = { SUPABASE_URL: 'https://x.supabase.co', SUPABASE_ANON_KEY: 'anon-test' };
 const NOW = Date.parse('2026-10-08T12:00:00Z');
@@ -599,5 +601,36 @@ describe('U1 嵌入頁：已開播時長與更新頻率', () => {
         const html: string = renderEmbedHtml(subject([], [yt('雜談', NOW + H)]), { lang: 'zh-TW', theme: 'light', days: 7 }, NOW);
         expect(html).toContain('每 5 分鐘更新');
         expect(renderEmbedHtml(subject([], []), { lang: 'en', theme: 'light', days: 7 }, NOW)).toContain('updates every 5 min');
+    });
+});
+
+// ---------- 平台未定 ----------
+describe('平台未定', () => {
+    const tbdStream = { title: '', platform: 'youtube' as const, start: new Date(NOW + H).toISOString(), platformTbd: true as const };
+    const opts = (lang: string) => ({ lang, theme: 'light', days: 7 });
+
+    it.each([['zh-TW', '平台未定'], ['en', 'Platform TBD']] as const)('%s：嵌入頁與週表圖都寫「%s」，不寫平台名', (lang, label) => {
+        const s = subject([], [tbdStream]);
+        const html: string = renderEmbedHtml(s, opts(lang), NOW);
+        const svg: string = renderCardSvg(s, opts(lang), null, NOW);
+        expect(html).toContain(`<span class="pf">${label}</span>`);
+        expect(svg).toContain(label);
+        for (const out of [html.replace(/<style>[\s\S]*<\/style>/, ''), svg]) expect(out).not.toMatch(/>(YouTube|Twitch)</);
+    });
+
+    it('個人頁內文寫「平台未定」，不寫 YouTube', () => {
+        const person = { name: '某人', indexable: true, youtube: 'UC0000000000000000000001', twitch: null, related: null, streams: { live: [], upcoming: [tbdStream], recent: [], recentTotal: 0, upcomingTotal: 1 } };
+        const body: string = renderPersonBodyHtml('zh-TW', person, 'someone');
+        expect(body).toContain('（平台未定）');
+        expect(body).not.toContain('（YouTube）');
+    });
+
+    it('資料層：只有還沒開台的場次帶 platformTbd', () => {
+        const item = (status: string) => ({ status, platform: 'youtube', platform_tbd: true, title: 't', scheduled_start: new Date(NOW + H).toISOString(), member_name: 'm' });
+        const group = groupSubjectFromRpc({ group: { id: 'g', name: 'G' }, total: 2, items: [item('scheduled'), item('live')] }, NOW);
+        expect(group.streams.upcoming[0].platformTbd).toBe(true);
+        expect(group.streams.live[0].platformTbd).toBeUndefined();
+        const row = { active: [item('scheduled')], recent: [], recent_count: [{ count: 0 }] };
+        expect(personStreamsFromRow(row, NOW).upcoming[0].platformTbd).toBe(true);
     });
 });

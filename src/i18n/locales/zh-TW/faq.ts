@@ -23,7 +23,10 @@ const faq = {
     'items.youtube_playback.content': '部分 YouTube 影片或直播可能被創作者設定為「不允許嵌入播放」，這類內容無法在第三方平台播放。',
 
     'items.platform_support.title': '支援哪些平台？',
-    'items.platform_support.content': '目前主要支援 Twitch 和 YouTube 直播。未來可能會增加更多平台的支援。',
+    'items.platform_support.content': '支援 Twitch、YouTube 與 Kick 直播。Twitch 與 YouTube 功能完整；Kick 可以貼頻道網址觀看和閱讀聊天室，部分功能有限制，請看「Kick 直播有哪些限制？」。',
+
+    'items.kick.title': 'Kick 直播有哪些限制？',
+    'items.kick.content': 'Kick 的播放器不讓其他網站控制，所以有幾件事和 Twitch、YouTube 不同：\n• 加入方式：貼上頻道網址，例如 kick.com/頻道名。只輸入名稱會當成 Twitch 頻道；錄影與剪輯不支援。\n• 音量：請在 Kick 播放器裡調整，本站的音量推桿與總音量調不到它。\n• 靜音：媒體控制裡不會列出 Kick，請直接在 Kick 播放器裡按靜音。「全部靜音」、總音量調到 0，以及游標停在視窗上按 M 也能讓它靜音，但播放器會重新載入，約中斷 2 秒。你在 Kick 播放器裡按過靜音或開過聲音，本站不會知道，所以 M 有時要按兩次。\n• 聊天室：可以閱讀；要發言請按「另開聊天視窗」，在新視窗登入 Kick。\n• 收藏與開台偵測目前不支援 Kick。',
 
     'items.live_detection.title': '開台檢測方式',
     'items.live_detection.content': '系統會在進站、進入畫布以及之後每 25 分鐘，自動檢查你收藏的 Twitch 與 YouTube 頻道是否正在直播；在設定裡打開「背景自動偵測直播狀態」則改成每 5 分鐘一次。偵測到開台時，收藏管理的清單會顯示綠點；動態島的收藏面板則標紅點，有取得到時一併顯示觀看人數。YouTube 頻道有節流，開台後最慢可能 15 分鐘以上才會亮起。',

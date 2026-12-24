@@ -28,7 +28,7 @@
 | `toggle_mute_all` | 全體靜音切換 | `is_muted` | — | 待補 |
 | `click_donation_cta` | 點擊贊助按鈕 | `location`, `payment_method` | ✓ | **待 dev 贊助 UI 上線後接** |
 | `view_search_results` | 「加入直播」搜尋框查到結果（沒有結果也送，`result_count` 是 0）。不送的情況：貼網址或查詢字含斜線、`@` 前面有字（像 Email，打到一半也算；開頭是 `@` 的 YouTube 代稱照送）、搜尋沒查成（伺服器錯誤、逾時、網路錯誤）、結果回來時搜尋框已經不在。同一個搜尋框連續對同一組查詢字與平台只送一次 | `search_term`, `result_count`, `platform` (twitch/youtube) | ✓ | [useStreamSearch.ts](../src/components/Navigation/useStreamSearch.ts) |
-| `stream_start` | 加入新直播視窗 | `platform`, `is_first_stream` | ✓ | [useStreamStore.ts addStream](../src/store/useStreamStore.ts) |
+| `stream_start` | 加入新直播視窗 | `platform` (twitch/youtube/kick), `is_first_stream` | ✓ | [useStreamStore.ts addStream](../src/store/useStreamStore.ts) |
 | `stream_milestone` | 觀看時間達到里程碑 | `milestone_minutes` (5/15/30/60) | — | [useStreamHeartbeat.ts](../src/hooks/useStreamHeartbeat.ts) |
 | `schedule_open_multi` | 開台週表勾選後按「在畫布同時觀看」 | `selected_count`, `added_count`, `tab` (live/upcoming/mixed), `scope` (all/favorites) | ✓ | [useScheduleSelection.ts](../src/features/schedule/useScheduleSelection.ts) |
 | `schedule_filter_change` | 開台週表切換篩選或日期 | `filter` (scope/nationality/group/platform/day), `filter_value` | — | [ScheduleBoard.tsx](../src/features/schedule/ScheduleBoard.tsx) |
@@ -99,7 +99,7 @@
 
 | 事件 | 頻率 / 時機 | 參數 |
 |---|---|---|
-| `stream_heartbeat` | 每 60 秒（前景時） | `stream_count`, `platforms` (`twitch`/`youtube`/`twitch,youtube`), `total_watch_seconds`, `is_active` |
+| `stream_heartbeat` | 每 60 秒（前景時） | `stream_count`, `platforms` (畫布上出現的平台，字母順序以逗號串接：`kick`、`twitch`、`youtube`，例如 `kick,twitch,youtube`), `total_watch_seconds`, `is_active` |
 | `session_pause` | 視窗切到背景（工作階段已過期時不送，見下方） | `active_watch_seconds` |
 | `session_resume` | 視窗回到前景 | — |
 | `session_end` | `pagehide` 事件（工作階段已過期時不送，見下方） | `total_watch_seconds`, `max_concurrent_streams` |

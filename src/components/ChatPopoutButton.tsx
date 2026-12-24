@@ -3,13 +3,32 @@ import { ExternalLink } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from './ui/button';
 import { cn } from './ui/utils';
-import { getTwitchChatPopoutUrl, getYouTubeChatPopoutUrl } from '../utils/chatUtils';
+import { getKickChatUrl, getTwitchChatPopoutUrl, getYouTubeChatPopoutUrl } from '../utils/chatUtils';
+import type { StreamPlatform } from '../utils/platforms';
 
 interface ChatPopoutButtonProps {
-    platform: 'twitch' | 'youtube';
+    platform: StreamPlatform;
     channelId: string;
     videoId?: string;
     className?: string;
+}
+
+/** 缺少組網址需要的 ID 回 null */
+function popoutUrl(platform: StreamPlatform, channelId: string, videoId: string | undefined): string | null {
+    switch (platform) {
+        case 'twitch': return getTwitchChatPopoutUrl(channelId);
+        case 'youtube': return videoId ? getYouTubeChatPopoutUrl(videoId) : null;
+        case 'kick': return getKickChatUrl(channelId);
+        default: {
+            const unknown: never = platform;
+            return unknown;
+        }
+    }
+}
+
+export function openPopout(url: string) {
+    // noopener 防止開啟的第三方頁面透過 window.opener 反向操作本站
+    window.open(url, '_blank', 'noopener,noreferrer,width=420,height=640');
 }
 
 /**
@@ -27,22 +46,16 @@ export function ChatPopoutButton({ platform, channelId, videoId, className }: Ch
     const handleClick = useCallback((e: React.MouseEvent) => {
         e.stopPropagation();
 
-        const url = platform === 'twitch'
-            ? getTwitchChatPopoutUrl(channelId)
-            : videoId
-                ? getYouTubeChatPopoutUrl(videoId)
-                : null;
-
+        const url = popoutUrl(platform, channelId, videoId);
         if (!url) return;
 
-        // noopener 防止開啟的第三方頁面透過 window.opener 反向操作本站
-        window.open(url, '_blank', 'noopener,noreferrer,width=420,height=640');
+        openPopout(url);
     }, [platform, channelId, videoId]);
 
     // YouTube 沒有 videoId 就無從組出聊天室網址（頻道未開台時會是這種狀態）
     if (platform === 'youtube' && !videoId) return null;
 
-    const label = t('chat.popout');
+    const label = t(platform === 'kick' ? 'chat.popout_kick' : 'chat.popout');
 
     return (
         <Button

@@ -63,7 +63,7 @@ describe('SiteFooter', () => {
         render(<SiteFooter />);
         const names = (group: string) => within(screen.getByRole('list', { name: group }))
             .getAllByRole('link').map((a) => a.textContent);
-        expect(names('功能')).toEqual(['多直播畫布', '開台週表', 'VTuber 名錄', '歌回播放清單', '投稿歌回時間軸', '新增 VTuber']);
+        expect(names('功能')).toEqual(['多直播畫布', '開台週表', 'VTuber 名錄', '歌回播放清單', '補歌回時間軸', '推薦 VTuber']);
         expect(names('教學')).toEqual(['使用教學', '快速開始', '同時看多個 Twitch', '同時看多個 YouTube', '嵌入開台週表', '帳號與同步']);
         expect(names('說明')).toEqual(['常見問題', '多直播觀看工具比較', '資料報告', '服務狀態', '隱私權政策', '服務條款']);
         expect(names('關於')).toEqual(['關於我們', '創建者與合作', '支持我們', 'Discord', 'GitHub']);
@@ -83,7 +83,7 @@ describe('SiteFooter', () => {
     it('renders copyright, disclaimer and the labelled nav', () => {
         render(<SiteFooter />);
         expect(screen.getByText(/MultiStream Hub\. All rights reserved/)).toBeInTheDocument();
-        expect(screen.getByText(/Twitch 或 YouTube 無官方關聯/)).toBeInTheDocument();
+        expect(screen.getByText(/Twitch、YouTube 或 Kick 無官方關聯/)).toBeInTheDocument();
         expect(screen.getByRole('navigation', { name: '網站導覽' })).toBeInTheDocument();
     });
 });

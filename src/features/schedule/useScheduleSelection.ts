@@ -8,7 +8,8 @@ import { useStreamStore } from '../../store/useStreamStore';
 import { useUIStore } from '../../store/useUIStore';
 import { track } from '../../utils/analytics';
 import { CANVAS_MAX_STREAMS, openOnCanvas, toOpenTargets } from './openOnCanvas';
-import { streamKey, type ScheduleChannel, type ScheduleStream } from './types';
+import { asPlatform, decidedStream, isNonVideoStream } from './streamLinks';
+import { streamKey, type ScheduleChannel, type SchedulePlatform, type ScheduleStream } from './types';
 
 export function useScheduleSelection(channels: Record<string, ScheduleChannel>, scope: string) {
     const { t } = useTranslation('schedule');
@@ -17,12 +18,13 @@ export function useScheduleSelection(channels: Record<string, ScheduleChannel>, 
     const canvasCount = useStreamStore((s) => s.streams.length);
     const room = Math.max(0, CANVAS_MAX_STREAMS - canvasCount);
 
-    const toggle = useCallback((s: ScheduleStream) => {
+    /** platform：平台未定且觀眾剛選了平台。鍵仍用原本那張卡（勾選狀態才對得上），存下的場次帶選定的平台 */
+    const toggle = useCallback((s: ScheduleStream, platform?: SchedulePlatform) => {
         setSelected((prev) => {
             const next = new Map(prev);
             const k = streamKey(s);
             if (next.has(k)) next.delete(k);
-            else next.set(k, s);
+            else next.set(k, platform ? asPlatform(s, platform) : s);
             return next;
         });
     }, []);
@@ -49,6 +51,15 @@ export function useScheduleSelection(channels: Record<string, ScheduleChannel>, 
         async (list: ScheduleStream[] = [...selected.values()]) => {
             const targets = toOpenTargets(list, channels);
             const kinds = new Set(list.map((s) => (s.status === 'live' ? 'live' : 'upcoming')));
+            // 只勾一場、而且是沒有影片 ID 的 YouTube（週表貼文／投稿）：畫布不收頻道網址，和點卡片一樣改開頻道。
+            // 要在任何 await 之前開，否則新分頁會被擋
+            const only = list.length === 1 ? decidedStream(list[0], channels[list[0].vtuber_id]) : null;
+            if (only?.platform === 'youtube' && isNonVideoStream(only) && targets.length === 1) {
+                window.open(targets[0].input, '_blank', 'noopener,noreferrer');
+                track.scheduleOpenMulti(1, 0, 'upcoming', scope);
+                setSelected(new Map());
+                return;
+            }
             setBusy(true);
             try {
                 const addStream = useStreamStore.getState().addStream;

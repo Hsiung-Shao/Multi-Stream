@@ -1,7 +1,8 @@
-/** 房間模式聊天欄分頁：「合併」收畫布上所有 Twitch，YouTube（及其他平台）各一個原生聊天室分頁 */
+/** 房間模式聊天欄分頁：「合併」收畫布上所有 Twitch，YouTube、Kick 各一個原生聊天室分頁 */
 import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useChatStreamOptions, PLATFORM_DOT } from '../Canvas/ChatStreamSelect';
+import { useChatStreamOptions } from '../Canvas/ChatStreamSelect';
+import { PLATFORM_STYLE, platformStyle } from '../../utils/platforms';
 import { useUIStore } from '../../store/useUIStore';
 import { cn } from '../ui/utils';
 
@@ -22,7 +23,7 @@ export const RoomChatTabs = memo(function RoomChatTabs({ chatItemId, activeStrea
         <div role="group" aria-label={t('canvas.shared_chat_tabs')} className="flex min-w-0 flex-1 gap-1 overflow-x-auto [scrollbar-width:none]">
             {hasTwitch && (
                 <button type="button" aria-pressed={showMerged} onClick={() => setMerged(true)} className={tabClass(showMerged)}>
-                    <span aria-hidden className="size-1.5 rounded-full" style={{ background: PLATFORM_DOT.twitch }} />
+                    <span aria-hidden className="size-1.5 rounded-full" style={{ background: PLATFORM_STYLE.twitch.brand }} />
                     {t('room.chat_merged')}
                 </button>
             )}
@@ -34,7 +35,7 @@ export const RoomChatTabs = memo(function RoomChatTabs({ chatItemId, activeStrea
                     onClick={() => { setMerged(false); select(String(id)); }}
                     className={tabClass(!showMerged && id === activeStreamId)}
                 >
-                    <span aria-hidden className="size-1.5 rounded-full" style={{ background: PLATFORM_DOT[platforms[idx]] ?? '#94a3b8' }} />
+                    <span aria-hidden className="size-1.5 rounded-full" style={{ background: platformStyle(platforms[idx])?.brand ?? '#94a3b8' }} />
                     <span className="max-w-[9rem] truncate">{labels[idx]}</span>
                 </button>
             ))}

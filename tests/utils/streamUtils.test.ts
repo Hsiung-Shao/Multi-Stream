@@ -98,3 +98,46 @@ describe('streamUtils', () => {
         });
     });
 });
+
+describe('Kick 網址', () => {
+    it.each([
+        ['https://kick.com/demo_kick', 'demo_kick'],
+        ['kick.com/demo_kick', 'demo_kick'],
+        ['https://www.kick.com/demo_kick', 'demo_kick'],
+        ['https://player.kick.com/demo_kick', 'demo_kick'],
+        ['https://player.kick.com/DEMO_KICK?autoplay=true', 'demo_kick'],
+        ['KICK.COM/Demo-Kick/', 'demo-kick'],
+    ])('%s 是頻道 %s', (url, slug) => {
+        expect(parseStreamUrl(url)).toEqual({ platform: 'kick', channelId: slug, videoId: '' });
+    });
+
+    it.each([
+        'https://kick.com/demo_kick/videos/abc123',
+        'https://kick.com/demo_kick/clips/clip_abc123',
+        'https://kick.com/popout/demo_kick/chat',
+        'https://kick.com/demo_kick?clip=clip_abc123',
+        'https://kick.com',
+        'https://kick.com/browse',
+        'https://kick.com/Categories',
+        'https://kick.com/category',
+        'https://kick.com/clips',
+        'https://kick.com/following',
+        'https://kick.com/search',
+        'https://kick.com/video',
+        'https://kick.com/dashboard',
+        'https://kick.com/popout',
+        'https://kick.com/settings',
+        'https://kick.com/has.dot',
+        'https://help.kick.com/articles',
+    ])('%s 是不支援的 Kick 網址', (url) => {
+        expect(parseStreamUrl(url)).toMatchObject({ platform: null, error: 'stream:kick_unsupported_url' });
+    });
+
+    it.each([
+        'https://kick.com.example.com/demo_kick',
+        'https://notkick.com/demo_kick',
+        'https://example.com/kick.com/demo_kick',
+    ])('假網域 %s 是不支援的平台', (url) => {
+        expect(parseStreamUrl(url)).toMatchObject({ platform: null, error: 'stream:unsupported_platform' });
+    });
+});

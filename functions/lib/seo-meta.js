@@ -12,46 +12,46 @@ export const ROUTE_META = {
         'zh-TW': {
             title: 'MultiStream Hub｜免費 Twitch、YouTube 多視窗直播同時觀看工具',
             description:
-                'MultiStream Hub 是免費的多視窗直播觀看工具：Twitch 多開、YouTube 多開都可以，最多 16 個直播同時看。提供多種布局、聊天室整合、獨立音量與收藏功能，無需註冊即可使用。',
+                'MultiStream Hub 是免費的多視窗直播觀看工具：Twitch 多開、YouTube 多開都可以，也能加入 Kick，最多 16 個直播同時看。提供多種布局、聊天室整合、獨立音量與收藏功能，無需註冊即可使用。',
         },
         en: {
             title: 'Free Multistream Viewer – Up to 16 Twitch & YouTube Streams',
             description:
-                'Free multistream viewer & Twitch multiview: watch up to 16 Twitch and YouTube live streams at once with multi-chat, per-stream volume and shareable layouts. No sign-up.',
+                'Free multistream viewer & Twitch multiview: watch up to 16 Twitch, YouTube and Kick streams at once with multi-chat, per-stream volume and shareable layouts. No sign-up.',
         },
     },
     '/canvas': {
         'zh-TW': {
             title: '開始觀看直播 - MultiStream Hub | Multistream Viewer',
-            description: '立即開始使用 MultiStream Hub。自定義您的多視窗直播布局，同時欣賞 Twitch 與 YouTube 的精彩內容。',
+            description: '立即開始使用 MultiStream Hub。自定義您的多視窗直播布局，同時欣賞 Twitch、YouTube 與 Kick 的精彩內容。',
         },
         en: {
             title: 'Start Watching - MultiStream Hub | Multistream Viewer',
             description:
-                'Start using MultiStream Hub now. Build a custom multi-window layout and watch Twitch and YouTube live streams side by side.',
+                'Start using MultiStream Hub now. Build a custom multi-window layout and watch Twitch, YouTube and Kick live streams side by side.',
         },
     },
     '/about': {
         'zh-TW': {
             title: '關於我們 - MultiStream Hub',
             description:
-                '了解 MultiStream Hub 的功能特色、技術架構和開發者資訊。一個免費的多平台直播串流觀看工具，支援 Twitch 和 YouTube。',
+                '了解 MultiStream Hub 的功能特色、技術架構和開發者資訊。一個免費的多平台直播串流觀看工具，支援 Twitch、YouTube 和 Kick。',
         },
         en: {
             title: 'About Us - MultiStream Hub',
             description:
-                "Learn about MultiStream Hub's features, architecture and the developer behind it. A free multi-platform stream viewer supporting Twitch and YouTube.",
+                "Learn about MultiStream Hub's features, architecture and the developer behind it. A free multi-platform stream viewer supporting Twitch, YouTube and Kick.",
         },
     },
     '/instructions': {
         'zh-TW': {
             title: '使用教學：多直播排版、聊天室、音量與分享 - MultiStream Hub',
-            description: '一步步學會 MultiStream Hub：新增 Twitch 與 YouTube 直播、多直播排版、聊天室與音量、收藏與分享連結，完整功能指南。',
+            description: '一步步學會 MultiStream Hub：新增 Twitch、YouTube 與 Kick 直播、多直播排版、聊天室與音量、收藏與分享連結，完整功能指南。',
         },
         en: {
             title: 'MultiStream Hub Guides: Multi-Stream Layouts, Chat, Volume & Sharing',
             description:
-                'Step-by-step MultiStream Hub guides: add Twitch and YouTube streams, arrange multi-stream layouts, manage chat and volume, save favorites and share your line-up.',
+                'Step-by-step MultiStream Hub guides: add Twitch, YouTube and Kick streams, arrange multi-stream layouts, manage chat and volume, save favorites and share your line-up.',
         },
     },
     '/faq': {
@@ -101,8 +101,8 @@ export const ROUTE_META = {
     // 教學文章頁（type: article → edge 改寫 og:type；slug 清單見 src/config/guides.ts）
     '/instructions/quick-start': {
         type: 'article',
-        'zh-TW': { title: '快速上手：新增串流到自動排版 - MultiStream Hub', description: '第一次使用 MultiStream Hub？從貼上 Twitch / YouTube 網址新增直播開始，學會搜尋頻道、切換布局與整合聊天室。' },
-        en: { title: 'Quick Start: From Adding Streams to Auto Layout - MultiStream Hub', description: 'New to MultiStream Hub? Add your first Twitch or YouTube stream from a URL, then learn channel search, layouts and integrated chat.' },
+        'zh-TW': { title: '快速上手：新增串流到自動排版 - MultiStream Hub', description: '第一次使用 MultiStream Hub？從貼上 Twitch / YouTube / Kick 網址新增直播開始，學會搜尋頻道、切換布局與整合聊天室。' },
+        en: { title: 'Quick Start: From Adding Streams to Auto Layout - MultiStream Hub', description: 'New to MultiStream Hub? Add your first Twitch, YouTube or Kick stream from a URL, then learn channel search, layouts and integrated chat.' },
     },
     '/instructions/canvas': {
         type: 'article',
@@ -111,8 +111,8 @@ export const ROUTE_META = {
     },
     '/instructions/search': {
         type: 'article',
-        'zh-TW': { title: '智慧搜尋：用網址或頻道名新增 Twitch / YouTube 直播 - MultiStream Hub', description: '搜尋框不只貼網址：直接輸入 Twitch 頻道名或 YouTube 頻道，即時查看開台狀態並一鍵加入畫布。' },
-        en: { title: 'Smart Search: Add Twitch / YouTube Streams by URL or Channel - MultiStream Hub', description: 'More than a URL box: type a Twitch channel or YouTube channel, see live status and add it to the canvas in one click.' },
+        'zh-TW': { title: '智慧搜尋：用網址或頻道名新增 Twitch / YouTube 直播 - MultiStream Hub', description: '搜尋框不只貼網址：直接輸入 Twitch 頻道名或 YouTube 頻道，即時查看開台狀態並一鍵加入畫布。Kick 直播貼上頻道網址就能加入。' },
+        en: { title: 'Smart Search: Add Twitch / YouTube Streams by URL or Channel - MultiStream Hub', description: 'More than a URL box: type a Twitch channel or YouTube channel, see live status and add it to the canvas in one click. Kick streams are added by URL.' },
     },
     '/instructions/dynamic-island': {
         type: 'article',

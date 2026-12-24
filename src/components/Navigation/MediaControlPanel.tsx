@@ -17,6 +17,7 @@ import { ChevronLeft, ChevronRight, RefreshCw, X } from 'lucide-react';
 import { Slider } from '../ui/slider';
 import { ScrollArea } from '../ui/scroll-area';
 import { StreamListItem, faderClass, muteBtnClass, streamDisplayName } from './StreamListItem';
+import { KickVolumeHint } from '../KickHints';
 import { VolumeNumberInput } from './VolumeNumberInput';
 import { useUIStore } from '../../store/useUIStore';
 import { useStreamStore } from '../../store/useStreamStore';
@@ -25,6 +26,7 @@ import { cn } from '../ui/utils';
 import { useTranslation } from 'react-i18next';
 import { SOLID_PANEL_STYLE } from './islandTokens';
 import { setMasterLevel, setStreamLevel } from '../../store/audioLevelActions';
+import { supportsVolume } from '../../utils/audioLevels';
 
 // 一路一條推桿；拖曳把手是名稱鈕（點一下＝選取，拖超過 4px＝排序）
 const SortableStrip = (props: Omit<React.ComponentProps<typeof StreamListItem>, 'dragHandleProps' | 'isDragging'> & { id: string }) => {
@@ -60,10 +62,14 @@ export const MediaControlPanel = ({ isExpanded, onMouseLeave, variant = 'popover
     const removeStream = useStreamStore(s => s.removeStream);
     const updateStream = useStreamStore(s => s.updateStream);
 
+    // Kick 調不了音量，不列在面板上；編號、路數與左移右移都照列出來的這幾路算
+    const listed = streams.filter(s => supportsVolume(s.platform));
+
     // 選取的那一路（底列對它做左移、右移、重新整理、移除）；被移除後自動失效
     const [selectedId, setSelectedId] = useState<number | null>(null);
-    const selectedIndex = streams.findIndex(s => s.id === selectedId);
-    const selected = selectedIndex === -1 ? null : streams[selectedIndex];
+    const selectedIndex = listed.findIndex(s => s.id === selectedId);
+    const selected = selectedIndex === -1 ? null : listed[selectedIndex];
+    const moveSelected = (step: -1 | 1) => moveStream(streams.indexOf(listed[selectedIndex]), streams.indexOf(listed[selectedIndex + step]));
 
     // 只用指標感測：名稱鈕的 Enter/Space 要留給「選取」，鍵盤排序改用底列的左移/右移
     const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
@@ -193,16 +199,16 @@ export const MediaControlPanel = ({ isExpanded, onMouseLeave, variant = 'popover
 
                 <div aria-hidden="true" className="mx-1 my-2 w-px shrink-0 bg-[rgba(237,237,237,0.06)]" />
 
-                {streams.length === 0 ? (
+                {listed.length === 0 ? (
                     <div className="flex flex-1 items-center justify-center px-4 text-center text-[13px] text-[#85858b]">
-                        {t('controlPanel:noStreams') || '目前沒有串流'}
+                        {streams.length === 0 ? (t('controlPanel:noStreams') || '目前沒有串流') : t('media.kick_volume_hint')}
                     </div>
                 ) : (
                     <ScrollArea orientation="horizontal" className="min-w-0 flex-1">
                         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-                            <SortableContext items={streams.map(s => s.id.toString())} strategy={horizontalListSortingStrategy}>
+                            <SortableContext items={listed.map(s => s.id.toString())} strategy={horizontalListSortingStrategy}>
                                 <div className="flex w-max gap-1 pb-1">
-                                    {streams.map((stream, index) => (
+                                    {listed.map((stream, index) => (
                                         <SortableStrip
                                             key={stream.id}
                                             id={stream.id.toString()}
@@ -225,6 +231,8 @@ export const MediaControlPanel = ({ isExpanded, onMouseLeave, variant = 'popover
                 )}
             </div>
 
+            {streams.some(s => s.platform === 'kick') && <KickVolumeHint scope="master" />}
+
             <div className="flex min-h-10 items-center justify-between gap-2 border-t border-[rgba(237,237,237,0.06)] px-4 py-1.5">
                 {selected ? (
                     <>
@@ -232,10 +240,10 @@ export const MediaControlPanel = ({ isExpanded, onMouseLeave, variant = 'popover
                             <span className="font-mono tabular-nums">#{selectedIndex + 1}</span> {streamDisplayName(selected, t)}
                         </span>
                         <div className="flex shrink-0 items-center">
-                            <button type="button" className={footerBtnClass} aria-label={t('controlPanel:moveLeft')} title={t('controlPanel:moveLeft')} disabled={selectedIndex === 0} onClick={() => moveStream(selectedIndex, selectedIndex - 1)}>
+                            <button type="button" className={footerBtnClass} aria-label={t('controlPanel:moveLeft')} title={t('controlPanel:moveLeft')} disabled={selectedIndex === 0} onClick={() => moveSelected(-1)}>
                                 <ChevronLeft className="size-4" strokeWidth={1.5} />
                             </button>
-                            <button type="button" className={footerBtnClass} aria-label={t('controlPanel:moveRight')} title={t('controlPanel:moveRight')} disabled={selectedIndex === streams.length - 1} onClick={() => moveStream(selectedIndex, selectedIndex + 1)}>
+                            <button type="button" className={footerBtnClass} aria-label={t('controlPanel:moveRight')} title={t('controlPanel:moveRight')} disabled={selectedIndex === listed.length - 1} onClick={() => moveSelected(1)}>
                                 <ChevronRight className="size-4" strokeWidth={1.5} />
                             </button>
                             <button type="button" className={footerBtnClass} aria-label={t('common.refresh')} title={t('common.refresh')} onClick={() => handleRefreshStream(selected.id)}>
@@ -249,7 +257,7 @@ export const MediaControlPanel = ({ isExpanded, onMouseLeave, variant = 'popover
                 ) : (
                     <>
                         <span className="truncate text-xs text-[#85858b]">{t('controlPanel:faderHint')}</span>
-                        <span className="shrink-0 font-mono text-xs tabular-nums text-[#85858b]">{t('controlPanel:streamCount', { count: streams.length })}</span>
+                        <span className="shrink-0 font-mono text-xs tabular-nums text-[#85858b]">{t('controlPanel:streamCount', { count: listed.length })}</span>
                     </>
                 )}
             </div>

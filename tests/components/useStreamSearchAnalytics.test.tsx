@@ -137,12 +137,20 @@ describe('不送的情況', () => {
         expect(track.viewSearchResults.mock.calls).toEqual([['abc', 1, 'youtube']]);
     });
 
-    it.each(['Twitch.tv/somechannel', 'Youtu.be/dQw4w9WgXcQ', 'kick.com/xqc'])('搜尋框沒認出來的網址「%s」：照樣搜尋，但不送', async (term) => {
+    it.each(['Twitch.tv/somechannel', 'Youtu.be/dQw4w9WgXcQ', 'trovo.live/xqc'])('搜尋框沒認出來的網址「%s」：照樣搜尋，但不送', async (term) => {
         const h = setup();
         type(h, term);
         await flush();
         expect(mockSearchTwitch).toHaveBeenCalledTimes(1);
         expect(track.viewSearchResults).not.toHaveBeenCalled();
+    });
+
+    it.each(['kick.com/demo_kick', 'https://player.kick.com/demo_kick', 'Kick.com/demo_kick'])('貼上 Kick 網址「%s」：不拿去搜尋、沒有結果清單', async (term) => {
+        const h = setup();
+        type(h, term);
+        await flush();
+        expect(mockSearchTwitch).not.toHaveBeenCalled();
+        expect(h.result.current.showResults).toBe(false);
     });
 
     it('結果回來時搜尋框已經不在畫面上：不送', async () => {

@@ -1,6 +1,6 @@
 // 媒體面板推桿式混音：總音量條、每路一條、選取後的左移/右移/重新整理/移除（只依介面規格撰寫）
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { render, screen, fireEvent, within, act } from '@testing-library/react';
 import i18n from '../../src/i18n/i18n';
 import { MediaControlPanel } from '../../src/components/Navigation/MediaControlPanel';
 import { useStreamStore } from '../../src/store/useStreamStore';
@@ -112,5 +112,53 @@ describe('MediaControlPanel 行為', () => {
         fireEvent.click(within(group('B')).getByRole('button', { name: 'B' }));
         fireEvent.click(screen.getByRole('button', { name: '移除' }));
         expect(names()).toEqual(['A', 'C']);
+    });
+});
+
+// Kick 播放器沒有控制介面：面板不列出它
+describe('MediaControlPanel 與 Kick', () => {
+    const kick = (id = 2) => mk(id, 'demo_kick', { platform: 'kick', volume: undefined, level: 50 });
+    const setupMixed = () => {
+        useUIStore.setState({ masterVolume: 50 });
+        setup([mk(1, 'demo_channel', { volume: undefined, level: 40 }), kick()]);
+    };
+
+    it('不列出 Kick，路數也不算它；總音量旁說明調不到 Kick', () => {
+        setupMixed();
+        expect(within(group('demo_channel')).getByRole('slider')).toBeTruthy();
+        expect(screen.queryByText('demo_kick')).toBeNull();
+        expect(screen.getByText('1 路')).toBeTruthy();
+        expect(screen.getByText('總音量調不到 Kick（調到 0 會靜音）')).toBeTruthy();
+    });
+
+    it('隔著 Kick 按「左移」：排到前一個看得到的直播前面，編號照看得到的算', () => {
+        setup([mk(1, 'A'), kick(), mk(3, 'B')]);
+        expect(within(group('B')).getByLabelText('#2 B 音量數值')).toBeTruthy();
+        fireEvent.click(within(group('B')).getByRole('button', { name: 'B' }));
+        fireEvent.click(screen.getByRole('button', { name: '左移' }));
+        expect(names()).toEqual(['B', 'A', 'demo_kick']);
+    });
+
+    it('右邊只剩 Kick 時不能再右移', () => {
+        setupMixed();
+        fireEvent.click(within(group('demo_channel')).getByRole('button', { name: 'demo_channel' }));
+        expect(screen.getByRole('button', { name: '右移' })).toBeDisabled();
+    });
+
+    it('只有 Kick：說明音量在播放器調整，不說「暫無串流」；真的沒有直播才說', () => {
+        setup([kick()]);
+        expect(screen.getByText('音量請在 Kick 播放器調整')).toBeTruthy();
+        expect(screen.queryByText('暫無串流')).toBeNull();
+        act(() => useStreamStore.setState({ streams: [] }));
+        expect(screen.getByText('暫無串流')).toBeTruthy();
+    });
+
+    it('總音量調到 0 時 Kick 跟著靜音，調回時恢復', () => {
+        setupMixed();
+        const input = within(group('總音量')).getByLabelText('總音量數值');
+        commit(input, '0');
+        expect(streams()[1].isMuted).toBe(true);
+        commit(input, '50');
+        expect(streams()[1].isMuted).toBe(false);
     });
 });

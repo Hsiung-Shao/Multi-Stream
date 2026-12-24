@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { getTwitchChatUrl, getYouTubeChatUrl } from '../utils/chatUtils';
+import { getKickChatUrl, getTwitchChatUrl, getYouTubeChatUrl } from '../utils/chatUtils';
+import type { StreamPlatform } from '../utils/platforms';
 import { Button } from './ui/button';
 import { RefreshCw } from 'lucide-react';
 import { ChatPopoutButton } from './ChatPopoutButton';
+import { KickChatHint } from './KickHints';
 import { cn } from './ui/utils';
 
 interface StreamChatProps {
-    platform: 'twitch' | 'youtube';
+    platform: StreamPlatform;
     channelId: string;
     videoId?: string;
     className?: string; // For layout/sizing
@@ -15,6 +17,19 @@ interface StreamChatProps {
     // 自帶的迷你工具列（目前只放「另開視窗」）。呼叫端若已有自己的視窗工具列，
     // 傳 false 改把 ChatPopoutButton 併進該工具列，避免疊兩條 bar。
     showToolbar?: boolean;
+}
+
+/** 缺少組網址需要的 ID 回 null */
+function chatSrc(platform: StreamPlatform, channelId: string, videoId: string | undefined, theme: 'light' | 'dark' | undefined): string | null {
+    switch (platform) {
+        case 'twitch': return getTwitchChatUrl(channelId, theme);
+        case 'youtube': return videoId ? getYouTubeChatUrl(videoId, theme) : null;
+        case 'kick': return getKickChatUrl(channelId);
+        default: {
+            const unknown: never = platform;
+            return unknown;
+        }
+    }
 }
 
 export function StreamChat({ platform, channelId, videoId, className, theme, showToolbar = true }: StreamChatProps) {
@@ -78,13 +93,8 @@ export function StreamChat({ platform, channelId, videoId, className, theme, sho
         };
     }, [platform, loadKey, retryCount, theme]); // Depend on loadKey to re-attach on reload
 
-    // Construct URL
-    let src = '';
-    if (platform === 'twitch') {
-        src = getTwitchChatUrl(channelId, theme);
-    } else if (platform === 'youtube' && videoId) {
-        src = getYouTubeChatUrl(videoId, theme);
-    } else {
+    const src = chatSrc(platform, channelId, videoId, theme);
+    if (!src) {
         // If missing IDs
         return <div className="flex items-center justify-center h-full text-gray-400 text-xs">{t('chat.not_configured')}</div>;
     }
@@ -104,12 +114,14 @@ export function StreamChat({ platform, channelId, videoId, className, theme, sho
         );
     }
 
+    const isKick = platform === 'kick';
+    const framed = showToolbar || isKick;
     const iframe = (
         <iframe
             ref={iframeRef}
             key={`${loadKey}-${theme}`} // Force recreation on reload or theme change
             src={src}
-            className={showToolbar ? 'w-full flex-1 min-h-0 border-0' : `w-full h-full border-0 ${className || ''}`}
+            className={framed ? 'w-full flex-1 min-h-0 border-0' : `w-full h-full border-0 ${className || ''}`}
             title={`chat-${platform}-${channelId}`}
             // allow-forms：送出訊息需要表單提交
             // allow-storage-access-by-user-activation：讓 Twitch/YouTube 能透過 Storage Access API
@@ -118,14 +130,17 @@ export function StreamChat({ platform, channelId, videoId, className, theme, sho
         />
     );
 
-    if (!showToolbar) return iframe;
+    if (!framed) return iframe;
 
     return (
         <div className={cn('w-full h-full flex flex-col bg-black', className)}>
-            <div className="flex h-7 shrink-0 items-center justify-end gap-1 border-b border-white/10 bg-black/80 px-1">
-                <ChatPopoutButton platform={platform} channelId={channelId} videoId={videoId} />
-            </div>
+            {showToolbar && (
+                <div className="flex h-7 shrink-0 items-center justify-end gap-1 border-b border-white/10 bg-black/80 px-1">
+                    <ChatPopoutButton platform={platform} channelId={channelId} videoId={videoId} />
+                </div>
+            )}
             {iframe}
+            {isKick && <KickChatHint channelId={channelId} />}
         </div>
     );
 }

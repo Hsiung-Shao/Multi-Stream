@@ -15,7 +15,7 @@ export const SEO_SITE_URL = 'https://multistreaming.org';
 export const SEO_DEFAULT_TITLE = 'MultiStream Hub｜免費 Twitch、YouTube 多視窗直播同時觀看工具';
 
 export const SEO_DEFAULT_DESCRIPTION =
-  'MultiStream Hub 是免費的多視窗直播觀看工具：Twitch 多開、YouTube 多開都可以，最多 16 個直播同時看。提供多種布局、聊天室整合、獨立音量與收藏功能，無需註冊即可使用。';
+  'MultiStream Hub 是免費的多視窗直播觀看工具：Twitch 多開、YouTube 多開都可以，也能加入 Kick，最多 16 個直播同時看。提供多種布局、聊天室整合、獨立音量與收藏功能，無需註冊即可使用。';
 
 export const SEO_DEFAULT_IMAGE = `${SEO_SITE_URL}/og-image.png`;
 
@@ -28,7 +28,7 @@ export const SEO_ROBOTS_NOINDEX = 'noindex, follow';
 /** /canvas 的 meta（桌機 NewCanvasPage 與手機 MobileApp 共用，避免手機版 canonical 誤指首頁） */
 export const SEO_CANVAS = {
   title: '開始觀看直播 - MultiStream Hub | Multistream Viewer',
-  description: '立即開始使用 MultiStream Hub。自定義您的多視窗直播布局，同時欣賞 Twitch 與 YouTube 的精彩內容。',
+  description: '立即開始使用 MultiStream Hub。自定義您的多視窗直播布局，同時欣賞 Twitch、YouTube 與 Kick 的精彩內容。',
   /** 站內路徑（<SEO path>），canonical 依語言前綴由 SEO.tsx 組出 */
   path: '/canvas',
 } as const;

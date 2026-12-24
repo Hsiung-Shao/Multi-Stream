@@ -1,6 +1,7 @@
 const stream = {
     'url_empty': 'URL을 입력해주세요',
-    'unsupported_platform': '지원되지 않는 플랫폼입니다. 현재 Twitch와 YouTube만 지원합니다',
+    'unsupported_platform': '지원되지 않는 플랫폼입니다. 현재 Twitch, YouTube, Kick을 지원합니다',
+    'kick_unsupported_url': 'Kick은 채널 라이브 방송 주소만 지원합니다(예: kick.com/채널명). 다시보기, 클립, 사이트 내 페이지는 추가할 수 없습니다',
     'url_invalid_format': '유효하지 않은 URL 형식입니다',
     'twitch_id_invalid': '유효하지 않은 Twitch 채널 ID입니다',
     'twitch_parse_error': 'Twitch URL을 분석할 수 없습니다',

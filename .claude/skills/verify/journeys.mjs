@@ -18,12 +18,14 @@
 //   routeState（物件，或 (lang) => 物件；假後端的狀態，ctx.fresh() 開的分頁共用同一份）：
 //     apiResponses：以「方法 路徑」（例 'POST /api/report'）為鍵，值是 { status?, body }，或 (url) => { status?, body }（函式也可回傳 Promise 來模擬伺服器慢）。
 //                   沒指定時，寫入一律回 403（tutorial_capture_readonly）。要「第一次失敗、第二次成功」就在函式裡用閉包計數。
+//     groups：假 Supabase 的 vtuber_groups 內容（陣列），或 'error'（讀取失敗）。沒指定時是空清單。
+//     restResponses：以資料表名為鍵，值是 (url) => ({ status?, body })，蓋掉假 Supabase 的 REST 預設回應；回傳 undefined 就照預設。
 //     onApiRequest：(method, url) => void，每個 /api 請求先通知它（用來記頁面打了哪些 API，不影響回應）。
 // 不會卡死：act／expect／check 進行中若跳出沒被預期的 prompt／alert／confirm（沒走 actTakingPrompt／waitForPrompt），
 //   harness 會關掉它並讓該步驟失敗（訊息含對話框類型與內容）；journey 超過 timeout 記為失敗，照樣寫 report.json，再跑下一條。
 // predicate 在頁面內執行，拿不到這個檔案的變數：要用的值一律經 args 傳入。
 
-import { fakeSession, FAKE_SESSION_KEY } from '../../../scripts/capture-tutorial-mocks.mjs';
+import { fakeSession, FAKE_SESSION_KEY, demoTbdSnapshot, TBD_DEMO } from '../../../scripts/capture-tutorial-mocks.mjs';
 
 const DEMO_CHANNEL = 'demo_channel';
 
@@ -243,6 +245,290 @@ const noTwitchChats = () => {
     return players > 0 && !srcs.some((u) => /\/embed\/[^/]+\/chat/.test(u)) ? { players, chats: 0 } : null;
 };
 
+// ---------------------------------------------------------------------------
+// 推薦 VTuber（/schedule/submit）的所屬團體
+// ---------------------------------------------------------------------------
+
+const CONTRIB_API = {
+    'POST /api/vtuber/contribute': { body: { ok: true, id: 'demo' } },
+    'GET /api/vtuber/channel-lookup': { body: { channel: { channelId: 'UCverifyDemoChannel0000000', title: 'Verify Demo', avatarUrl: null, handle: '@verifydemo' }, exists: null, pending: false } },
+};
+const GROUPS = [
+    { name: 'hololive -Myth-', kind: 'agency', nationality: 'JP', parent_id: 'holo' },
+    { name: 'hololive production', kind: 'agency', nationality: 'JP', parent_id: null },
+    { name: 'ぶいすぽっ！（VSPO）', kind: 'agency', nationality: 'JP', parent_id: null },
+    { name: '未查證小團', kind: 'unverified', nationality: null, parent_id: null },
+];
+// 說明文字：團體名稱欄下方的 live region；連結欄位：#cf-group-url
+const newGroupShown = () => (document.getElementById('cf-group-url') && document.querySelector('form p[aria-live=polite]')?.innerText.trim()) || null;
+const newGroupHidden = () => (document.getElementById('cf-group') && !document.querySelector('form p[aria-live=polite]')?.innerText.trim() && !document.getElementById('cf-group-url') ? true : null);
+const submittedShown = () => document.querySelector('[role=status] h2')?.innerText.trim() || null;
+
+/** 開表單、填頻道、選「企業勢」；等團體清單請求結束才往下（否則「沒有說明」會在清單讀完前誤判通過） */
+async function openContributeForm(ctx, S) {
+    const { page, url, act, expect, check, server } = ctx;
+    await act(`${S} 開啟 /schedule/submit`, () => page.goto(url('/schedule/submit')));
+    await expect(`${S} 表單出現`, () => !!document.getElementById('cf-youtube'));
+    await act(`${S} 貼上頻道網址`, async () => {
+        await page.clickEl('#cf-youtube');
+        await page.type('https://www.youtube.com/@verifydemo');
+    });
+    await expect(`${S} 名稱自動帶入`, () => document.getElementById('cf-name')?.value || null);
+    await act(`${S} 所屬選「企業勢」`, async () => {
+        await page.eval(() => document.querySelector('form [role=radio][value=agency]').scrollIntoView({ block: 'center' }));
+        await page.clickEl('form [role=radio][value=agency]');
+    });
+    await expect(`${S} 出現團體名稱欄`, () => !!document.getElementById('cf-group'));
+    await check(`${S} 頁面已經讀過團體清單`, () => (server.groupsServed ? true : null));
+}
+
+/** 捲到欄位、全選、改填 text（空字串＝清空） */
+async function fillField(ctx, label, selector, text) {
+    const { page, act } = ctx;
+    await act(label, async () => {
+        await page.eval((sel) => document.querySelector(sel).scrollIntoView({ block: 'center' }), selector);
+        await page.clickEl(selector);
+        await page.eval((sel) => document.querySelector(sel).select(), selector);
+        if (text) await page.type(text);
+        else await page.key('Backspace', { code: 'Backspace', keyCode: 8 });
+    });
+}
+
+async function submitContributeForm(ctx, label) {
+    const { page, act, expect } = ctx;
+    await expect(`${label}：送出鈕可按`, () => { const b = document.querySelector('form button[type=submit]'); return b && !b.disabled ? true : null; });
+    await act(label, async () => {
+        await page.eval(() => document.querySelector('form button[type=submit]').scrollIntoView({ block: 'center' }));
+        await page.clickEl('form button[type=submit]');
+    });
+}
+
+// ---------------------------------------------------------------------------
+// Kick（features/kick.md）
+// ---------------------------------------------------------------------------
+
+/** 新直播預設會靜音，關掉才驗得到「有聲」；不跳「試試新版畫布」提示 */
+const KICK_SETTINGS = { userSettings: { autoMuteNewStream: false, roomPromptSeen: true } };
+
+/** 空畫布中央搜尋框輸入後送出；beforeSubmit 在送出前檢查畫面 */
+async function searchFor(ctx, text, label, beforeSubmit) {
+    const { page, act, expect } = ctx;
+    await expect(`${label} 空畫布中央有搜尋框`, centerSearchForm);
+    await act(`${label} 輸入 ${text}`, async () => {
+        await page.clickEl(centerSearchInput);
+        await page.type(text);
+    });
+    await beforeSubmit?.();
+    await act(`${label} 按「開始觀看」`, () => page.clickEl(centerSearchSubmit));
+}
+
+async function openMedia(ctx, label) {
+    await ctx.act(`${label} 打開媒體控制`, async () => {
+        await showIsland(ctx.page, ctx.sleep, 'media');
+        await ctx.page.clickEl('[data-island-fn="media"]');
+    });
+    await ctx.expect(`${label} 媒體控制打開`, () => [...document.querySelectorAll('button[aria-pressed]')].some((b) => b.innerText.trim() === 'M' && b.getBoundingClientRect().height > 0));
+}
+
+/** demo_kick 與 demo_channel 有聲播放；兩個播放器都打上記號，換成新元素記號就不見 */
+async function openKickAndTwitch(ctx, label) {
+    const { page, url, act, expect } = ctx;
+    await act(`${label} 開啟 demo_kick 與 demo_channel`, () => page.goto(url('/canvas?streams=ki:demo_kick,tw:demo_channel')));
+    await expect(`${label} 兩個播放器都出現`, () => !!document.querySelector('iframe[src*="player.kick.com"]') && !!document.querySelector('iframe[src*="player.twitch.tv"]'));
+    await expect(`${label} demo_kick 有聲播放`, kickMutedIs, { args: [false] });
+    await page.eval(() => document.querySelectorAll('iframe[src*="player."]').forEach((f) => { f.__tag = true; }));
+}
+
+// 媒體控制裡的 M：第 1 顆是總靜音
+const masterMuteButton = () => [...document.querySelectorAll('button[aria-pressed]')].filter((b) => b.innerText.trim() === 'M')[0];
+
+/** 媒體控制不列出 Kick，單路靜音走快捷鍵：滑鼠停在 demo_kick 的視窗上按 M */
+async function toggleKickMute(ctx, label) {
+    const { page, sleep } = ctx;
+    await ctx.act(`${label}（滑鼠停在 demo_kick 的視窗上按 M）`, async () => {
+        const c = await page.center('[data-canvas-window-id]:has(iframe[src*="player.kick.com"])');
+        await page.mouseMove(c.x, c.y);
+        await sleep(200);
+        await page.key('m', { code: 'KeyM', keyCode: 77, text: 'm' });
+    });
+}
+
+async function setMaster(ctx, label, value) {
+    await ctx.act(label, async () => {
+        await ctx.page.clickEl(() => document.querySelector('input[inputmode=numeric]'));
+        await ctx.page.type(value);
+        await ctx.page.key('Enter', { code: 'Enter', keyCode: 13 });
+    });
+}
+
+/** 把 demo_kick 視窗的右緣拖到 toX */
+async function dragRightEdge(ctx, label, toX) {
+    const { page, sleep } = ctx;
+    await ctx.act(label, async () => {
+        const c = await page.center('[data-canvas-window-id]:has(iframe[src*="player.kick.com"]) [data-edge="e"]');
+        const mouse = (type, x) => page.send('Input.dispatchMouseEvent', { type, x, y: c.y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
+        await page.mouseMove(c.x, c.y);
+        await mouse('mousePressed', c.x);
+        for (let i = 1; i <= 12; i++) { await mouse('mouseMoved', c.x + ((toX - c.x) * i) / 12); await sleep(25); }
+        await mouse('mouseReleased', toX);
+        await sleep(500);
+    });
+}
+
+/** demo_kick 的播放器在畫布上；withChat 時聊天室也要在 */
+const kickOnCanvas = (withChat) => {
+    const srcs = [...document.querySelectorAll('iframe')].map((f) => f.src);
+    const player = srcs.find((u) => u.startsWith('https://player.kick.com/demo_kick?'));
+    const chat = srcs.find((u) => u === 'https://kick.com/popout/demo_kick/chat');
+    return player && (!withChat || chat) ? { player, chat } : null;
+};
+const kickMutedIs = (want) => {
+    const f = [...document.querySelectorAll('iframe[src*="player.kick.com/demo_kick"]')];
+    return f.length === 1 && f[0].src.includes(`muted=${want}`) ? f[0].src : null;
+};
+/** 播放器縮放後剛好等於外框（沒裁切、沒留白）、內部寬度在範圍內；可再要求沒換過元素、是靜音、外框不寬於 maxBox */
+const kickFits = (min, max = min, sameElement = false, muted = false, maxBox = Infinity) => {
+    const f = document.querySelector('iframe[src*="player.kick.com"]');
+    if (!f) return null;
+    const box = f.parentElement.getBoundingClientRect(), r = f.getBoundingClientRect();
+    const fits = Math.abs(box.width - r.width) <= 1 && Math.abs(box.height - r.height) <= 1;
+    const v = { box: [box.width, box.height], inner: f.offsetWidth, same: !!f.__tag, src: f.src };
+    if (!fits || f.offsetWidth < min || f.offsetWidth > max || (sameElement && !f.__tag) || (muted && !f.src.includes('muted=true')) || box.width > maxBox) throw new Error(JSON.stringify(v));
+    return v;
+};
+/** 看得到音量提示：每個 Kick 播放器下方各一、不重疊、文字沒有被裁掉；總音量旁的說明有 master 個 */
+const kickVolumeHints = (master) => {
+    const shown = (s) => [...document.querySelectorAll(`[data-kick-volume-hint=${s}]`)].filter((e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
+    const frames = [...document.querySelectorAll('iframe[src*="player.kick.com"]')], hints = shown('stream');
+    const below = hints.every((h, i) => { const r = h.getBoundingClientRect(), f = frames[i].getBoundingClientRect(); return r.top >= f.bottom - 1 && r.bottom <= innerHeight + 1 && h.scrollWidth <= h.clientWidth; });
+    return frames.length > 0 && hints.length === frames.length && below && shown('master').length === master ? [...hints, ...shown('master')].map((h) => h.innerText.trim()) : null;
+};
+/** 播放器範圍內（外緣 4px 是透明的縮放把手，不算）沒有看得到的本站按鈕、文字或底色 */
+const kickUncovered = () => {
+    const f = document.querySelector('iframe[src*="player.kick.com"]');
+    if (!f) return null;
+    const p = f.parentElement.getBoundingClientRect();
+    // 放大時其他視窗墊在底下，不算遮蓋
+    const win = f.closest('[data-canvas-window-id]');
+    const z = (e) => Number(getComputedStyle(e).zIndex) || 0;
+    const covers = [...document.body.querySelectorAll('*')].filter((e) => {
+        const other = e.closest('[data-canvas-window-id]');
+        if (other && other !== win && z(other) < z(win)) return false;
+        if (e === f || e.contains(f) || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
+        const r = e.getBoundingClientRect();
+        if (!(r.width && r.height && r.left < p.right - 4 && r.right > p.left + 4 && r.top < p.bottom - 4 && r.bottom > p.top + 4)) return false;
+        const cs = getComputedStyle(e);
+        const own = [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+        return own || e.tagName === 'svg' || e.tagName === 'IFRAME' || cs.backgroundImage !== 'none' || !/rgba\(.*, 0\)|transparent/.test(cs.backgroundColor) || parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth) > 0;
+    });
+    if (covers.length) throw new Error(`疊在播放器上：${covers.slice(0, 4).map((e) => e.outerHTML.slice(0, 160)).join(' ｜ ')}`);
+    return { player: [p.left, p.top, p.right, p.bottom] };
+};
+
+// ---------------------------------------------------------------------------
+// 平台未定（openspec/.../specs/schedule-platform-undecided）：標籤 [Scenario: …] 對應 spec 的 Scenario
+// ---------------------------------------------------------------------------
+const TBD_LABEL = { 'zh-TW': '平台未定', en: 'Platform TBD' };
+const tbdLabel = (lang) => TBD_LABEL[lang] ?? TBD_LABEL.en;
+const boardRouteState = () => ({ apiResponses: { 'GET /api/schedule/snapshot': () => ({ body: demoTbdSnapshot() }) } });
+
+/** 頁面內：打開中的平台選單 */
+const menuItems = () => {
+    const items = [...document.querySelectorAll('[role=menu] [role=menuitem]')];
+    return items.length ? items.map((i) => i.innerText.trim()).join('／') : null;
+};
+const noHorizontalOverflow = () => {
+    const w = document.documentElement.clientWidth;
+    if (document.documentElement.scrollWidth > w) throw new Error(`scrollWidth=${document.documentElement.scrollWidth} w=${w}`);
+    return `寬 ${w}`;
+};
+/** 「平台未定」標籤沒有被 truncate 或欄寬切掉 */
+const tagsNotClipped = (l) => {
+    const tags = [...document.querySelectorAll('li span')].filter((s) => !s.children.length && s.innerText.replace(/\s+/g, ' ').trim() === l);
+    if (!tags.length) return null;
+    const cut = tags.filter((tag) => {
+        const box = tag.closest('button, a, label') ?? tag.parentElement;
+        return tag.getBoundingClientRect().right > box.getBoundingClientRect().right + 0.5 || tag.scrollWidth > tag.clientWidth + 1;
+    });
+    if (cut.length) throw new Error(`${cut.length} 個標籤被截掉`);
+    return `${tags.length} 個完整`;
+};
+/** 「開原站」走 window.open：新分頁不在 harness 裡，改記下要開的網址 */
+const recordWindowOpen = (page) => page.eval(() => { window.__opened = []; window.open = (u) => { window.__opened.push(u); return null; }; });
+const switchToDetailed = (ctx) => ctx.act('切到詳細檢視', () => ctx.page.clickEl(() => [...document.querySelectorAll('button[aria-pressed], [role=radio]')].find((b) => /^(詳細|Detailed)$/.test(b.innerText.trim()))));
+/** page.clickEl 的 finder 不能帶參數：這裡帶參數找元素、捲到畫面內再點 */
+const clickWith = async (page, finder, ...args) => {
+    const c = await page.eval(`(() => {
+        const el = (${finder.toString()})(...${JSON.stringify(args)});
+        if (!el) return null;
+        el.scrollIntoView({ block: 'center' });
+        const b = el.getBoundingClientRect();
+        return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
+    })()`);
+    if (!c) throw new Error(`找不到元素：${finder.toString().slice(0, 120)}（${JSON.stringify(args)}）`);
+    await page.click(c.x, c.y);
+};
+const clickRowTitle = (ctx, label, title) => ctx.act(label, () => clickWith(ctx.page, (t) => [...document.querySelectorAll('li button[title]')].find((b) => b.getAttribute('title').startsWith(t)), title));
+const clickMenuItem = (ctx, label, text) => ctx.act(label, () => clickWith(ctx.page, (t) => [...document.querySelectorAll('[role=menu] [role=menuitem]')].find((i) => i.innerText.trim() === t), text));
+
+// ---------------------------------------------------------------------------
+// 週表與歌回互相連結
+// ---------------------------------------------------------------------------
+
+const LINK_VTUBER = '00000000-0000-4000-8000-00000000d3e0';
+const LISTED_VIDEO = 'listedSong1';
+const missingId = (n) => `missingSng${n}`;
+const hoursFromNow = (h) => new Date(Date.now() + h * 3_600_000).toISOString();
+const linkRow = (id, over) => ({
+    id: `row-${id}`, platform: 'youtube', external_id: id, source: 'yt_waiting_room', status: 'ended', title: '【歌回】verify', category: null,
+    scheduled_start: null, time_tbd: false, actual_start: hoursFromNow(-30), actual_end: hoursFromNow(-28), merged_with: null, vod_id: null, vod_status: null, ...over,
+});
+const LINK_ENDED = () => [
+    ...[1, 2, 3, 4].map((n) => linkRow(missingId(n), { title: `【歌回】verify 還沒有時間軸的長標題場次 ${n} KARAOKE STREAM 晚安之前再唱一首`, actual_start: hoursFromNow(-24 * n - 3), actual_end: hoursFromNow(-24 * n) })),
+    linkRow(LISTED_VIDEO, { title: '【歌回】已有時間軸', actual_end: hoursFromNow(-120) }),
+    linkRow('chatStream1', { title: '雜談 !點歌 !discord', actual_end: hoursFromNow(-121) }),
+    linkRow('goneArchive', { title: '【歌回】存檔遺失', vod_status: 'missing', actual_end: hoursFromNow(-122) }),
+    linkRow('12345678901', { platform: 'twitch', source: 'twitch_live', title: '【歌回】Twitch', actual_end: hoursFromNow(-123) }),
+    linkRow('sub:abcde:1', { source: 'community_post', title: '【歌回】投稿場次', actual_end: hoursFromNow(-124) }),
+];
+const LINK_UPCOMING = () => [
+    linkRow('chatTomorrw', { status: 'scheduled', title: '明天雜談', scheduled_start: hoursFromNow(24), actual_start: null, actual_end: null }),
+    linkRow('singDayAftr', { status: 'scheduled', title: '【歌回】後天唱歌', scheduled_start: hoursFromNow(48), actual_start: null, actual_end: null }),
+];
+const LINK_LIVE = () => [linkRow('liveNowTest', { status: 'live', title: '直播測試標題', actual_start: hoursFromNow(-1), actual_end: null })];
+const linkCatalog = () => ({ body: [
+    { v: LISTED_VIDEO, t: '【歌回】已有時間軸', d: hoursFromNow(-122), vt: { i: LINK_VTUBER, n: 'Mira Demo', img: null }, s: [['aaaaaaa1', 10, 200, 'Song One', 'Artist One', 3, 1, null]] },
+    { songs: [[1, 'Song One', 'Artist One']] },
+] });
+/** 個人頁讀 streams 表；/songs 的 VTuber 頁讀 vtubers 內嵌 streams（select 帶 active:streams） */
+const linkState = ({ active = LINK_UPCOMING, ended = LINK_ENDED, catalog = linkCatalog, vtuberPageFails = false } = {}) => () => ({
+    apiResponses: { 'GET /api/songs/catalog': catalog },
+    restResponses: {
+        streams: (u) => ({ body: u.searchParams.get('status') === 'eq.ended' ? ended() : active() }),
+        vtubers: (u) => {
+            if (!u.searchParams.get('select')?.includes('active:streams')) return undefined;
+            return vtuberPageFails ? { status: 500, body: { message: 'verify' } } : { body: [{ slug: 'mira-demo', active: active(), recent: ended().filter((r) => r.platform === 'youtube') }] };
+        },
+    },
+});
+const recentState = () => ({
+    apiResponses: {
+        'GET /api/songs/catalog': linkCatalog,
+        'GET /api/schedule/snapshot': () => ({ body: {
+            version: 1, generated_at: new Date().toISOString(), heavy_refreshed_at: new Date().toISOString(),
+            channels: { [LINK_VTUBER]: { name: 'Mira Demo', nationality: 'TW', youtube: 'UCdemoTutorialChannel00', slug: 'mira-demo', group: '子午計畫' } },
+            live: [], upcoming: [],
+            recent: [missingId(1), LISTED_VIDEO].map((id, i) => ({ vtuber_id: LINK_VTUBER, platform: 'youtube', external_id: id, source: 'yt_waiting_room', status: 'ended', title: `【歌回】剛結束 ${id}`, actual_start: hoursFromNow(-4 - i), actual_end: hoursFromNow(-1 - i) })),
+        } }),
+    },
+});
+const noSideScroll = () => {
+    const w = document.documentElement.clientWidth;
+    const over = [...document.querySelectorAll('main *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.right > w + 1 && !e.closest('[data-radix-scroll-area-viewport], .overflow-x-auto, .overflow-hidden'); });
+    if (document.documentElement.scrollWidth > w || over.length) throw new Error(`scrollWidth=${document.documentElement.scrollWidth} w=${w} over=${over.slice(0, 3).map((e) => e.className).join(' | ')}`);
+    return `寬 ${w}`;
+};
+
 export const JOURNEYS = [
     {
         id: 'landing-to-canvas',
@@ -303,6 +589,165 @@ export const JOURNEYS = [
                 const text = f?.contentDocument?.body?.innerText ?? '';
                 return text.length > 20 ? text.slice(0, 60) : null;
             });
+        },
+    },
+    {
+        id: 'schedule-platform-tbd-board',
+        feature: 'schedule',
+        desc: '週表頁的平台未定場次：標籤與色點、兩個平台要選、只有一個直接開、Twitch 篩選',
+        routeState: boardRouteState,
+        async run(ctx) {
+            const { page, url, act, expect, lang } = ctx;
+            const label = tbdLabel(lang);
+            await act('開啟開台週表', () => page.goto(url('/schedule')));
+            await expect('[Scenario: 卡片不宣稱平台] 時段檢視：兩場未定寫「平台未定」且頭像沒有色點；一般場次有色點', (args) => {
+                const cell = (name, i) => [...document.querySelectorAll('li')].filter((li) => li.querySelector('[title]')?.getAttribute('title')?.startsWith(name))[i];
+                const both = cell(args.both, 0);
+                const tube = cell(args.tube, 0);
+                const regular = cell(args.tube, 1);
+                if (!both || !tube || !regular) return null;
+                const ok = [both, tube].every((li) => li.innerText.includes(args.label) && !li.querySelector('[data-platform-dot]'))
+                    && !regular.innerText.includes(args.label) && !!regular.querySelector('[data-platform-dot]');
+                return ok ? both.innerText.replace(/\s+/g, ' ') : null;
+            }, { args: [{ both: TBD_DEMO.both, tube: TBD_DEMO.tubeOnly, label }] });
+
+            await switchToDetailed(ctx);
+            await expect('[Scenario: 卡片不宣稱平台] 詳細檢視也一樣', (t, l) => {
+                const li = [...document.querySelectorAll('li')].find((x) => !x.querySelector('li') && x.querySelector('[role=checkbox]') && x.innerText.includes(t));
+                return li && li.innerText.includes(l) && !li.querySelector('[data-platform-dot]') ? li.innerText.replace(/\s+/g, ' ') : null;
+            }, { args: ['Board TBD both', label] });
+
+            await clickRowTitle(ctx, '[Scenario: 兩個平台都有] 點未定場次', 'Board TBD both');
+            await expect('[Scenario: 兩個平台都有] 出現 YouTube 與 Twitch 兩個選項', menuItems);
+            await expect('[Scenario: 兩個平台都有] 選之前沒有離開週表、沒有播放器', () => location.pathname.endsWith('/schedule') && !document.querySelector('iframe[src*="player.twitch.tv"]'));
+            await act('[Scenario: 兩個平台都有] 按 Esc 關掉選單', () => page.key('Escape', { keyCode: 27 }));
+            await act('[Scenario: 兩個平台都有] 按「開原站」小圖示', () => clickWith(page, (t) => [...document.querySelectorAll('li')].find((x) => !x.querySelector('li') && x.innerText.includes(t))?.querySelector('button[aria-label*="YouTube"]'), 'Board TBD both'));
+            await expect('[Scenario: 兩個平台都有] 開原站的兩個選項各連自己的頻道', (yt, tw) => {
+                const hrefs = [...document.querySelectorAll('[role=menu] a[role=menuitem]')].map((a) => a.href);
+                return hrefs.length === 2 && hrefs.some((h) => h.includes(yt)) && hrefs.some((h) => h.endsWith(`twitch.tv/${tw}`)) ? hrefs.join(' ') : null;
+            }, { args: [TBD_DEMO.youtube, TBD_DEMO.twitchLogin] });
+            await act('按 Esc 關掉選單', () => page.key('Escape', { keyCode: 27 }));
+
+            await recordWindowOpen(page);
+            await clickRowTitle(ctx, '[Scenario: 只有一個平台] 點只有 YouTube 的未定場次', 'Board TBD tube');
+            await expect('[Scenario: 只有一個平台] 直接開 YouTube 頻道，沒有跳選單', (yt) => {
+                if (document.querySelector('[role=menu]')) return null;
+                return window.__opened?.length === 1 && window.__opened[0].includes(yt) ? window.__opened[0] : null;
+            }, { args: [TBD_DEMO.youtubeOnly] });
+
+            await act('[Scenario: 篩選 Twitch] 平台篩選按「Twitch」', () => page.clickEl(() => [...document.querySelectorAll('[role=radiogroup] [role=radio], [role=radiogroup] button')].find((b) => b.innerText.trim() === 'Twitch')));
+            await expect('[Scenario: 篩選 Twitch] 有 Twitch 頻道的未定場次還在（仍標未定），沒有的不列', (args) => {
+                const text = document.querySelector('main')?.innerText ?? document.body.innerText;
+                return text.includes('Board TBD both') && text.includes(args.label) && !text.includes('Board TBD tube') && !text.includes('Board regular') ? true : null;
+            }, { args: [{ label }] });
+
+            await clickRowTitle(ctx, '[Scenario: 兩個平台都有] 再點一次未定場次', 'Board TBD both');
+            await clickMenuItem(ctx, '[Scenario: 兩個平台都有] 選「Twitch」', 'Twitch');
+            await expect('[Scenario: 兩個平台都有] 選了才加入畫布：出現該實況主的 Twitch 播放器', (ch) => [...document.querySelectorAll('iframe')].some((f) => f.src.includes('player.twitch.tv') && f.src.includes(`channel=${ch}`)), { args: [TBD_DEMO.twitchLogin] });
+        },
+    },
+    {
+        id: 'schedule-platform-tbd-mobile',
+        feature: 'schedule',
+        desc: '375px 寬：平台未定標籤與平台選單不造成橫向捲動，觸控尺寸下點得開',
+        viewport: { width: 375, height: 812 },
+        routeState: boardRouteState,
+        async run(ctx) {
+            const { page, url, act, expect, lang } = ctx;
+            const label = tbdLabel(lang);
+            await act('開啟開台週表', () => page.goto(url('/schedule')));
+            await expect('時段檢視看得到「平台未定」', (l) => [...document.querySelectorAll('li')].some((li) => li.innerText.includes(l)), { args: [label] });
+            await expect('時段檢視沒有橫向捲動', noHorizontalOverflow);
+            await expect('時段檢視的標籤整個看得到，沒有被截掉', tagsNotClipped, { args: [label] });
+            await clickRowTitle(ctx, '點兩個平台都有的那一格', TBD_DEMO.both);
+            await expect('出現平台選項', menuItems);
+            await clickMenuItem(ctx, '選「YouTube」', 'YouTube');
+            await expect('那一格變成已勾選，出現選取列', (n) => !!document.querySelector('[role=region] button') && [...document.querySelectorAll('li input[type=checkbox]')].some((c) => c.checked && c.closest('label')?.title.startsWith(n)), { args: [TBD_DEMO.both] });
+            await recordWindowOpen(page);
+            await act('按「在畫布同時觀看」（只勾了一場沒有影片網址的 YouTube）', () => page.clickEl(() => [...document.querySelectorAll('[role=region] button')].find((b) => /在畫布同時觀看|Watch/.test(b.innerText))));
+            await expect('改開 YouTube 頻道，而不是跳「沒有加入任何直播」', (yt) => (window.__opened?.[0]?.includes(yt) ? window.__opened[0] : null), { args: [TBD_DEMO.youtube] });
+            await switchToDetailed(ctx);
+            await expect('詳細檢視也看得到「平台未定」', (l) => [...document.querySelectorAll('li')].some((li) => li.innerText.includes(l)), { args: [label] });
+            await expect('詳細檢視沒有橫向捲動', noHorizontalOverflow);
+            await expect('詳細檢視的標籤整個看得到，沒有被截掉', tagsNotClipped, { args: [label] });
+            await clickRowTitle(ctx, '點未定場次的整列', 'Board TBD both');
+            await expect('選單兩個選項都在畫面內', () => {
+                const items = [...document.querySelectorAll('[role=menu] [role=menuitem]')];
+                const w = document.documentElement.clientWidth;
+                return items.length === 2 && items.every((i) => i.getBoundingClientRect().left >= 0 && i.getBoundingClientRect().right <= w) ? true : null;
+            });
+        },
+    },
+    {
+        id: 'schedule-platform-tbd-person',
+        feature: 'schedule',
+        desc: '個人週表頁與嵌入小工具寫「平台未定」；開台後併成一場 Twitch 直播、不列「也在 YouTube」',
+        routeState: () => ({ platformTbd: { twitch: 'demo_channel' } }),
+        async run(ctx) {
+            const { page, base, url, act, expect, lang, server, DEMO_SLUG } = ctx;
+            const label = tbdLabel(lang);
+            await act('開啟個人週表頁', () => page.goto(url(`/schedule/${DEMO_SLUG}`)));
+            await expect('[Scenario: 個人頁與嵌入小工具] 個人頁那一列寫「平台未定」、不寫 YouTube、沒有色點', (l) => {
+                const rows = [...document.querySelectorAll('li')].filter((li) => !li.querySelector('li') && li.querySelector('[role=checkbox]'));
+                const tbd = rows.filter((li) => li.innerText.includes(l));
+                return tbd.length === 1 && !tbd[0].innerText.includes('YouTube') && !tbd[0].querySelector('[data-platform-dot]') ? tbd[0].innerText.replace(/\s+/g, ' ') : null;
+            }, { args: [label] });
+            await expect('個人頁沒有橫向捲動', noHorizontalOverflow);
+            await act('開啟嵌入小工具', () => page.goto(`${base}/embed/schedule/${DEMO_SLUG}?lang=${lang === 'zh-TW' ? 'zh-TW' : 'en'}`)); // 嵌入端點沒有語言前綴，不能用 url()
+            await expect('[Scenario: 個人頁與嵌入小工具] 嵌入小工具第一場寫「平台未定」、不寫平台名', (l) => {
+                const li = document.querySelector('li');
+                return li && li.innerText.includes(l) && !/YouTube|Twitch/.test(li.innerText) ? li.innerText.replace(/\s+/g, ' ') : null;
+            }, { args: [label] });
+
+            server.platformTbd = { twitch: 'demo_channel', merged: true };
+            await act('[Scenario: 預告猜不到平台，實際開在 Twitch] 開台後重新開啟個人頁', () => page.goto(url(`/schedule/${DEMO_SLUG}`)));
+            await expect('[Scenario: 預告猜不到平台，實際開在 Twitch] 只有一場 Twitch 直播，沒有「也在 YouTube」', () => {
+                const text = document.body.innerText;
+                if (!text.includes('Now on Twitch')) return null;
+                return !/也在 YouTube|Also on YouTube/.test(text) ? true : null;
+            });
+        },
+    },
+    {
+        id: 'schedule-platform-tbd-canvas-home',
+        feature: 'schedule',
+        desc: '空畫布首頁「即將開台」的平台未定卡片寫「平台未定」，不掛 YouTube／Twitch 標籤',
+        routeState: () => ({ apiResponses: { 'GET /api/schedule/snapshot': () => ({ body: demoTbdSnapshot({ soon: true }) }) } }),
+        async run({ page, url, act, expect, lang }) {
+            await act('開啟空畫布', () => page.goto(url('/canvas')));
+            await expect('即將開台：未定卡片寫「平台未定」、沒有平台標籤；一般卡片有 YouTube 標籤', (l) => {
+                const card = (title) => [...document.querySelectorAll('a, div')].filter((e) => e.querySelector('.aspect-video') && e.innerText.includes(title)).pop();
+                const tbd = card('Board TBD both');
+                const regular = card('Board regular');
+                if (!tbd || !regular) return null;
+                return tbd.innerText.includes(l) && !/YouTube|Twitch/.test(tbd.innerText) && regular.innerText.includes('YouTube') ? tbd.innerText.replace(/\s+/g, ' ') : null;
+            }, { args: [tbdLabel(lang)] });
+        },
+    },
+    {
+        id: 'admin-schedule-health',
+        feature: 'schedule',
+        desc: '後台總覽的每日週表排程健康卡：異常列出原因、恢復後顯示正常、讀不到顯示未知',
+        lang: 'zh-TW',
+        storage: () => ({ [FAKE_SESSION_KEY]: JSON.stringify(fakeSession('zh-TW', { aal: 'aal2' })) }),
+        routeState: () => ({
+            apiResponses: { 'GET /api/admin/schedule-health': { body: { ok: true, health: { status: 'alert', last_finished_at: new Date(Date.now() - 40 * 3_600_000).toISOString(), problems: [{ code: 'stalled', detail: '超過 30 小時沒有跑完' }], sources: {} } } } },
+        }),
+        async run({ page, url, act, expect, server }) {
+            const respond = (health) => { server.apiResponses = { 'GET /api/admin/schedule-health': health ? { body: { ok: true, health } } : { status: 500, body: { ok: false } } }; };
+            const card = (word) => {
+                const s = document.querySelector('section[aria-label="每日週表排程"]');
+                return s && s.querySelector('[role=status]')?.innerText.trim() === word ? s.innerText.replace(/\s+/g, ' ') : null;
+            };
+            await act('開啟後台', () => page.goto(url('/admin')));
+            await expect('異常：紅燈與原因說明', card, { args: ['異常'] });
+            await expect('列出每個問題的說明', () => document.body.innerText.includes('超過 30 小時沒有跑完'));
+            respond({ status: 'ok', last_finished_at: new Date().toISOString(), problems: [], sources: {} });
+            await act('重新整理', () => page.goto(url('/admin')));
+            await expect('正常：綠燈與最後完成時間', card, { args: ['正常'] });
+            respond(null);
+            await act('重新整理（健康端點壞掉）', () => page.goto(url('/admin')));
+            await expect('讀不到：顯示未知，不是正常', card, { args: ['未知'] });
         },
     },
     {
@@ -978,12 +1423,12 @@ export const JOURNEYS = [
             const { page, url, act, expect, check, sleep, DEMO_SLUG } = ctx;
             const NOTE = 'verify-secret-note';
             const CONTACT = 'verify-secret-contact';
-            const reportButton = () => [...document.querySelectorAll('main button')].find((b) => b.querySelector('.lucide-flag'));
+            const reportButton = () => [...document.querySelectorAll('[aria-labelledby=person-help] button')].find((b) => b.querySelector('.lucide-flag'));
             const firstReason = () => document.querySelector('#report-form fieldset label');
             const submitButton = () => document.querySelector('button[type=submit][form=report-form]');
 
             await act('[Scenario: 回報被伺服器拒絕] 開啟個人頁', () => page.goto(url(`/schedule/${DEMO_SLUG}`)));
-            await expect('[Scenario: 回報被伺服器拒絕] 個人頁有回報按鈕（旗子圖示）', () => !!document.querySelector('main button .lucide-flag'));
+            await expect('[Scenario: 回報被伺服器拒絕] 個人頁有回報按鈕（旗子圖示）', () => !!document.querySelector('[aria-labelledby=person-help] button .lucide-flag'));
             await act('[Scenario: 回報被伺服器拒絕] 按回報按鈕', () => page.clickEl(reportButton));
             await expect('[Scenario: 回報被伺服器拒絕] 回報對話框開啟，有原因可勾', () => (document.querySelectorAll('#report-form fieldset label').length > 1 ? document.querySelectorAll('#report-form fieldset label').length : null));
             await act('[Scenario: 回報被伺服器拒絕] 勾第一個原因（不需要補說明的那種）', () => page.clickEl(firstReason));
@@ -1079,7 +1524,8 @@ export const JOURNEYS = [
             });
             await expect('[Scenario: 投稿週表成功] 送出鈕可按', () => { const b = document.querySelector('button[type=submit][form=schedule-entries-form]'); return b && !b.disabled ? true : null; });
             await act('[Scenario: 投稿週表成功] 按送出（假後端回 ok）', () => page.clickEl(submitSchedule));
-            await expect('[Scenario: 投稿週表成功] 出現成功提示', toastObserved, { args: ['success'] });
+            await expect('[Scenario: 投稿週表成功] 對話框換成成功畫面', () => document.querySelector('[role=dialog] [role=status]')?.innerText.trim() || null);
+            await act('[Scenario: 投稿週表成功] 按「完成」', () => page.clickEl('[role=dialog] [role=status] button'));
             await expect('[Scenario: 投稿週表成功] 對話框關閉', () => (document.querySelector('[role=dialog]') ? null : true));
             await check('[Scenario: 投稿週表成功] contribute_submit 剛好一行，kind 是 schedule，沒有使用者填的內容', () => {
                 const lines = gaLines(page, 'contribute_submit');
@@ -1522,6 +1968,841 @@ export const JOURNEYS = [
             await expect(`${S} 視窗 A 的帳號區變成未登入卡片，並顯示被踢提示`, signedOutWithHint);
             await b.expect(`${S} 視窗 B（沒做任何事）的帳號區也變成未登入卡片，並顯示被踢提示`, signedOutWithHint);
             await expectLogoutOnce(ctx, `${S} 兩個視窗合起來只送一次 logout，reason 是 kicked`, [['A', page], ['B', b.page]], 'kicked');
+        },
+    },
+    {
+        id: 'contribute-new-group',
+        feature: 'contribute',
+        desc: '推薦 VTuber：團體不在資料庫時說明可以送出並多一個連結欄位；既有與未查證團體不出現；連結格式錯誤擋下；連結留空送得出去',
+        routeState: () => {
+            const posts = [];
+            return { groups: GROUPS, posts, apiResponses: CONTRIB_API, onApiRequest: (m, u) => { if (m === 'POST' && u.pathname === '/api/vtuber/contribute') posts.push(u.pathname); } };
+        },
+        async run(ctx) {
+            const { expect, check, sleep, server } = ctx;
+            const NEW = '[Scenario: 填入資料庫沒有的團體]';
+            await openContributeForm(ctx, NEW);
+            await fillField(ctx, `${NEW} 填入「全新的公司」`, '#cf-group', '全新的公司');
+            await expect(`${NEW} 出現說明與團體連結欄位`, newGroupShown);
+            const OLD = '[Scenario: 填入既有團體]';
+            await fillField(ctx, `${OLD} 填入大小寫與空白不同的既有名稱`, '#cf-group', '  HOLOLIVE Production ');
+            await expect(`${OLD} 說明與連結欄位都消失`, newGroupHidden);
+            const UNV = '[Scenario: 填入未查證的既有團體]';
+            await fillField(ctx, `${UNV} 先填新名稱`, '#cf-group', '另一間公司');
+            await expect(`${UNV} 說明出現（對照）`, newGroupShown);
+            await fillField(ctx, `${UNV} 改填「未查證小團」`, '#cf-group', '未查證小團');
+            await expect(`${UNV} 沒有說明`, newGroupHidden);
+            const BAD = '[Scenario: 團體連結格式錯誤]';
+            await fillField(ctx, `${BAD} 填入新團體`, '#cf-group', '全新的公司');
+            await expect(`${BAD} 連結欄位出現`, newGroupShown);
+            await fillField(ctx, `${BAD} 連結填「不是網址」`, '#cf-group-url', '不是網址');
+            await submitContributeForm(ctx, `${BAD} 按送出`);
+            await expect(`${BAD} 連結欄位標示錯誤`, () => (document.getElementById('cf-group-url')?.getAttribute('aria-invalid') === 'true' ? document.getElementById('cf-group-url').parentElement.innerText : null));
+            await sleep(800);
+            await check(`${BAD} 沒有送出請求`, () => { if (server.posts.length) throw new Error('送出了'); return '0 次'; });
+            const OK = '[Scenario: 不填團體連結也能送出]';
+            await fillField(ctx, `${OK} 清空連結`, '#cf-group-url', '');
+            await submitContributeForm(ctx, `${OK} 按送出`);
+            await expect(`${OK} 畫面變成「已收到」`, submittedShown);
+            await check(`${OK} 剛好送出一次`, () => (server.posts.length === 1 ? '1 次' : null));
+        },
+    },
+    {
+        id: 'contribute-similar-group',
+        feature: 'contribute',
+        desc: '推薦 VTuber：名稱相近時列出既有團體，公司在子團前面，點了就填入；縮寫也找得到',
+        routeState: () => ({ groups: GROUPS, apiResponses: CONTRIB_API }),
+        async run(ctx) {
+            const { page, act, expect } = ctx;
+            const S = '[Scenario: 改用相近的既有團體]';
+            await openContributeForm(ctx, S);
+            await fillField(ctx, `${S} 填入「hololive」`, '#cf-group', 'hololive');
+            await expect(`${S} 第一個相近團體是公司 hololive production，名稱欄沒被改掉`, () => {
+                const b = [...document.querySelectorAll('[role=group][aria-labelledby=cf-group-similar] button')].map((x) => x.innerText.trim());
+                return b[0] === 'hololive production' && document.getElementById('cf-group').value === 'hololive' ? b.join('、') : null;
+            });
+            await act(`${S} 點「hololive production」`, () => page.clickEl(() => document.querySelector('[role=group][aria-labelledby=cf-group-similar] button')));
+            await expect(`${S} 名稱欄變成 hololive production`, () => (document.getElementById('cf-group').value === 'hololive production' ? true : null));
+            await expect(`${S} 說明消失`, newGroupHidden);
+            const A = '[Scenario: 用縮寫找到既有團體]';
+            await fillField(ctx, `${A} 填入「vspo」`, '#cf-group', 'vspo');
+            await expect(`${A} 列出「ぶいすぽっ！（VSPO）」`, () => ([...document.querySelectorAll('[role=group][aria-labelledby=cf-group-similar] button')].some((b) => b.innerText.trim() === 'ぶいすぽっ！（VSPO）') ? true : null));
+        },
+    },
+    {
+        id: 'contribute-groups-unavailable',
+        feature: 'contribute',
+        desc: '推薦 VTuber：團體清單讀不到時不說是新團體，照樣送得出去',
+        routeState: () => ({ groups: 'error', apiResponses: CONTRIB_API }),
+        async run(ctx) {
+            const S = '[Scenario: 團體清單讀不到]';
+            await openContributeForm(ctx, S);
+            await fillField(ctx, `${S} 填入「全新的公司」`, '#cf-group', '全新的公司');
+            await ctx.sleep(1000);
+            await ctx.expect(`${S} 沒有新團體的說明`, newGroupHidden);
+            await submitContributeForm(ctx, `${S} 按送出`);
+            await ctx.expect(`${S} 畫面變成「已收到」`, submittedShown);
+        },
+    },
+    {
+        id: 'contribute-new-group-mobile',
+        feature: 'contribute',
+        desc: '推薦 VTuber：375px 寬時新團體說明、相近團體與連結欄位不造成橫向捲動',
+        viewport: { width: 375, height: 812 },
+        routeState: () => ({ groups: GROUPS, apiResponses: CONTRIB_API }),
+        async run(ctx) {
+            const S = '[手機寬度]';
+            await openContributeForm(ctx, S);
+            await fillField(ctx, `${S} 填入「hololive」`, '#cf-group', 'hololive');
+            await ctx.expect(`${S} 說明與連結欄位出現`, newGroupShown);
+            await ctx.expect(`${S} 頁面沒有橫向捲動，團體區塊沒有超出畫面`, () => {
+                const w = document.documentElement.clientWidth;
+                const over = [...document.querySelectorAll('#cf-group, #cf-group-url, [aria-labelledby=cf-group-similar] button')].filter((e) => e.getBoundingClientRect().right > w);
+                if (document.documentElement.scrollWidth > w || over.length) throw new Error(`scrollWidth=${document.documentElement.scrollWidth} w=${w} over=${over.length}`);
+                return `寬 ${w}`;
+            });
+        },
+    },
+    {
+        id: 'link-person-missing',
+        feature: 'schedule-songs',
+        desc: '個人頁：沒有時間軸的歌回顯示「補時間軸」並帶入影片；已有的顯示歌單；不適用的不顯示；補資料區塊與清單',
+        routeState: linkState(),
+        async run(ctx) {
+            const { page, url, act, expect, DEMO_SLUG } = ctx;
+            await act('[Scenario: 個人頁的補資料區塊] 開啟個人頁', () => page.goto(url(`/schedule/${DEMO_SLUG}`)));
+            await expect('[Scenario: 個人頁的補資料區塊] 三個入口與生效方式', () => {
+                const rows = [...document.querySelectorAll('[aria-labelledby=person-help] :is(a, button)')].map((e) => e.innerText.trim().split('\n').filter(Boolean));
+                return rows.length === 3 && rows.every((r) => r.length === 2) ? rows : null;
+            });
+            await expect('[Scenario: 結束的歌回沒有時間軸／不適用的場次] 只有 4 場顯示「補時間軸」', () => {
+                const ids = [...document.querySelectorAll('main a[href*="/songs/submit?v="]')].filter((a) => !a.closest('[data-missing-timelines]')).map((a) => new URL(a.href).searchParams.get('v'));
+                const all = ['雜談 !點歌', '存檔遺失', 'Twitch', '投稿場次'].every((x) => document.querySelector('main').innerText.includes(x));
+                return all && ids.join() === 'missingSng1,missingSng2,missingSng3,missingSng4' ? ids : null;
+            });
+            await expect('[Scenario: 已有時間軸] 只有一個「歌單」', () => {
+                const n = [...document.querySelectorAll('main a[href*="/songs?list="]')].filter((a) => !a.closest('[aria-labelledby=person-songs]')).length;
+                return n === 1 ? n : null;
+            });
+            await expect('[Scenario: 列出缺時間軸] 清單先列 3 場', () => {
+                const box = document.querySelector('[data-missing-timelines]');
+                return box?.querySelectorAll('li').length === 3 && box.innerText.includes('4') ? box.innerText.split('\n')[0] : null;
+            });
+            await act('[Scenario: 列出缺時間軸] 展開', async () => {
+                await page.eval(() => document.querySelector('[data-missing-timelines]').scrollIntoView({ block: 'center' }));
+                await page.clickEl('[data-missing-timelines] button');
+            });
+            await expect('[Scenario: 列出缺時間軸] 看得到第 4 場', () => (document.querySelectorAll('[data-missing-timelines] li').length === 4 ? 4 : null));
+            await act('[Scenario: 結束的歌回沒有時間軸] 點場次列的「補時間軸」', async () => {
+                await page.eval(() => document.querySelector('main a[href*="submit?v=missingSng1"]').scrollIntoView({ block: 'center' }));
+                await page.clickEl('main a[href*="submit?v=missingSng1"]');
+            });
+            await expect('[Scenario: 結束的歌回沒有時間軸] 投稿頁已帶入影片', () => (location.pathname.endsWith('/songs/submit') && document.getElementById('songs-submit-url')?.value.includes('missingSng1') ? document.getElementById('songs-submit-url').value : null));
+            await expect('[Scenario: 送出前看得到生效方式] 標示立即生效', () => document.querySelector('[data-submit-effect=instant]')?.innerText || null);
+        },
+    },
+    {
+        id: 'link-person-only-missing',
+        feature: 'schedule-songs',
+        desc: '個人頁：沒有已整理的歌回，仍列出 4 場缺時間軸的歌回',
+        routeState: linkState({ catalog: () => ({ body: [] }), ended: () => LINK_ENDED().slice(0, 4) }),
+        async run(ctx) {
+            const S = '[Scenario: 個人頁沒有歌單但有缺時間軸的歌回]';
+            await ctx.act(`${S} 開啟個人頁`, () => ctx.page.goto(ctx.url(`/schedule/${ctx.DEMO_SLUG}`)));
+            await ctx.expect(`${S} 歌回區有數量與前 3 場`, () => {
+                const box = document.querySelector('[aria-labelledby=person-songs] [data-missing-timelines]');
+                return box?.querySelectorAll('li').length === 3 ? box.innerText.split('\n')[0] : null;
+            });
+        },
+    },
+    {
+        id: 'link-person-empty',
+        feature: 'schedule-songs',
+        desc: '個人頁：沒有任何場次時「幫忙補資料」仍在',
+        routeState: linkState({ active: () => [], ended: () => [] }),
+        async run(ctx) {
+            const S = '[Scenario: 沒有場次的 VTuber]';
+            await ctx.act(`${S} 開啟個人頁`, () => ctx.page.goto(ctx.url(`/schedule/${ctx.DEMO_SLUG}`)));
+            await ctx.expect(`${S} 三個入口都在，沒有場次`, () => (document.querySelectorAll('[aria-labelledby=person-help] :is(a, button)').length === 3 && !document.querySelector('[aria-labelledby=person-recent]') ? true : null));
+        },
+    },
+    {
+        id: 'link-catalog-unavailable',
+        feature: 'schedule-songs',
+        desc: '歌回目錄讀不到：場次照常顯示，沒有「補時間軸」',
+        routeState: linkState({ catalog: () => ({ status: 500, body: { error: 'verify' } }) }),
+        async run(ctx) {
+            const S = '[Scenario: 歌回目錄讀不到]';
+            let calls = 0;
+            ctx.server.onApiRequest = (_, p) => { if (String(p).includes('songs/catalog')) calls += 1; };
+            await ctx.act(`${S} 開啟個人頁`, () => ctx.page.goto(ctx.url(`/schedule/${ctx.DEMO_SLUG}`)));
+            await ctx.expect(`${S} 場次出現`, () => document.querySelector('main').innerText.includes('存檔遺失') || null);
+            await ctx.check(`${S} 目錄請求已經失敗並重試過`, () => (calls >= 2 ? calls : null));
+            await ctx.sleep(500);
+            await ctx.expect(`${S} 沒有任何「補時間軸」`, () => (document.querySelectorAll('main a[href*="/songs/submit?v="]').length === 0 ? true : null));
+        },
+    },
+    {
+        id: 'link-schedule-recent',
+        feature: 'schedule-songs',
+        desc: '週表的「剛結束」：沒有時間軸的歌回顯示「補時間軸」',
+        routeState: recentState,
+        async run(ctx) {
+            const S = '[Scenario: 週表的剛結束也能補]';
+            await ctx.act(`${S} 開啟週表`, () => ctx.page.goto(ctx.url('/schedule')));
+            await ctx.expect(`${S} 一場「補時間軸」、一場「歌單」`, () => {
+                const add = [...document.querySelectorAll('main a[href*="/songs/submit?v="]')].map((a) => a.href.split('?')[1]);
+                const list = document.querySelectorAll('main a[href*="/songs?list="]').length;
+                return add.join() === 'v=missingSng1' && list === 1 ? add : null;
+            });
+        },
+    },
+    {
+        id: 'link-schedule-recent-mobile',
+        feature: 'schedule-songs',
+        desc: '375px 寬：「剛結束」有「補時間軸」時，名字與標題仍看得清楚（日文，文字最長）',
+        lang: 'ja',
+        viewport: { width: 375, height: 812 },
+        routeState: recentState,
+        async run(ctx) {
+            const S = '[Scenario: 週表的剛結束也能補]';
+            await ctx.act(`${S} 開啟週表`, () => ctx.page.goto(ctx.url('/schedule')));
+            await ctx.expect(`${S} 名字與標題寬度`, () => {
+                const row = document.querySelector('main a[href*="/songs/submit?v="]')?.closest('li');
+                if (!row) return null;
+                row.scrollIntoView({ block: 'center' });
+                const name = row.querySelector('a[href*="/schedule/mira-demo"]').getBoundingClientRect().width;
+                const title = row.querySelector('a[href*="watch?v="]').getBoundingClientRect().width;
+                if (name < 60 || title < 60) throw new Error(`name=${name} title=${title}`);
+                return { name, title };
+            });
+        },
+    },
+    {
+        id: 'link-schedule-recent-desktop',
+        feature: 'schedule-songs',
+        desc: '1440px 寬：「剛結束」有「補時間軸」時，名字與標題仍看得清楚（日文，文字最長）',
+        lang: 'ja',
+        routeState: recentState,
+        async run(ctx) {
+            const S = '[Scenario: 週表的剛結束也能補]';
+            await ctx.act(`${S} 開啟週表`, () => ctx.page.goto(ctx.url('/schedule')));
+            await ctx.expect(`${S} 名字與標題寬度`, () => {
+                const row = document.querySelector('main a[href*="/songs/submit?v="]')?.closest('li');
+                if (!row) return null;
+                row.scrollIntoView({ block: 'center' });
+                const name = row.querySelector('a[href*="/schedule/mira-demo"]').getBoundingClientRect().width;
+                const title = row.querySelector('a[href*="watch?v="]').getBoundingClientRect().width;
+                if (name < 60 || title < 60) throw new Error(`name=${name} title=${title}`);
+                return { name, title };
+            });
+        },
+    },
+    {
+        id: 'link-songs-vtuber',
+        feature: 'schedule-songs',
+        desc: '歌回頁：下一場歌回優先、連到個人週表、列出缺時間軸的場次；單場頁進 VTuber 頁與個人週表',
+        routeState: linkState(),
+        async run(ctx) {
+            const { page, url, act, expect } = ctx;
+            await act('[Scenario: 單場頁進個人週表] 開啟單場歌回頁', () => page.goto(url(`/songs?v=${LISTED_VIDEO}`)));
+            await expect('[Scenario: 單場頁進個人週表] 有「看開台週表」', () => { const a = document.querySelector('main a[href$="/schedule/mira-demo"]'); return a ? a.innerText.trim() : null; });
+            await act('[Scenario: 單場頁進個人週表] 點 VTuber 名字', () => page.clickEl(() => [...document.querySelectorAll('main h1 ~ * button, main h2 ~ * button')].find((b) => b.innerText.trim() === 'Mira Demo')));
+            await expect('[Scenario: 下一場歌回優先] VTuber 頁顯示後天的歌回，不是明天的雜談', () => {
+                const text = document.querySelector('[data-vtuber-schedule]')?.innerText;
+                if (text?.includes('明天雜談')) throw new Error(text);
+                return text?.includes('後天唱歌') ? text : null;
+            });
+            await act('[Scenario: 歌回頁列出缺時間軸的場次] 展開清單', () => page.clickEl('[data-missing-timelines] button'));
+            await expect('[Scenario: 歌回頁列出缺時間軸的場次] 4 場都連到帶入影片的投稿頁', () => {
+                const ids = [...document.querySelectorAll('[data-missing-timelines] a')].map((a) => new URL(a.href).searchParams.get('v'));
+                return ids.length === 4 ? ids : null;
+            });
+            await act('[Scenario: 下一場歌回優先] 點「看開台週表」', () => page.clickEl('[data-vtuber-schedule] a[href$="/schedule/mira-demo"]'));
+            await expect('[Scenario: 下一場歌回優先] 到了個人週表', () => (location.pathname.endsWith('/schedule/mira-demo') && document.querySelector('h1')?.innerText.trim() === 'Mira Demo' ? location.pathname : null));
+        },
+    },
+    {
+        id: 'link-songs-live',
+        feature: 'schedule-songs',
+        desc: '歌回頁：這位正在直播時顯示直播中',
+        routeState: linkState({ active: () => [...LINK_LIVE(), ...LINK_UPCOMING()] }),
+        async run(ctx) {
+            const S = '[Scenario: 正在直播]';
+            await ctx.act(`${S} 開啟 VTuber 頁`, () => ctx.page.goto(ctx.url(`/songs?vtuber=${LINK_VTUBER}`)));
+            await ctx.expect(`${S} 顯示直播中的標題`, () => { const text = document.querySelector('[data-vtuber-schedule]')?.innerText; return text?.includes('直播測試標題') ? text.split('\n')[0] : null; });
+        },
+    },
+    {
+        id: 'link-songs-schedule-unavailable',
+        feature: 'schedule-songs',
+        desc: '歌回頁：週表資料讀不到時沒有週表區塊，歌單照常',
+        routeState: linkState({ vtuberPageFails: true }),
+        async run(ctx) {
+            const S = '[Scenario: 週表資料讀不到]';
+            await ctx.act(`${S} 開啟 VTuber 頁`, () => ctx.page.goto(ctx.url(`/songs?vtuber=${LINK_VTUBER}`)));
+            await ctx.sleep(3000);
+            await ctx.expect(`${S} 沒有週表區塊與載入框，歌單還在`, () => {
+                const header = [...document.querySelectorAll('header')].find((h) => h.innerText.includes('Mira Demo') && h.nextElementSibling);
+                return header && !document.querySelector('[data-vtuber-schedule]') && !header.nextElementSibling.matches('[aria-hidden=true]') && document.querySelector('main').innerText.includes('Song One') ? true : null;
+            });
+        },
+    },
+    {
+        id: 'link-suggest-vtuber',
+        feature: 'schedule-songs',
+        desc: '找不到人：歌回投稿頁的推薦連結開新分頁並帶入名字，已填的內容還在；/songs 搜尋沒有結果時有兩個入口',
+        routeState: () => {
+            const state = linkState()();
+            state.apiResponses['GET /api/songs/timeline'] = { status: 404, body: { error: 'not_found' } };
+            state.restResponses.vtubers = () => ({ body: [] });
+            return state;
+        },
+        async run(ctx) {
+            const { page, url, act, expect, sibling } = ctx;
+            const S = '[Scenario: 投稿歌回時找不到 VTuber]';
+            await act(`${S} 開啟投稿頁並帶入影片`, () => page.goto(url('/songs/submit?v=missingSng1')));
+            await expect(`${S} 出現 VTuber 欄`, () => !!document.getElementById('songs-submit-vtuber'));
+            await act(`${S} 搜尋「新人小夜」`, async () => {
+                await page.eval(() => document.getElementById('songs-submit-vtuber').scrollIntoView({ block: 'center' }));
+                await page.clickEl('#songs-submit-vtuber');
+                await page.type('新人小夜');
+            });
+            await expect(`${S} 出現開新分頁的推薦連結`, () => { const a = document.querySelector('a[target=_blank][href*="/schedule/submit?name="]'); return a ? a.innerText.trim() : null; });
+            const href = await page.eval(() => document.querySelector('a[target=_blank][href*="/schedule/submit?name="]').href);
+            const b = await sibling();
+            await b.act(`${S} 在新分頁打開連結`, () => b.page.goto(href));
+            await b.expect(`${S} 推薦表單的名稱已填`, () => (document.getElementById('cf-name')?.value === '新人小夜' ? '新人小夜' : null));
+            await b.expect(`[Scenario: 送出前看得到生效方式] 標示審核後上架`, () => document.querySelector('[data-submit-effect=review]')?.innerText || null);
+            await expect(`${S} 原分頁填的影片與搜尋字還在`, () => (document.getElementById('songs-submit-url').value.includes('missingSng1') && document.getElementById('songs-submit-vtuber').value === '新人小夜' ? true : null));
+
+            const T = '[Scenario: 歌曲目錄搜尋沒有結果]';
+            await act(`${T} 開啟 /songs`, () => page.goto(url('/songs')));
+            await expect(`${T} 有搜尋框`, () => !!document.querySelector('[aria-labelledby=songs-catalog-h] input'));
+            await act(`${T} 搜尋沒有結果的字`, async () => {
+                await page.clickEl('[aria-labelledby=songs-catalog-h] input');
+                await page.type('zzzz沒有這個人');
+            });
+            await expect(`${T} 有推薦與補時間軸兩個入口`, () => {
+                const links = [...document.querySelectorAll('[aria-labelledby=songs-catalog-h] a')].map((a) => new URL(a.href).pathname);
+                return links.some((p) => p.endsWith('/schedule/submit')) && links.some((p) => p.endsWith('/songs/submit')) ? links : null;
+            });
+            await act(`${T} 點推薦 VTuber`, () => page.clickEl('[aria-labelledby=songs-catalog-h] a[href$="/schedule/submit"]'));
+            await expect(`${T} 推薦表單已填搜尋的字`, () => (document.getElementById('cf-name')?.value === 'zzzz沒有這個人' ? 'zzzz沒有這個人' : null));
+        },
+    },
+    {
+        id: 'link-mobile',
+        feature: 'schedule-songs',
+        desc: '375px 寬：個人頁、歌回 VTuber 頁、單場頁沒有橫向捲動',
+        viewport: { width: 375, height: 812 },
+        routeState: linkState(),
+        async run(ctx) {
+            const { page, url, act, expect } = ctx;
+            const S = '[手機寬度]';
+            for (const [name, path, ready] of [
+                ['個人頁', '/schedule/mira-demo', '[data-missing-timelines]'],
+                ['歌回 VTuber 頁', `/songs?vtuber=${LINK_VTUBER}`, '[data-vtuber-schedule]'],
+                ['單場頁', `/songs?v=${LISTED_VIDEO}`, 'main a[href$="/schedule/mira-demo"]'],
+            ]) {
+                await act(`${S} 開啟${name}`, () => page.goto(url(path)));
+                await expect(`${S} ${name}的新內容出現`, (sel) => !!document.querySelector(sel), { args: [ready] });
+                await act(`${S} ${name}捲到新內容`, () => page.eval((sel) => document.querySelector(sel).scrollIntoView({ block: 'center' }), ready));
+                await expect(`${S} ${name}沒有橫向捲動`, noSideScroll);
+            }
+        },
+    },
+    // -----------------------------------------------------------------------
+    // Kick（features/kick.md）
+    // -----------------------------------------------------------------------
+    {
+        id: 'kick-add',
+        feature: 'kick',
+        desc: '貼 Kick 頻道網址加入、重複與大小寫、只打名稱仍是 Twitch、重新整理後恢復',
+        async run(ctx) {
+            const { page, url, act, expect, fresh } = ctx;
+            await act('[Scenario: 貼上頻道網址] 開啟空畫布', () => page.goto(url('/canvas')));
+            await searchFor(ctx, 'https://kick.com/demo_kick', '[Scenario: 貼上頻道網址]');
+            await expect('[Scenario: 貼上頻道網址] 畫布出現 demo_kick 的播放器與聊天室', kickOnCanvas, { args: [true] });
+
+            await act('[Scenario: 同一個頻道加兩次] 在動態島的搜尋框貼 https://player.kick.com/DEMO_KICK 並送出', async () => {
+                await showIsland(page, ctx.sleep, 'add');
+                await page.clickEl('[data-tour="island-search"] input');
+                await page.type('https://player.kick.com/DEMO_KICK');
+                await page.key('Enter', { code: 'Enter', keyCode: 13, text: '\r' });
+            });
+            await expect('[Scenario: 同一個頻道加兩次] 畫面顯示這個直播已經在畫布上', () => document.body.innerText.split('\n').find((l) => /已存在|already/i.test(l)) ?? null);
+            await expect('[Scenario: 同一個頻道加兩次] 仍只有一個 demo_kick 的播放器', () => document.querySelectorAll('iframe[src*="player.kick.com/"]').length === 1);
+
+            await act('[Scenario: 重新整理後恢復] 重新整理頁面', () => page.goto(url('/canvas')));
+            await expect('[Scenario: 重新整理後恢復] 跳出恢復對話框，畫布還是空的', () => !!document.querySelector('[role=alertdialog], [role=dialog]:not([aria-labelledby=room-prompt-title])') && !document.querySelector('iframe[src*="player.kick.com"]'));
+            await act('[Scenario: 重新整理後恢復] 按「恢復」', () => page.clickEl(restoreButton));
+            await expect('[Scenario: 重新整理後恢復] demo_kick 的播放器與聊天室回到畫布', kickOnCanvas, { args: [true] });
+
+            const second = await fresh();
+            await second.act('[Scenario: 不帶 https 的網址] 開啟空畫布', () => second.page.goto(url('/canvas')));
+            await searchFor(second, 'kick.com/demo_kick', '[Scenario: 不帶 https 的網址]', async () => {
+                await second.sleep(1200);
+                await second.expect('[Scenario: 不帶 https 的網址] 沒有出現搜尋結果清單', () => !document.querySelector('[role=listbox], [role=option]'));
+            });
+            await second.expect('[Scenario: 不帶 https 的網址] 畫布出現 demo_kick 的播放器', kickOnCanvas, { args: [false] });
+
+            const third = await fresh();
+            await third.act('[Scenario: 只輸入名稱] 開啟空畫布', () => third.page.goto(url('/canvas')));
+            await searchFor(third, 'demo_channel', '[Scenario: 只輸入名稱]');
+            await third.expect('[Scenario: 只輸入名稱] 畫布出現 Twitch 的 demo_channel', playersMatch, { args: [['demo_channel'], true] });
+            await third.expect('[Scenario: 只輸入名稱] 沒有 Kick 播放器', () => !document.querySelector('iframe[src*="kick.com"]'));
+        },
+    },
+    {
+        id: 'kick-unsupported-url',
+        feature: 'kick',
+        desc: '錄影、剪輯、站內功能頁顯示 Kick 專用訊息；不支援的網站列出三個平台',
+        async run(ctx) {
+            const { page, url, act, expect } = ctx;
+            for (const [scenario, link] of [
+                ['錄影網址', 'https://kick.com/demo_kick/videos/abc123'],
+                ['剪輯網址', 'https://kick.com/demo_kick?clip=clip_abc123'],
+                ['剪輯網址', 'https://kick.com/demo_kick/clips/clip_abc123'],
+                ['站內功能頁', 'https://kick.com/browse'],
+            ]) {
+                await act(`[Scenario: ${scenario}] 開啟空畫布`, () => page.goto(url('/canvas')));
+                await searchFor(ctx, link, `[Scenario: ${scenario}]`);
+                await expect(`[Scenario: ${scenario}] 顯示 Kick 只支援頻道直播網址`, () => document.body.innerText.split('\n').find((l) => /Kick/.test(l) && /頻道直播|live channel|channel URL|live URL/i.test(l) && !/YouTube/.test(l)) ?? null);
+                await expect(`[Scenario: ${scenario}] 沒有任何播放器`, () => !document.querySelector('iframe[src*="kick.com"], iframe[src*="player.twitch.tv"]'));
+            }
+            await act('[Scenario: 不支援的網址] 開啟空畫布', () => page.goto(url('/canvas')));
+            await searchFor(ctx, 'https://example.com/live', '[Scenario: 不支援的網址]');
+            await expect('[Scenario: 不支援的網址] 錯誤訊息列出 Twitch、YouTube 與 Kick', () => [...document.querySelectorAll('[role=alert], [data-sonner-toast]')].map((e) => e.innerText).find((x) => /Twitch/.test(x) && /YouTube/.test(x) && /Kick/.test(x)) ?? null);
+        },
+    },
+    {
+        id: 'kick-mute',
+        feature: 'kick',
+        storage: KICK_SETTINGS,
+        desc: '單路靜音、全部靜音再解除：Kick 換新播放器，其他路不重載',
+        async run(ctx) {
+            const { page, sleep, act, expect } = ctx;
+            const allMuted = (want) => [...document.querySelectorAll('button[aria-pressed]')].filter((b) => b.innerText.trim() === 'M').every((b) => b.getAttribute('aria-pressed') === String(want));
+            await openKickAndTwitch(ctx, '[Scenario: 全部靜音再解除]');
+            await openMedia(ctx, '[Scenario: 全部靜音再解除]');
+            await expect('[Scenario: 全部靜音再解除] 前置：總靜音與 demo_channel 都未靜音', allMuted, { args: [false] });
+            await act('[Scenario: 全部靜音再解除] 按「全部靜音」', () => page.clickEl(masterMuteButton));
+            await expect('[Scenario: 全部靜音再解除] demo_kick 靜音', kickMutedIs, { args: [true] });
+            await expect('[Scenario: 全部靜音再解除] 總靜音與 demo_channel 都是靜音', allMuted, { args: [true] });
+            await act('[Scenario: 全部靜音再解除] 按「解除靜音」', () => page.clickEl(masterMuteButton));
+            await expect('[Scenario: 全部靜音再解除] demo_kick 恢復有聲', kickMutedIs, { args: [false] });
+            await sleep(500);
+            await expect('[Scenario: 全部靜音再解除] 總靜音與 demo_channel 都未靜音', allMuted, { args: [false] });
+            // 重新開頁：媒體控制收起來，滑鼠才停得到視窗上
+            await openKickAndTwitch(ctx, '[Scenario: 單路靜音]');
+            await toggleKickMute(ctx, '[Scenario: 單路靜音] 把 demo_kick 靜音');
+            await expect('[Scenario: 單路靜音] demo_kick 換成靜音的播放器', () => {
+                const f = document.querySelector('iframe[src*="player.kick.com/demo_kick"]');
+                return f?.src.includes('muted=true') && !f.__tag ? f.src : null;
+            });
+            await expect('[Scenario: 單路靜音] demo_channel 沒有重新載入', () => document.querySelector('iframe[src*="player.twitch.tv"]')?.__tag === true);
+            // 假播放器沒有聲音：在播放器裡開聲音本站看不到，能驗的是「換了一個靜音的新播放器」
+            await page.eval(() => { document.querySelector('iframe[src*="player.kick.com"]').__tag = true; });
+            await openMedia(ctx, '[Scenario: 在播放器裡開了聲音後全部靜音]');
+            await act('[Scenario: 在播放器裡開了聲音後全部靜音] 按「全部靜音」', () => page.clickEl(masterMuteButton));
+            await expect('[Scenario: 在播放器裡開了聲音後全部靜音] 換成靜音的新播放器', () => { const f = document.querySelector('iframe[src*="player.kick.com"]'); return f && !f.__tag && f.src.includes('muted=true'); });
+        },
+    },
+    {
+        id: 'kick-mute-history',
+        feature: 'kick',
+        storage: KICK_SETTINGS,
+        desc: '切換靜音不增加上一頁紀錄',
+        async run(ctx) {
+            const { page, url, act, expect } = ctx;
+            await act('[Scenario: 切換靜音後按上一頁] 開啟首頁', () => page.goto(url('/')));
+            await expect('[Scenario: 切換靜音後按上一頁] 首頁的導覽列有畫布連結', () => [...document.querySelectorAll('header a[href], nav a[href]')].some((a) => /\/canvas$/.test(a.getAttribute('href')) && a.getBoundingClientRect().width > 0));
+            await act('[Scenario: 切換靜音後按上一頁] 點導覽列的畫布連結', () => page.clickEl(() => [...document.querySelectorAll('header a[href], nav a[href]')].find((a) => /\/canvas$/.test(a.getAttribute('href')) && a.getBoundingClientRect().width > 0)));
+            await searchFor(ctx, 'https://kick.com/demo_kick', '[Scenario: 切換靜音後按上一頁]');
+            await expect('[Scenario: 切換靜音後按上一頁] demo_kick 有聲播放', kickMutedIs, { args: [false] });
+            for (const want of [true, false, true]) {
+                await toggleKickMute(ctx, '[Scenario: 切換靜音後按上一頁] 切換 demo_kick 的靜音');
+                await expect(`[Scenario: 切換靜音後按上一頁] muted=${want}`, kickMutedIs, { args: [want] });
+            }
+            await act('[Scenario: 切換靜音後按上一頁] 按瀏覽器的上一頁', async () => {
+                const { currentIndex, entries } = await page.send('Page.getNavigationHistory');
+                await page.send('Page.navigateToHistoryEntry', { entryId: entries[currentIndex - 1].id });
+            });
+            await expect('[Scenario: 切換靜音後按上一頁] 回到首頁', () => (!/\/canvas/.test(location.pathname) && document.querySelector('h1') ? location.pathname : null));
+        },
+    },
+    {
+        id: 'kick-first-interaction',
+        feature: 'kick',
+        storage: KICK_SETTINGS,
+        desc: '從分享連結開啟、還沒操作過頁面：先靜音，第一次點擊後有聲',
+        async run(ctx) {
+            const { page, url, check } = ctx;
+            // page.eval 會帶使用者手勢，讀一次就把頁面變成「已互動」：這條全程改用不帶手勢的讀法
+            const read = async () => (await page.send('Runtime.evaluate', {
+                expression: `JSON.stringify({ src: document.querySelector('iframe[src*="player.kick.com"]')?.src ?? null, active: navigator.userActivation.hasBeenActive })`,
+                returnByValue: true, userGesture: false,
+            })).result.value;
+            const label = '[Scenario: 從分享連結開啟且還沒有操作過頁面]';
+            await ctx.act(`${label} 開啟 /canvas?streams=ki:demo_kick`, () => page.goto(url('/canvas?streams=ki:demo_kick')));
+            await check(`${label} 還沒互動時以靜音播放`, async () => {
+                const v = JSON.parse(await read());
+                if (v.active) throw new Error('頁面已被當成互動過，這次量到的不算');
+                return v.src?.includes('muted=true') ? v : null;
+            });
+            await ctx.act(`${label} 在頁面上按第一下（Kick 視窗的工具列名稱）`, () => page.click(120, 20));
+            await check(`${label} 之後以有聲播放`, async () => {
+                const v = JSON.parse(await read());
+                return v.active && v.src?.includes('muted=false') ? v : null;
+            });
+        },
+    },
+    {
+        id: 'kick-volume',
+        feature: 'kick',
+        storage: KICK_SETTINGS,
+        desc: '媒體控制：不列出 Kick、排序跳過 Kick、只有 Kick 時顯示說明、總音量不重載 Kick、總音量 0 時跟著靜音',
+        async run(ctx) {
+            const { page, url, sleep, act, expect } = ctx;
+            const listed = (want) => {
+                const names = [...document.querySelectorAll('[role=group][aria-label]')].filter((g) => g.querySelector('[role=slider]')).map((g) => g.getAttribute('aria-label')).slice(1);
+                return JSON.stringify(names) === JSON.stringify(want) ? names : null;
+            };
+            await act('[Scenario: 畫布上只有 Kick] 開啟只有 demo_kick 的畫布', () => page.goto(url('/canvas?streams=ki:demo_kick')));
+            await expect('[Scenario: 畫布上只有 Kick] 播放器出現', kickMutedIs, { args: [false] });
+            await openMedia(ctx, '[Scenario: 畫布上只有 Kick]');
+            await expect('[Scenario: 畫布上只有 Kick] 沒有任何一路，改顯示音量請在 Kick 播放器調整', () => {
+                const panel = [...document.querySelectorAll('[role=group][aria-label]')].find((g) => g.querySelector('[role=slider]'))?.parentElement;
+                const text = panel?.innerText.split(/\s+/).join(' ');
+                return panel && document.querySelectorAll('[role=slider]').length === 1 && /Kick/.test(text) && !/demo_kick|暫無串流|No Streams/.test(text) ? text : null;
+            });
+            await act('[Scenario: 兩路直播中間隔著 Kick 時排序] 開啟 demo_channel、demo_kick、demo_other', () => page.goto(url('/canvas?streams=tw:demo_channel,ki:demo_kick,tw:demo_other')));
+            await expect('[Scenario: 兩路直播中間隔著 Kick 時排序] demo_kick 出現', kickMutedIs, { args: [false] });
+            await openMedia(ctx, '[Scenario: 兩路直播中間隔著 Kick 時排序]');
+            await expect('[Scenario: 兩路直播中間隔著 Kick 時排序] 只列出兩路 Twitch', listed, { args: [['demo_channel', 'demo_other']] });
+            await act('[Scenario: 兩路直播中間隔著 Kick 時排序] 選取 demo_other 按「左移」', async () => {
+                await page.clickEl(() => document.querySelector('[role=group][aria-label=demo_other] button'));
+                await sleep(200);
+                await page.clickEl(() => [...document.querySelectorAll('button[aria-label]')].find((b) => /^(左移|Move left)$/i.test(b.getAttribute('aria-label'))));
+            });
+            await expect('[Scenario: 兩路直播中間隔著 Kick 時排序] demo_other 排到 demo_channel 前面', listed, { args: [['demo_other', 'demo_channel']] });
+            await openKickAndTwitch(ctx, '[Scenario: 媒體控制不列出 Kick]');
+            await openMedia(ctx, '[Scenario: 媒體控制不列出 Kick]');
+            await expect('[Scenario: 媒體控制不列出 Kick] 只列出 demo_channel，看不到 demo_kick', listed, { args: [['demo_channel']] });
+            await expect('[Scenario: 媒體控制不列出 Kick] demo_channel 有推桿、數字框與 M', () => {
+                const g = document.querySelector('[role=group][aria-label=demo_channel]');
+                return !!g?.querySelector('[role=slider]') && !!g.querySelector('input[inputmode=numeric]') && [...g.querySelectorAll('button')].some((b) => b.innerText.trim() === 'M') && !document.querySelector('[role=group][aria-label=demo_kick]');
+            });
+            await expect('[Scenario: 總音量旁的說明] 媒體控制說明總音量調不到 Kick', kickVolumeHints, { args: [1] });
+            const before = await page.eval(() => [...document.querySelectorAll('input[inputmode=numeric]')].map((i) => Number(i.value)));
+            await setMaster(ctx, '[Scenario: 調整總音量] 總音量改成 30', '30');
+            await expect('[Scenario: 調整總音量] demo_channel 等比例變小', ([m, s]) => {
+                const v = [...document.querySelectorAll('input[inputmode=numeric]')].map((i) => Number(i.value));
+                return v[0] === 30 && Math.abs(v[1] - (s * 30) / m) <= 1 && v[1] < s ? v : null;
+            }, { args: [before] });
+            await sleep(500);
+            await expect('[Scenario: 調整總音量] demo_kick 的播放器沒有重新載入', () => document.querySelector('iframe[src*="player.kick.com"]')?.__tag === true);
+            await setMaster(ctx, '[Scenario: 總音量調到 0 再調回] 總音量改成 0', '0');
+            await expect('[Scenario: 總音量調到 0 再調回] demo_kick 以靜音播放', kickMutedIs, { args: [true] });
+            await setMaster(ctx, '[Scenario: 總音量調到 0 再調回] 總音量改成 50', '50');
+            await expect('[Scenario: 總音量調到 0 再調回] demo_kick 以有聲播放', kickMutedIs, { args: [false] });
+        },
+    },
+    {
+        id: 'kick-mobile',
+        feature: 'kick',
+        viewport: { width: 375, height: 812 },
+        storage: KICK_SETTINGS,
+        desc: '手機寬度的觀看頁：標示 Kick、說明音量、沒有橫向捲動',
+        async run({ page, url, act, expect }) {
+            await act('[Scenario: 手機版] 開啟 /canvas?streams=ki:demo_kick', () => page.goto(url('/canvas?streams=ki:demo_kick')));
+            await expect('[Scenario: 手機版] 播放器下方有音量提示，總音量旁有說明', kickVolumeHints, { args: [1] });
+            await expect('[Scenario: 手機版] 沒有橫向捲動', () => document.documentElement.scrollWidth <= innerWidth);
+            await expect('[Scenario: 手機版] 播放器縮放後剛好等於卡片寬、內部 800px', kickFits, { args: [800] });
+            await expect('[Scenario: 手機版總音量調到 0] 前置：demo_kick 有聲', kickMutedIs, { args: [false] });
+            await act('[Scenario: 手機版總音量調到 0] 總音量拉到最左', async () => { await page.eval(() => document.querySelector('[role=slider]').focus()); await page.key('Home', { code: 'Home', keyCode: 36 }); });
+            await expect('[Scenario: 手機版總音量調到 0] demo_kick 靜音', kickMutedIs, { args: [true] });
+            await act('[Scenario: 手機版總音量調到 0] 調回 50', async () => { await page.eval(() => document.querySelector('[role=slider]').focus()); for (let i = 0; i < 5; i++) await page.key('PageUp', { code: 'PageUp', keyCode: 33 }); });
+            await expect('[Scenario: 手機版總音量調到 0] demo_kick 有聲', kickMutedIs, { args: [false] });
+        },
+    },
+    {
+        id: 'kick-mobile-landscape',
+        feature: 'kick',
+        viewport: { width: 740, height: 360 },
+        storage: KICK_SETTINGS,
+        desc: '手機橫向：音量提示與總音量說明都看得到、沒有橫向捲動',
+        async run({ page, url, act, expect }) {
+            await act('[Scenario: 手機版] 橫向開啟 demo_kick 與 demo_channel', () => page.goto(url('/canvas?streams=ki:demo_kick,tw:demo_channel')));
+            await expect('[Scenario: 手機版] 播放器下方有音量提示，總音量旁有說明', kickVolumeHints, { args: [1] });
+            await expect('[Scenario: 手機版] 沒有橫向捲動', () => document.documentElement.scrollWidth <= innerWidth);
+        },
+    },
+    {
+        id: 'kick-resize',
+        feature: 'kick',
+        storage: KICK_SETTINGS,
+        desc: '拖小、拖大視窗：內部寬度不小於 800px、不重新載入',
+        async run(ctx) {
+            const { page, url, act, expect } = ctx;
+            await act('[Scenario: 靜音的視窗拖小] 開啟只有 demo_kick 的畫布', () => page.goto(url('/canvas?streams=ki:demo_kick')));
+            await expect('[Scenario: 靜音的視窗拖小] 播放器出現', () => !!document.querySelector('iframe[src*="player.kick.com"]'));
+            await expect('[Scenario: 靜音的視窗拖小] 有聲播放', kickMutedIs, { args: [false] });
+            await toggleKickMute(ctx, '[Scenario: 靜音的視窗拖小] 把 demo_kick 靜音');
+            await expect('[Scenario: 靜音的視窗拖小] 已靜音', kickMutedIs, { args: [true] });
+            await page.eval(() => { document.querySelector('iframe[src*="player.kick.com"]').__tag = true; });
+            await dragRightEdge(ctx, '[Scenario: 靜音的視窗拖小] 前置：拖到寬約 1000px', 1000);
+            await expect('[Scenario: 靜音的視窗拖小] 前置：寬約 1000px、沒有重新載入', kickFits, { args: [960, 1040, true] });
+            await dragRightEdge(ctx, '[Scenario: 靜音的視窗拖小] 拖到寬約 400px', 400);
+            await expect('[Scenario: 靜音的視窗拖小] 完整顯示、內部 800px、沒有重新載入、仍是靜音', kickFits, { args: [800, 800, true, true, 480] });
+            await dragRightEdge(ctx, '[Scenario: 視窗放大] 拖回寬約 1000px', 1000);
+            await expect('[Scenario: 視窗放大] 原尺寸填滿、沒有重新載入', kickFits, { args: [960, 1040, true, true] });
+        },
+    },
+    {
+        id: 'kick-uncovered',
+        feature: 'kick',
+        storage: KICK_SETTINGS,
+        desc: '一般畫布：滑鼠移到 Kick 視窗上時，工具列在獨立一列、播放器上沒有本站的東西',
+        async run(ctx) {
+            const { page, act, expect } = ctx;
+            await act('[Scenario: 一般畫布] 開啟 demo_kick 與 demo_channel', () => page.goto(ctx.url('/canvas?streams=ki:demo_kick,tw:demo_channel')));
+            await expect('[Scenario: 一般畫布] 播放器出現', () => !!document.querySelector('iframe[src*="player.kick.com"]'));
+            await act('[Scenario: 一般畫布] 滑鼠移到 demo_kick 的播放器中央', async () => {
+                const c = await page.center('iframe[src*="player.kick.com"]');
+                await page.mouseMove(c.x - 5, c.y); await page.mouseMove(c.x, c.y);
+            });
+            await ctx.sleep(500);
+            await expect('[Scenario: 播放器下方的音量提示] 沒開媒體控制也看得到，只有 demo_kick 有', kickVolumeHints, { args: [0] });
+            await expect('[Scenario: 一般畫布] 沒有任何本站的按鈕或文字疊在播放器上', kickUncovered);
+            await expect('[Scenario: 一般畫布] 播放器左下角點得到，沒有縮放角擋著', () => {
+                const r = document.querySelector('iframe[src*="player.kick.com"]').getBoundingClientRect();
+                return document.elementFromPoint(r.left + 10, r.bottom - 10)?.tagName === 'IFRAME';
+            });
+            await expect('[Scenario: 一般畫布] 對照：同一套檢查在 Twitch 上抓得到 hover 工具列', () => {
+                const w = document.querySelector('[data-canvas-window-id]:has(iframe[src*="player.twitch.tv"])');
+                const bar = w?.querySelector('[data-window-toolbar]')?.getBoundingClientRect();
+                const f = w?.querySelector('iframe').getBoundingClientRect();
+                return bar && bar.top < f.bottom && f.top < bar.bottom ? { bar: bar.top, player: f.top } : null;
+            });
+            await act('[Scenario: 一般畫布] 按工具列的重新載入', async () => {
+                await page.eval(() => { document.querySelector('iframe[src*="player.kick.com"]').__tag = true; });
+                await page.clickEl('[data-canvas-window-id]:has(iframe[src*="player.kick.com"]) [data-tour="reload"]');
+            });
+            await expect('[Scenario: 一般畫布] 播放器重新載入', () => { const f = document.querySelector('iframe[src*="player.kick.com"]'); return f && !f.__tag; });
+            await act('[Scenario: 一般畫布] 按放大', () => page.clickEl('[data-canvas-window-id]:has(iframe[src*="player.kick.com"]) [data-tour="theater"]'));
+            await expect('[Scenario: 一般畫布] 視窗放大、播放器上仍沒有東西', () => document.querySelector('[data-canvas-window-id]:has(iframe[src*="player.kick.com"])').getBoundingClientRect().width > 1200);
+            await expect('[Scenario: 一般畫布] 放大後沒有東西疊在播放器上', kickUncovered);
+            await act('[Scenario: 一般畫布] 再按一次還原', () => page.clickEl('[data-canvas-window-id]:has(iframe[src*="player.kick.com"]) [data-tour="theater"]'));
+            await ctx.sleep(600); // 還原有動畫，等按鈕停下來
+            await act('[Scenario: 一般畫布] 按移除', () => page.clickEl('[data-canvas-window-id]:has(iframe[src*="player.kick.com"]) [data-tour="remove"]'));
+            await expect('[Scenario: 一般畫布] demo_kick 不在畫布上', () => !document.querySelector('iframe[src*="player.kick.com"]') && !!document.querySelector('iframe[src*="player.twitch.tv"]'));
+        },
+    },
+    {
+        id: 'kick-collapsed-tab',
+        feature: 'kick',
+        storage: KICK_SETTINGS,
+        desc: '聊天室收合後，右緣的展開標籤不疊在 Kick 播放器上',
+        async run(ctx) {
+            const { page, act, expect } = ctx;
+            await act('[Scenario: 聊天室收合後的展開標籤] 開啟 demo_kick 與聊天室', () => page.goto(ctx.url('/canvas?streams=ki:demo_kick&chat=1')));
+            await expect('[Scenario: 聊天室收合後的展開標籤] 播放器出現', () => !!document.querySelector('iframe[src*="player.kick.com"]'));
+            await act('[Scenario: 聊天室收合後的展開標籤] 從聊天室選單收合', async () => {
+                await page.clickEl('[data-tour="chat-layout"]');
+                await ctx.sleep(300);
+                await page.clickEl('[role=menuitem]');
+            });
+            await expect('[Scenario: 聊天室收合後的展開標籤] 展開標籤出現', () => document.querySelector('[data-tour="chat-expand"]')?.getBoundingClientRect().width > 0);
+            await ctx.sleep(400);
+            await expect('[Scenario: 聊天室收合後的展開標籤] 沒有東西疊在播放器上', kickUncovered);
+            await act('[Scenario: 聊天室收合後的展開標籤] 按標籤展開', () => page.clickEl('[data-tour="chat-expand"]'));
+            await expect('[Scenario: 聊天室收合後的展開標籤] 聊天室回來了', () => !!document.querySelector('iframe[src*="kick.com/popout/"]'));
+        },
+    },
+    {
+        id: 'kick-edge-dock',
+        feature: 'kick',
+        storage: { userSettings: { ...KICK_SETTINGS.userSettings, islandStyle: 'edgeDock', islandEdgeSide: 'left' } },
+        desc: '邊緣停靠型動態島的把手不疊在 Kick 播放器上',
+        async run(ctx) {
+            const { page, act, expect } = ctx;
+            await act('[Scenario: 邊緣停靠型動態島] 開啟 demo_kick', () => page.goto(ctx.url('/canvas?streams=ki:demo_kick')));
+            await expect('[Scenario: 邊緣停靠型動態島] 播放器與把手出現', () => !!document.querySelector('iframe[src*="player.kick.com"]') && document.querySelector('[data-tour="island-dock"]')?.getBoundingClientRect().left === 0);
+            await ctx.sleep(400);
+            await expect('[Scenario: 邊緣停靠型動態島] 沒有東西疊在播放器上', kickUncovered);
+        },
+    },
+    {
+        id: 'kick-room',
+        feature: 'kick',
+        storage: { userSettings: { ...KICK_SETTINGS.userSettings, islandStyle: 'room', roomMode: 'grid' } },
+        desc: '房間模式平分版型：名稱、靜音狀態與工具在播放器以外的一列；合併聊天室只收 Twitch',
+        async run(ctx) {
+            const { page, act, expect } = ctx;
+            await act('[Scenario: 房間模式] 開啟 demo_channel、night_radio、demo_kick', () => page.goto(ctx.url('/canvas?streams=tw:demo_channel,tw:night_radio,ki:demo_kick&chat=1')));
+            await expect('[Scenario: 房間模式] 播放器出現', () => !!document.querySelector('iframe[src*="player.kick.com"]'));
+            await act('[Scenario: 房間模式] 滑鼠移到 demo_kick 上', async () => {
+                const c = await page.center('iframe[src*="player.kick.com"]');
+                await page.mouseMove(c.x - 5, c.y); await page.mouseMove(c.x, c.y);
+            });
+            await ctx.sleep(500);
+            await expect('[Scenario: 房間模式] 名稱、靜音狀態與按鈕在播放器上方的一列', () => {
+                const w = document.querySelector('[data-canvas-window-id]:has(iframe[src*="player.kick.com"])');
+                const row = w.querySelector('[data-room-tools=row]');
+                const player = w.querySelector('iframe').getBoundingClientRect();
+                return row?.innerText.includes('demo_kick') && row.querySelector('[data-room-tool=mute]') && row.getBoundingClientRect().bottom <= player.top + 1 ? row.innerText.replace(/\s+/g, ' ') : null;
+            });
+            await expect('[Scenario: 播放器下方的音量提示] 房間模式的格子也看得到', () => { const f = document.querySelector('iframe[src*="player.kick.com"]').getBoundingClientRect(), h = document.querySelector('[data-kick-volume-hint=stream]')?.getBoundingClientRect(); return h && h.top >= f.bottom - 1 && h.bottom <= innerHeight; });
+            await expect('[Scenario: 房間模式] 沒有任何本站的按鈕或文字疊在播放器上', kickUncovered);
+            await act('[Scenario: 房間模式] 按 T 放大 demo_kick', async () => { await page.key('t', { code: 'KeyT', keyCode: 84 }); await ctx.sleep(500); });
+            await expect('[Scenario: 房間模式] 已放大', () => document.querySelector('[data-canvas-window-id]:has(iframe[src*="player.kick.com"])').getBoundingClientRect().width === innerWidth);
+            await expect('[Scenario: 房間模式] 放大後沒有東西疊在播放器上', kickUncovered);
+            await act('[Scenario: 房間模式] 再按 T 還原', async () => { await page.key('t', { code: 'KeyT', keyCode: 84 }); await ctx.sleep(500); });
+            await expect('[Scenario: 合併聊天室開著] 分頁是「合併」與 demo_kick，沒有個別的 Twitch', () => {
+                const g = [...document.querySelectorAll('[role=group]')].find((x) => [...x.querySelectorAll('button[aria-pressed]')].some((b) => b.innerText.includes('demo_kick')));
+                const tabs = g && [...g.querySelectorAll('button')].map((b) => b.innerText.trim());
+                return tabs?.length === 2 && tabs[1] === 'demo_kick' ? tabs : null;
+            });
+        },
+    },
+    {
+        id: 'kick-room-stage',
+        feature: 'kick',
+        storage: { userSettings: { ...KICK_SETTINGS.userSettings, islandStyle: 'room', roomMode: 'stage' } },
+        desc: '房間模式舞台是 Kick：候場排在旁邊，不疊在播放器上',
+        async run(ctx) {
+            const { page, act, expect } = ctx;
+            await act('[Scenario: 房間模式的舞台是 Kick] 開啟 demo_kick 與 demo_channel', () => page.goto(ctx.url('/canvas?streams=ki:demo_kick,tw:demo_channel&chat=1')));
+            await expect('[Scenario: 房間模式的舞台是 Kick] 兩個播放器都出現', () => !!document.querySelector('iframe[src*="player.kick.com"]') && !!document.querySelector('iframe[src*="player.twitch.tv"]'));
+            await act('[Scenario: 房間模式的舞台是 Kick] 按 1 把 demo_kick 放上舞台', async () => { await page.key('1', { code: 'Digit1', keyCode: 49 }); await ctx.sleep(700); });
+            await expect('[Scenario: 房間模式的舞台是 Kick] demo_kick 是舞台、demo_channel 排在旁邊', () => {
+                const r = (s) => document.querySelector(`[data-canvas-window-id]:has(iframe[src*="${s}"])`).getBoundingClientRect();
+                const k = r('player.kick.com'), t = r('player.twitch.tv');
+                return k.width * k.height > t.width * t.height && t.left >= k.right - 1 ? { kick: [k.left, k.right], twitch: [t.left, t.right] } : null;
+            });
+            await expect('[Scenario: 房間模式的舞台是 Kick] 沒有東西疊在播放器上', kickUncovered);
+        },
+    },
+    {
+        id: 'kick-chat',
+        feature: 'kick',
+        storage: KICK_SETTINGS,
+        desc: '另開視窗是同一個聊天室；共用聊天室切到 Kick 不重載播放器',
+        async run(ctx) {
+            const { page, act, expect } = ctx;
+            await act('[Scenario: 另開視窗] 開啟 demo_kick、demo_channel 與聊天室', () => page.goto(ctx.url('/canvas?streams=ki:demo_kick,tw:demo_channel&chat=1')));
+            await expect('[Scenario: 另開視窗] demo_kick 的播放器與聊天室出現', kickOnCanvas, { args: [true] });
+            await expect('[Scenario: 另開視窗] 按鈕的說明指出 Kick 要在新視窗發言', () => [...document.querySelectorAll('[data-canvas-window-id]:has(iframe[src*="kick.com/popout"]) button[aria-label]')].map((b) => b.getAttribute('aria-label')).find((x) => /Kick/.test(x)) ?? null);
+            await act('[Scenario: 另開視窗] 按 demo_kick 聊天室的「另開視窗」（記下要開的網址，不真的連外）', async () => {
+                await page.eval(() => { window.__opened = []; window.open = (u) => { window.__opened.push(String(u)); return null; }; });
+                await page.clickEl(() => [...document.querySelectorAll('[data-canvas-window-id]:has(iframe[src*="kick.com/popout"]) button[aria-label]')].find((b) => /Kick/.test(b.getAttribute('aria-label'))));
+            });
+            await expect('[Scenario: 另開視窗] 開的是 demo_kick 的 Kick 聊天室', () => window.__opened.find((u) => u === 'https://kick.com/popout/demo_kick/chat') ?? null);
+
+            const S = '[Scenario: 聊天室下方的發言提示]';
+            await expect(`${S} 提示在 demo_kick 聊天室下方、沒有重疊；demo_channel 的聊天室沒有`, () => {
+                const hints = [...document.querySelectorAll('iframe[src*="kick.com/popout"] ~ button')];
+                const f = document.querySelector('iframe[src*="kick.com/popout"]').getBoundingClientRect();
+                const r = hints[0]?.getBoundingClientRect();
+                const total = [...document.querySelectorAll('button')].filter((b) => b.innerText.trim() === hints[0]?.innerText.trim()).length;
+                return hints.length === 1 && total === 1 && r.top >= f.bottom - 1 && r.bottom <= innerHeight ? hints[0].innerText.trim() : null;
+            });
+            await act(`${S} 按提示`, async () => { await page.eval(() => { window.__opened = []; }); await page.clickEl('iframe[src*="kick.com/popout"] ~ button'); });
+            await expect(`${S} 開的是 demo_kick 的 Kick 聊天室`, () => window.__opened.find((u) => u === 'https://kick.com/popout/demo_kick/chat') ?? null);
+
+            await act('[Scenario: 共用聊天室切換到 Kick] 前置：從布局清單套用共用聊天室', async () => {
+                await showIsland(page, ctx.sleep, 'layout');
+                await page.clickEl('[data-island-fn="layout"]');
+                await ctx.sleep(500);
+                await page.clickEl(() => [...document.querySelectorAll('[data-preset]')].find((b) => b.querySelectorAll('[data-thumb=chat]').length === 1 && b.querySelectorAll('[data-thumb=live]').length === 2));
+            });
+            await expect('[Scenario: 共用聊天室切換到 Kick] 前置：聊天室換成合併的 Twitch，另有 demo_kick 分頁', () => !document.querySelector('iframe[src*="/chat"]') && [...document.querySelectorAll('[data-canvas-window-id] [role=group] button[aria-pressed]')].some((b) => b.innerText.trim() === 'demo_kick'));
+            await act('[Scenario: 共用聊天室切換到 Kick] 選 demo_kick 的分頁', async () => {
+                await page.eval(() => document.querySelectorAll('iframe[src*="player."]').forEach((f) => { f.__tag = true; }));
+                await page.clickEl(() => [...document.querySelectorAll('[data-canvas-window-id] [role=group] button[aria-pressed]')].find((b) => b.innerText.trim() === 'demo_kick'));
+            });
+            await expect('[Scenario: 共用聊天室切換到 Kick] 聊天室是 demo_kick', () => !!document.querySelector('iframe[src="https://kick.com/popout/demo_kick/chat"]') && !document.querySelector('iframe[src*="/embed/"]'));
+            await expect('[Scenario: 共用聊天室切換到 Kick] 兩個播放器都沒有重新載入', () => { const p = [...document.querySelectorAll('iframe[src*="player."]')]; return p.length === 2 && p.every((f) => f.__tag); });
+        },
+    },
+    {
+        id: 'kick-platform-colors',
+        feature: 'kick',
+        storage: KICK_SETTINGS,
+        desc: '三個平台並列：布局縮圖的標示色各不相同',
+        async run(ctx) {
+            const { page, act, expect } = ctx;
+            await act('[Scenario: 三個平台並列] 開啟三個平台各一路', () => page.goto(ctx.url('/canvas?streams=tw:demo_channel,yt:dQw4w9WgXcQ,ki:demo_kick&chat=1')));
+            await expect('[Scenario: 三個平台並列] Kick 播放器出現', kickOnCanvas, { args: [true] });
+            await act('[Scenario: 三個平台並列] 打開布局清單', async () => {
+                await showIsland(page, ctx.sleep, 'layout');
+                await page.clickEl('[data-island-fn="layout"]');
+            });
+            await expect('[Scenario: 三個平台並列] 布局縮圖三格的底色各不相同', () => {
+                const card = [...document.querySelectorAll('[data-preset]')].find((b) => b.querySelectorAll('[data-thumb=live]').length === 3);
+                const c = card && [...card.querySelectorAll('[data-thumb=live]')].map((x) => `${x.dataset.platform} ${getComputedStyle(x).backgroundColor}`);
+                return c && new Set(c.map((x) => x.split(' ').slice(1).join(' '))).size === 3 ? c : null;
+            });
+        },
+    },
+    {
+        id: 'kick-quick-save',
+        feature: 'kick',
+        storage: KICK_SETTINGS,
+        desc: '快速收藏略過 Kick 並告知',
+        async run(ctx) {
+            const { page, act, expect, fresh } = ctx;
+            const save = async (c, label) => c.act(`${label} 按動態島的快速收藏`, async () => {
+                await showIsland(c.page, c.sleep, 'save');
+                await c.page.clickEl('[data-island-fn="save"]');
+            });
+            await act('[Scenario: 混合平台] 開啟 demo_channel 與 demo_kick', () => page.goto(ctx.url('/canvas?streams=tw:demo_channel,ki:demo_kick')));
+            await expect('[Scenario: 混合平台] 兩個播放器都出現', () => !!document.querySelector('iframe[src*="player.kick.com"]') && !!document.querySelector('iframe[src*="player.twitch.tv"]'));
+            await save(ctx, '[Scenario: 混合平台]');
+            await expect('[Scenario: 混合平台] 提示有 1 個 Kick 直播沒有收藏', () => [...document.querySelectorAll('[data-sonner-toast]')].map((x) => x.innerText.trim()).find((x) => /1/.test(x) && /Kick/.test(x)) ?? null);
+            await expect('[Scenario: 混合平台] 收藏裡有 demo_channel、沒有 demo_kick', () => {
+                const hit = Object.entries(localStorage).filter(([k]) => /favorite/i.test(k)).map(([, v]) => v).join('');
+                return hit.includes('demo_channel') && !hit.includes('demo_kick');
+            });
+            const only = await fresh();
+            await only.act('[Scenario: 只有 Kick] 開啟只有 demo_kick 的畫布', () => only.page.goto(ctx.url('/canvas?streams=ki:demo_kick')));
+            await only.expect('[Scenario: 只有 Kick] 播放器出現', () => !!document.querySelector('iframe[src*="player.kick.com"]'));
+            await save(only, '[Scenario: 只有 Kick]');
+            await only.expect('[Scenario: 只有 Kick] 提示目前不能收藏 Kick', () => [...document.querySelectorAll('[data-sonner-toast]')].map((x) => x.innerText.trim()).find((x) => /Kick/.test(x)) ?? null);
+            await only.expect('[Scenario: 只有 Kick] 沒有收藏成功的訊息', () => !document.querySelector('[data-sonner-toast][data-type=success]'));
+        },
+    },
+    {
+        id: 'share-link-kick',
+        feature: 'share-link',
+        clipboard: 'allow',
+        desc: '分享連結的 ki: 前綴：開啟、聊天室、去重、與 Twitch 同名、複製',
+        async run(ctx) {
+            const { page, url, base, act, expect, check, fresh } = ctx;
+            const kick = (n) => [`畫布上剛好 ${n} 個 Kick 播放器`, (want) => document.querySelectorAll('iframe[src*="player.kick.com/"]').length === want];
+            await act('[Scenario: 連結含 Kick 頻道] 開啟 ki:demo_kick,tw:demo_channel', () => page.goto(url('/canvas?streams=ki:demo_kick,tw:demo_channel')));
+            await expect('[Scenario: 連結含 Kick 頻道] demo_channel 的播放器', playersMatch, { args: [['demo_channel'], true] });
+            await expect('[Scenario: 連結含 Kick 頻道] demo_kick 的播放器', kickOnCanvas, { args: [false] });
+            await act('[Scenario: Kick 頻道帶 chat=1] 開啟 ki:demo_kick&chat=1', () => page.goto(url('/canvas?streams=ki:demo_kick&chat=1')));
+            await expect('[Scenario: Kick 頻道帶 chat=1] demo_kick 的播放器與聊天室', kickOnCanvas, { args: [true] });
+            await act('[Scenario: 大小寫不同的 Kick 頻道只出現一次] 開啟 ki:demo_kick,ki:DEMO_KICK', () => page.goto(url('/canvas?streams=ki:demo_kick,ki:DEMO_KICK')));
+            await expect('[Scenario: 大小寫不同的 Kick 頻道只出現一次] 播放器出現、網址換回乾淨路徑', () => location.search === '' && !!document.querySelector('iframe[src*="player.kick.com/demo_kick?"]'));
+            await ctx.sleep(500);
+            await expect(`[Scenario: 大小寫不同的 Kick 頻道只出現一次] ${kick(1)[0]}`, kick(1)[1], { args: [1] });
+            await act('[Scenario: 同名的 Twitch 與 Kick 頻道是不同的兩台] 開啟 tw:demo_channel,ki:demo_channel', () => page.goto(url('/canvas?streams=tw:demo_channel,ki:demo_channel')));
+            await expect('[Scenario: 同名的 Twitch 與 Kick 頻道是不同的兩台] Twitch 一個', playersMatch, { args: [['demo_channel'], true] });
+            await expect('[Scenario: 同名的 Twitch 與 Kick 頻道是不同的兩台] Kick 一個，頻道是 demo_channel', () => { const k = [...document.querySelectorAll('iframe[src*="player.kick.com/"]')]; return k.length === 1 && k[0].src.includes('/demo_channel?') ? k[0].src : null; });
+
+            const other = await fresh();
+            await other.act('[Scenario: 畫布上有 Kick 直播時複製連結] 開啟空畫布', () => other.page.goto(url('/canvas')));
+            await searchFor(other, 'https://kick.com/DEMO_KICK', '[Scenario: 畫布上有 Kick 直播時複製連結]');
+            await other.expect('[Scenario: 畫布上有 Kick 直播時複製連結] 播放器與聊天室出現', kickOnCanvas, { args: [true] });
+            await clickShare(other, '[Scenario: 畫布上有 Kick 直播時複製連結] 按「分享畫布」');
+            const want = `${base}/canvas?streams=ki:demo_kick&chat=1`;
+            await other.check(`[Scenario: 畫布上有 Kick 直播時複製連結] 剪貼簿是 ${want}`, clipboardIs(other, want));
+            await other.expect('[Scenario: 畫布上有 Kick 直播時複製連結] 已複製的提示', toastObserved, { args: ['success'] });
         },
     },
 ];

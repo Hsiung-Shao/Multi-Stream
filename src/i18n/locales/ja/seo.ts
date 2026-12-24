@@ -2,28 +2,28 @@
 export default {
     'home.title': 'MultiStream Hub｜無料 Twitch & YouTube マルチ配信同時視聴ツール',
     'home.description':
-        'MultiStream Hub は無料のマルチ配信ビューアです。複数の Twitch・YouTube ライブ配信を同時に視聴でき、多彩なレイアウト、チャット統合、音量調整、お気に入り機能を登録不要で利用できます。',
+        'MultiStream Hub は無料のマルチ配信ビューアです。複数の Twitch・YouTube・Kick ライブ配信を同時に視聴でき、多彩なレイアウト、チャット統合、音量調整、お気に入り機能を登録不要で利用できます。',
     'canvas.title': '視聴を開始 - MultiStream Hub | Multistream Viewer',
     'canvas.description':
-        '今すぐ MultiStream Hub を使ってみましょう。マルチウィンドウレイアウトを自由に組んで、Twitch と YouTube のライブ配信を並べて視聴できます。',
+        '今すぐ MultiStream Hub を使ってみましょう。マルチウィンドウレイアウトを自由に組んで、Twitch・YouTube・Kick のライブ配信を並べて視聴できます。',
     'about.title': '私たちについて - MultiStream Hub',
     'about.description':
-        'MultiStream Hub の機能・技術構成・開発者情報を紹介します。Twitch と YouTube に対応した無料のマルチ配信視聴ツールです。',
+        'MultiStream Hub の機能・技術構成・開発者情報を紹介します。Twitch・YouTube・Kick に対応した無料のマルチ配信視聴ツールです。',
     'privacy.title': 'プライバシーポリシー - MultiStream Hub',
     'privacy.description':
         'MultiStream Hub のプライバシーポリシー。プライバシーの保護方法と、データの収集・利用方法について説明します。ログインしなくてもすべての視聴機能を使え、ほとんどのデータはお使いのブラウザ内にのみ保存されます。ログインは任意です。',
     'instructions.title': '使い方ガイド：マルチ配信のレイアウト・チャット・音量・共有 - MultiStream Hub',
-    'instructions.description': 'MultiStream Hub の使い方をステップごとに解説：Twitch と YouTube の配信追加、マルチ配信のレイアウト、チャットと音量、お気に入り、共有リンクまで。',
+    'instructions.description': 'MultiStream Hub の使い方をステップごとに解説：Twitch・YouTube・Kick の配信追加、マルチ配信のレイアウト、チャットと音量、お気に入り、共有リンクまで。',
     'support.title': 'サポートする - MultiStream Hub',
     'support.description':
         'MultiStream Hub は無料のマルチ配信ビューアです。Patreon や Buy Me a Coffee を通じてサイト運営を支援できます。',
     // 教學文章頁（/instructions/<slug>，見 src/config/guides.ts）
     'instructions.quick-start.title': 'クイックスタート：配信の追加から自動レイアウトまで - MultiStream Hub',
-    'instructions.quick-start.description': 'MultiStream Hub が初めての方へ。Twitch / YouTube の URL を貼り付けて最初の配信を追加し、チャンネル検索・レイアウト切替・チャット統合を学びましょう。',
+    'instructions.quick-start.description': 'MultiStream Hub が初めての方へ。Twitch / YouTube / Kick の URL を貼り付けて最初の配信を追加し、チャンネル検索・レイアウト切替・チャット統合を学びましょう。',
     'instructions.canvas.title': 'キャンバスとレイアウト：複数配信ウィンドウを自由に配置 - MultiStream Hub',
     'instructions.canvas.description': 'MultiStream Hub のキャンバスを理解する：自動レイアウト、ドラッグ用グリップと四隅のハンドル、ウィンドウ同士の入れ替え、拡大時に隣が場所を譲る挙動、閉じたあとの穴埋め。',
     'instructions.search.title': 'スマート検索：URL やチャンネル名で Twitch / YouTube 配信を追加 - MultiStream Hub',
-    'instructions.search.description': '検索欄は URL 貼り付けだけではありません。Twitch チャンネル名や YouTube チャンネルを直接入力し、配信状況を確認してワンクリックで追加。',
+    'instructions.search.description': '検索欄は URL 貼り付けだけではありません。Twitch チャンネル名や YouTube チャンネルを直接入力し、配信状況を確認してワンクリックで追加。Kick の配信はチャンネル URL で追加できます。',
     'instructions.dynamic-island.title': 'ダイナミックアイランド：レイアウト・メディア・お気に入りを一括操作 - MultiStream Hub',
     'instructions.dynamic-island.description': 'ダイナミックアイランドは MultiStream Hub のコントロールセンター：レイアウト切替、マスター音量、お気に入り、全画面、キャンバスのクリアをここから。',
     'instructions.favorites.title': 'お気に入り管理：配信者の追跡、レイアウト保存、配信開始検知 - MultiStream Hub',

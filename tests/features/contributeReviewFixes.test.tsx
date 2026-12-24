@@ -10,8 +10,8 @@ import { TurnstileWidget } from '../../src/components/turnstile/TurnstileWidget'
 import ReportDialog from '../../src/features/report/ReportDialog';
 import { resetTurnstileConfigCache } from '../../src/features/contribute/api';
 
-// 團體名稱建議走 react-query＋PostgREST，與這裡的行為無關
-vi.mock('../../src/features/contribute/useGroupNames', () => ({ useGroupNames: () => [] }));
+// 團體清單走 react-query＋PostgREST，與這裡的行為無關
+vi.mock('../../src/features/contribute/useGroups', () => ({ useGroups: () => ({ groups: [], status: 'loading' }) }));
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 

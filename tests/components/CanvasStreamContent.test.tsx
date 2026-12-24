@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { render, screen, fireEvent, within, act } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../../src/i18n/i18n';
 import { useStreamStore } from '../../src/store/useStreamStore';
@@ -305,5 +305,74 @@ describe('CanvasStreamContent 房間模式', () => {
         useUIStore.setState({ islandStyle: 'original' });
         const r2 = render(<CanvasStreamContent stream={mk(2, 'Bravo')} windowType="stream" renderProps={renderProps} windowId="w2" />);
         expect(r2.container.querySelector('[data-window-toolbar]')).not.toBeNull();
+    });
+});
+
+// Kick 條款不准遮住播放器：工具列、名稱都排在播放器上方的一列，hover／閒置都不改變排版
+describe('CanvasStreamContent 的 Kick 視窗', () => {
+    const kick: StreamData = { ...stream, id: 9, platform: 'kick', channelId: 'demo_kick', displayName: 'demo_kick' };
+    const L = (x: number, y: number, w: number, h: number) => ({ x, y, w, h });
+    const show = () => render(<CanvasStreamContent stream={kick} windowType="stream" renderProps={renderProps} windowId="w1" />);
+    /** a 排在 b 前面，且 b 不在 a 裡（分在兩列） */
+    const isAbove = (a: Element, b: Element) =>
+        !a.contains(b) && !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+    beforeEach(async () => {
+        await i18n.changeLanguage('zh-TW');
+        useUIStore.setState({ theaterWindowId: null, islandStyle: 'original', roomIdle: false, canvasHintsLearned: false, roomMode: 'grid' });
+        useStreamStore.setState({ streams: [kick], canvasItems: [{ i: 'w1', type: 'stream', contentId: 9, layout: L(0, 0, 24, 24) }] });
+    });
+
+    it.each(['original', 'room'] as const)('%s：播放器下方一直有音量提示，Twitch 視窗沒有', (islandStyle) => {
+        useUIStore.setState({ islandStyle });
+        const { unmount } = show();
+        expect(isAbove(screen.getByTestId('stream-iframe'), screen.getByText('音量請在 Kick 播放器調整'))).toBe(true);
+        unmount();
+        render(<CanvasStreamContent stream={{ ...kick, platform: 'twitch' }} windowType="stream" renderProps={renderProps} windowId="w1" />);
+        expect(screen.queryByText('音量請在 Kick 播放器調整')).toBeNull();
+    });
+
+    it('一般畫布：工具列一直顯示在播放器上方，沒有操作提示', () => {
+        const { container } = show();
+        const toolbar = container.querySelector('[data-window-toolbar="stream"]')!;
+
+        expect(isAbove(toolbar, screen.getByTestId('stream-iframe'))).toBe(true);
+        expect(toolbar).not.toHaveClass('absolute');
+        expect(toolbar).not.toHaveClass('opacity-0');
+        expect(container.querySelector('[data-hover-hint]')).toBeNull();
+        expect(container.querySelector('#stream-container-9')).not.toBeNull();
+        for (const title of ['放大（T）', '重新載入（R）', '移除']) {
+            expect(within(toolbar as HTMLElement).getByTitle(title)).toBeInTheDocument();
+        }
+    });
+
+    it('房間模式：名稱、靜音狀態與工具按鈕在同一列，閒置也不收起', () => {
+        useUIStore.setState({ islandStyle: 'room', roomIdle: true });
+        const { container } = show();
+        const row = container.querySelector<HTMLElement>('[data-room-tools="row"]')!;
+
+        expect(isAbove(row, screen.getByTestId('stream-iframe'))).toBe(true);
+        expect(row).not.toHaveClass('absolute');
+        expect(row).not.toHaveClass('opacity-0');
+        expect(within(row).getByText('demo_kick')).toBeInTheDocument();
+        expect(within(row).getByText(i18n.t('common:room.tool_audio_on'))).toBeInTheDocument();
+        expect(within(row).getByRole('button', { name: i18n.t('common:room.tool_mute') })).toBeInTheDocument();
+        expect(container.querySelectorAll('[data-room-tools]')).toHaveLength(1);
+        // 名稱只出現在那一列，沒有另外疊在播放器上的左下角標籤
+        expect(screen.getAllByText('demo_kick')).toHaveLength(1);
+    });
+
+    it('閒置與切換房間模式都不換掉播放器節點', () => {
+        const { rerender } = show();
+        const player = screen.getByTestId('stream-iframe');
+        const again = () => rerender(<CanvasStreamContent stream={kick} windowType="stream" renderProps={{ ...renderProps }} windowId="w1" />);
+
+        act(() => useUIStore.setState({ islandStyle: 'room' }));
+        again();
+        act(() => useUIStore.setState({ roomIdle: true }));
+        act(() => useUIStore.setState({ islandStyle: 'original', roomIdle: false }));
+        again();
+
+        expect(screen.getByTestId('stream-iframe')).toBe(player);
     });
 });

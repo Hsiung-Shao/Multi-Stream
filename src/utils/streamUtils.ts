@@ -1,10 +1,11 @@
 // 串流相關工具函數
 import i18n from '../i18n/i18n';
+import { KICK_RESERVED, type StreamPlatform } from './platforms';
 
 
 export interface StreamData {
   id: number;
-  platform: 'twitch' | 'youtube';
+  platform: StreamPlatform;
   channelId: string;
   videoId: string;
   originalUrl: string;
@@ -19,6 +20,9 @@ export interface StreamData {
   _reloadKey?: number; // 用於強制重新渲染組件
   _restoreMuteState?: boolean; // 用於在總靜音解除時恢復個別靜音狀態
 }
+
+// Kick 只收這三個網域；其他 *.kick.com 子網域一律當成不支援的 Kick 網址
+const KICK_HOSTS = ['kick.com', 'www.kick.com', 'player.kick.com'];
 
 export interface UrlValidation {
   valid: boolean;
@@ -35,8 +39,9 @@ export function validateUrl(url: string): UrlValidation {
   // 先檢查是否包含支持的平台域名（更寬鬆的檢查）
   const hasTwitch = url.includes('twitch.tv');
   const hasYouTube = url.includes('youtube.com') || url.includes('youtu.be');
+  const hasKick = /kick\.com/i.test(url);
 
-  if (!hasTwitch && !hasYouTube) {
+  if (!hasTwitch && !hasYouTube && !hasKick) {
     return { valid: false, error: i18n.t('stream:unsupported_platform') };
   }
 
@@ -48,7 +53,7 @@ export function validateUrl(url: string): UrlValidation {
     urlObj = new URL(urlToParse);
   } catch (e) {
     // 如果仍然失敗，但包含支持的域名，允許通過（讓後續代碼處理）
-    if (hasTwitch || hasYouTube) {
+    if (hasTwitch || hasYouTube || hasKick) {
       // 創建一個臨時的 URL 對象用於後續處理
       try {
         urlObj = new URL('https://' + url.replace(/^https?:\/\//, ''));
@@ -60,14 +65,15 @@ export function validateUrl(url: string): UrlValidation {
     }
   }
 
-  // 白名單：只允許 twitch.tv 和 youtube.com/youtu.be
+  // 白名單：只允許 twitch.tv、youtube.com/youtu.be 和 kick.com
   const allowedDomains = [
     'twitch.tv',
     'www.twitch.tv',
     'youtube.com',
     'www.youtube.com',
     'youtu.be',
-    'm.youtube.com'
+    'm.youtube.com',
+    'kick.com'
   ];
 
   const hostname = urlObj.hostname.toLowerCase();
@@ -102,7 +108,7 @@ export function validateVideoId(id: string): boolean {
 
 // 解析 URL 並提取平台信息
 export function parseStreamUrl(url: string): {
-  platform: 'twitch' | 'youtube' | null;
+  platform: StreamPlatform | null;
   channelId: string;
   videoId: string;
   error?: string;
@@ -119,7 +125,7 @@ export function parseStreamUrl(url: string): {
 
   const urlObj = urlValidation.urlObj;
   const hostname = urlObj.hostname.toLowerCase();
-  let platform: 'twitch' | 'youtube' | null = null;
+  let platform: StreamPlatform | null = null;
   let channelId = '';
   let videoId = '';
 
@@ -185,6 +191,21 @@ export function parseStreamUrl(url: string): {
       };
     }
     platform = 'youtube';
+  } else if (hostname === 'kick.com' || hostname.endsWith('.kick.com')) {
+    const segments = urlObj.pathname.split('/').filter(Boolean);
+    const slug = (segments[0] ?? '').toLowerCase();
+    // 錄影、剪輯、站內功能頁：只有「剛好一段路徑」的頻道頁能嵌入直播
+    if (!KICK_HOSTS.includes(hostname) || segments.length !== 1 || urlObj.searchParams.has('clip')
+      || KICK_RESERVED.has(slug) || !validateChannelId(slug)) {
+      return {
+        platform: null,
+        channelId: '',
+        videoId: '',
+        error: i18n.t('stream:kick_unsupported_url')
+      };
+    }
+    channelId = slug;
+    platform = 'kick';
   } else {
     return {
       platform: null,

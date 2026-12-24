@@ -164,7 +164,7 @@ describe('MobileAddStreamModal', () => {
         useStreamStore.setState({ addStream: addStream as never });
         const onClose = vi.fn();
         render(<MobileAddStreamModal open onClose={onClose} />);
-        const input = screen.getByPlaceholderText(/twitch\.tv\/channel/);
+        const input = screen.getByPlaceholderText(/kick\.com/);
         expect(input).toHaveFocus();
         fireEvent.change(input, { target: { value: 'twitch.tv/abc' } });
         fireEvent.keyDown(input, { key: 'Enter' });

@@ -206,6 +206,8 @@ export default {
   no_streams_to_save: '沒有可收藏的串流',
   save_entire_canvas: '一鍵收藏當前畫布',
   batch_save_success_simple: '已收藏 {{count}} 個串流',
+  'kick_skipped': '有 {{count}} 個 Kick 直播沒有收藏',
+  'kick_only': '目前不能收藏 Kick 直播',
   // Layout Manager
   'layout_manager.delete_confirm': '刪除',
   'layout_manager.apply': '套用',

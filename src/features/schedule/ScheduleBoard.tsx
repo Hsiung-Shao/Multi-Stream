@@ -26,6 +26,7 @@ import { DEFAULT_FILTERS, streamKey, type ScheduleFilterState, type ScheduleSnap
 import { setContributePrefill } from '../contribute/prefill';
 import { useSongCatalog } from '../songs/songsSource';
 import { buildVideoIndex } from '../songs/lib/catalogIndex';
+import { timelineOf } from '../songs/lib/timelineStatus';
 
 const FILTERS_STORAGE_KEY = 'schedule-filters-v1';
 /** 直播中預設先顯示幾位（約兩列），其餘收合 */
@@ -164,7 +165,7 @@ export function ScheduleBoard({ snapshot }: { snapshot: ScheduleSnapshot }) {
 
     const cardActions = useMemo<ScheduleCardActions>(
         () => ({
-            watch: (s, ch) => void watch(s, ch),
+            watch: (s, ch, p) => void watch(s, ch, p),
             busyKey,
             isFavorite: fav.isFavorite,
             toggleFavorite: (ch) => void fav.toggle(ch),
@@ -325,7 +326,7 @@ export function ScheduleBoard({ snapshot }: { snapshot: ScheduleSnapshot }) {
                                         stream={s}
                                         channel={snapshot.channels[s.vtuber_id]}
                                         now={now}
-                                        songs={s.platform === 'youtube' ? songsByVideo?.get(s.external_id) ?? null : null}
+                                        songs={timelineOf(s, songsByVideo)}
                                     />
                                 ))}
                             </ul>

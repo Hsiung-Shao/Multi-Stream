@@ -68,7 +68,7 @@ Preconditions:
 - **Email 打到一半、搜尋沒查成。** 搜尋 journey 自己指定 `GET /api/youtube/search-channels` 的回應：查詢字 `ServerDown` 回 500、`SlowQuery` 3 秒後才回（查無結果），其餘回 `undefined`＝照預設。輸入 `someone@exam`：搜尋有打出去，沒有事件。輸入 `ServerDown`：搜尋有打出去，畫面沒有結果清單，沒有事件。
 - **結果回來時搜尋框已經不在。** 輸入 `SlowQuery`，等搜尋打出去（還沒回來），叫出動態島按「首頁」離開畫布。這一步要是站內換頁：journey 先在 `window` 放一個記號，換頁後記號還在才算（整頁重新載入會讓瀏覽器自己中斷請求，驗不到東西）。再等 3.5 秒，事件數不變。
 - **回報。** 開 `/schedule/mira-demo`，按旗子鈕，勾第一個原因，說明欄填 `verify-secret-note`、聯絡方式填 `verify-secret-contact`，按送出。第一次假後端回 403：表單顯示錯誤、對話框仍開著、沒有事件。再按一次送出：成功提示、對話框關閉、`report_submit {"kind":"vtuber_info"}` 剛好一行，那一行沒有上面兩段字。
-- **投稿週表。** 同一頁按日曆加號鈕。時間欄的鍵盤輸入跟著瀏覽器語言（作業系統，不是網站語言）的格式：journey 用 `Intl` 查出欄位順序，時、分打 `1 0 3 0`，上午／下午用上鍵選，值變成 `10:30`。標題與備註各填一段字，送出。成功提示、對話框關閉，`contribute_submit {"kind":"schedule"}` 一行。
+- **投稿週表。** 同一頁按日曆加號鈕。時間欄的鍵盤輸入跟著瀏覽器語言（作業系統，不是網站語言）的格式：journey 用 `Intl` 查出欄位順序，時、分打 `1 0 3 0`，上午／下午用上鍵選，值變成 `10:30`。標題與備註各填一段字，送出。對話框換成成功畫面，按「完成」關閉，`contribute_submit {"kind":"schedule"}` 一行。
 - **推薦 VTuber。** 開 `/schedule/submit`，在 YouTube 網址欄貼 `https://www.youtube.com/@verifydemo`。假後端的 `channel-lookup` 回一個查得到、不在週表、沒人在審的頻道，名稱欄自動帶入 `Verify Demo`。捲到最下面按送出：畫面變成「已收到」，多一行 `contribute_submit {"kind":"vtuber"}`。
 - **公告。** 開 `/faq` 等投票視窗彈出，選第一個選項、按送出：視窗變成結果畫面，`announcement_respond {"kind":"poll"}` 一行。關掉視窗、按右下角問卷小按鈕、單選題選第一個、文字題填 `verify-secret-answer`、送出：視窗變成「謝謝填寫」，多一行 `{"kind":"survey"}`。事件都沒有選項 id、選項文字、回答。
 - **已經投過。** 假後端改回 `{ ok: false, reason: 'already_responded' }`，用 `ctx.fresh()` 開全新分頁（沒有「投過」的記號）再投一次：視窗照樣變成結果畫面，這個分頁沒有 `announcement_respond`。

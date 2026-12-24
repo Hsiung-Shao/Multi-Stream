@@ -322,7 +322,10 @@ export async function openPage(cdp, { width, height, dpr = 1, route, initScript,
             const r = await page.eval(`(() => {
                 const el = ${typeof finder === 'function' ? `(${finder.toString()})()` : `document.querySelector(${JSON.stringify(finder)})`};
                 if (!el) return null;
-                const b = el.getBoundingClientRect();
+                // 中心點在視窗外就先捲到看得見（真人也會先捲動；文字較長的語言會把按鈕推到畫面外）
+                let b = el.getBoundingClientRect();
+                const cy = b.top + b.height / 2;
+                if (b.height && (cy < 0 || cy > innerHeight)) { el.scrollIntoView({ block: 'center', behavior: 'instant' }); b = el.getBoundingClientRect(); }
                 return { x: b.left + b.width / 2, y: b.top + b.height / 2, w: b.width, h: b.height };
             })()`);
             if (!r) throw new Error(`找不到元素：${typeof finder === 'string' ? finder : finder.toString().slice(0, 120)}`);

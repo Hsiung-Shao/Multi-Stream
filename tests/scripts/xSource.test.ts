@@ -149,6 +149,7 @@ describe('依發文時間取代舊週表', () => {
     const ytAt = Date.parse('2026-10-05T20:38:00Z'); // YouTube「2 天前」推回的時間
     const xAt = Date.parse('2026-10-05T15:35:00Z'); // X 的精確時間，看起來比較舊
     const pub = new Map([['UgkxOLD000000000000', ytAt]]);
+    expect(supersede([yt(1, '2026-10-09T12:00:00Z'), yt(2, '2026-10-10T12:00:00Z')], pub, 'x:2106797345765736545', ytAt + 3600e3, { restDates: ['2026-10-09'] }), '較新的把那天標成休息就撤').toMatchObject({ cancel: [yt(1).external_id] });
     const r = supersede([yt(1, '2026-10-09T12:00:00Z'), yt(2, '2026-10-10T12:00:00Z')], pub, 'x:2106797345765736545', xAt);
     expect(r.superseded).toBe(false);
     expect(r.cancel).toEqual([]);

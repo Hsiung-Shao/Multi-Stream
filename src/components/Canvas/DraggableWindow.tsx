@@ -255,9 +255,13 @@ export const DraggableWindow = memo(function DraggableWindow({
     const cornerHandleClass = cn(
         "absolute w-4 h-4 z-10",
         "opacity-0 group-hover:opacity-100 transition-opacity",
+        // Kick 播放器不能被遮：角標不隨視窗 hover 出現，滑到把手上才亮
+        "group-has-[[data-platform=kick]]:not-hover:opacity-0",
         "hover:bg-blue-500/30",
         isResizing && "opacity-100 bg-blue-500/50"
     );
+    // 下方兩角落在播放器上，會吃掉 Kick 播放鍵的點擊；上方兩角在工具列那一列，四條邊也還能縮放
+    const bottomCornerClass = cn(cornerHandleClass, "group-has-[[data-platform=kick]]:hidden");
     // 四條邊的把手：避開四角（角把手 16px），平常透明，滑到上面才亮。
     // 一律只佔視窗外框 4px：把手疊在內容（播放器／聊天室 iframe）之上，這一條裡的點擊會被把手吃掉——
     // 下緣、左右緣原本 6px，右緣會蓋住聊天室捲軸、下緣貼近播放器控制列。
@@ -315,9 +319,9 @@ export const DraggableWindow = memo(function DraggableWindow({
                 style={isTheaterMode ? {
                     position: 'fixed',
                     top: 0,
-                    left: 0,
-                    width: '100vw',
-                    height: '100vh',
+                    left: 'var(--canvas-inset-left, 0px)',
+                    width: 'calc(100vw - var(--canvas-inset-x, 0px))',
+                    height: 'calc(100vh - var(--canvas-inset-y, 0px))',
                     transform: 'none',
                     zIndex: 100,
                 } : overlayRect ? {
@@ -372,7 +376,7 @@ export const DraggableWindow = memo(function DraggableWindow({
 
                 {/* SW - Bottom Left */}
                 <div
-                    className={cn(cornerHandleClass, "bottom-0 left-0 cursor-sw-resize")}
+                    className={cn(bottomCornerClass, "bottom-0 left-0 cursor-sw-resize")}
                     {...cornerHandlers.sw}
                     data-corner="sw"
                 >
@@ -381,7 +385,7 @@ export const DraggableWindow = memo(function DraggableWindow({
 
                 {/* SE - Bottom Right */}
                 <div
-                    className={cn(cornerHandleClass, "bottom-0 right-0 cursor-se-resize")}
+                    className={cn(bottomCornerClass, "bottom-0 right-0 cursor-se-resize")}
                     {...cornerHandlers.se}
                     data-corner="se"
                 >

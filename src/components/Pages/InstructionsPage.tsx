@@ -567,7 +567,7 @@ export function InstructionsPage() {
                 {
                     id: 'formats', heading: tx('features.search.formats'), blocks: [
                         { type: 'p', text: tx('features.search.formats.p1') },
-                        { type: 'steps', items: [tx('features.search.formats.s1'), tx('features.search.formats.s2')] },
+                        { type: 'steps', items: [tx('features.search.formats.s1'), tx('features.search.formats.s2'), tx('features.search.formats.s3')] },
                         { type: 'p', text: tx('features.search.formats.p2') },
                     ],
                 },
@@ -671,7 +671,7 @@ export function InstructionsPage() {
                 },
                 {
                     id: 'limits', heading: tx('features.favorites.limits'), blocks: [
-                        { type: 'steps', items: [tx('features.favorites.limits.s1'), tx('features.favorites.limits.s2'), tx('features.favorites.limits.s3'), tx('features.favorites.limits.s4')] },
+                        { type: 'steps', items: [tx('features.favorites.limits.s1'), tx('features.favorites.limits.s2'), tx('features.favorites.limits.s3'), tx('features.favorites.limits.s4'), tx('features.favorites.limits.s5')] },
                     ],
                 },
             ],
@@ -705,7 +705,7 @@ export function InstructionsPage() {
                 },
                 {
                     id: 'notes', heading: tx('features.media.notes'), blocks: [
-                        { type: 'steps', items: [tx('features.media.notes.s1'), tx('features.media.notes.s2'), tx('features.media.notes.s3'), tx('features.media.notes.s4')] },
+                        { type: 'steps', items: [tx('features.media.notes.s1'), tx('features.media.notes.s2'), tx('features.media.notes.s3'), tx('features.media.notes.s4'), tx('features.media.notes.s5')] },
                     ],
                 },
             ],
@@ -969,7 +969,7 @@ export function InstructionsPage() {
                 {
                     id: 'how', heading: tx('embedGuide.how'), blocks: [
                         { type: 'steps', items: [tx('embedGuide.how.1'), tx('embedGuide.how.2'), tx('embedGuide.how.3'), tx('embedGuide.how.4')] },
-                        img('embed-person-entry.webp', 1072, 570, tx('img.embedPersonEntry.alt'), tx('img.embedPersonEntry.cap')),
+                        img('embed-person-entry.webp', 1072, 509, tx('img.embedPersonEntry.alt'), tx('img.embedPersonEntry.cap')),
                         img('embed-dialog.webp', 560, 874, tx('img.embedDialog.alt'), tx('img.embedDialog.cap')),
                     ],
                 },
@@ -1134,7 +1134,8 @@ export function InstructionsPage() {
                 .tut-page { min-height: 100vh; background: var(--background); color: var(--foreground); }
                 .tut-wrap { max-width: 1080px; margin: 0 auto; padding: 40px 24px 96px; }
 
-                /* stretched-link:卡片標題內的 <a> 用 ::after 鋪滿整張卡,整卡可點且仍是真實連結 */
+                /* stretched-link:卡片標題內的連結用 ::after 鋪滿整張卡,整卡可點且仍是真實連結
+                   (這段字會原樣進 HTML,別寫出角括號標籤:用 regex 抓連結的爬蟲會把它當成沒有 href 的連結,拼出 /instructions/null) */
                 .tut-featured, .tut-card, .tut-ucard, .tut-row { position: relative; }
                 .tut-card-link { color: inherit; text-decoration: none; }
                 .tut-card-link::after { content: ''; position: absolute; inset: 0; z-index: 1; }

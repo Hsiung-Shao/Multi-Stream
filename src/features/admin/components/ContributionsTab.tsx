@@ -8,7 +8,7 @@ import { Input } from '../../../components/ui/input';
 import { Textarea } from '../../../components/ui/textarea';
 import { Button } from '../../../components/ui/button';
 import { Label } from '../../../components/ui/label';
-import { Checkbox } from '../../../components/ui/checkbox';
+import { RadioGroup, RadioGroupItem } from '../../../components/ui/radio-group';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../components/ui/select';
 import { RouteLink } from '../../../components/Navigation/RouteLink';
 import { schedulePersonPage } from '../../../config/schedulePerson';
@@ -19,13 +19,41 @@ import {
     useRejectContribution,
     type ApproveOverrides,
     type ContributionRecord,
+    type NewGroupKind,
 } from '../hooks/useAdminSubmissions';
 import { ScheduleContributionCard } from './ScheduleContributionCard';
 import { isHttpUrl } from '../../contribute/urlValidation';
+import { matchGroup, type GroupInfo } from '../../contribute/groupMatch';
+import { useGroups } from '../../contribute/useGroups';
 
 const NATIONALITIES = ['TW', 'HK', 'MY', 'JP', 'KR', 'OTHER'];
 const YT_AVATAR = /^https:\/\/yt3\.(ggpht|googleusercontent)\.com\//;
 const STATUS_LABEL: Record<string, string> = { pending: '待審', approved: '已核准', rejected: '已駁回', all: '全部' };
+const NEW_GROUP_KINDS: Record<NewGroupKind, string> = { agency: '企業勢', circle: '社團', unverified: '未查證' };
+
+type GroupList = ReturnType<typeof useGroups>;
+type Affiliation = 'personal' | 'agency' | 'circle';
+/**
+ * 這筆投稿的團體要怎麼核准。none＝個人勢，不用管團體；unnamed＝沒填團體名稱；
+ * loading＝清單讀取中；unchosen＝清單讀不到、審核者還沒選
+ */
+type GroupMode = 'none' | 'unnamed' | 'loading' | 'unchosen' | 'existing' | 'new';
+
+/** 這些模式不能核准，以及要告訴審核者的原因（新團體另外要選地區） */
+const BLOCKED_REASON: Partial<Record<GroupMode, string>> = {
+    unnamed: '請填團體名稱，或把所屬改成個人勢',
+    loading: '團體清單讀取中，讀完才能核准',
+    unchosen: '請先選「既有團體」或「新團體」',
+};
+
+function resolveGroup(affiliation: Affiliation, name: string, list: GroupList, chosen: 'existing' | 'new' | null): { mode: GroupMode; similar: GroupInfo[] } {
+    if (affiliation === 'personal') return { mode: 'none', similar: [] };
+    if (!name.trim()) return { mode: 'unnamed', similar: [] };
+    if (list.status === 'loading') return { mode: 'loading', similar: [] };
+    if (list.status === 'error') return { mode: chosen ?? 'unchosen', similar: [] };
+    const match = matchGroup(name, list.groups);
+    return match.state === 'new' ? { mode: 'new', similar: match.similar } : { mode: 'existing', similar: [] };
+}
 
 export function Ext({ href, children }: { href: string; children: React.ReactNode }) {
     // isHttpUrl 會替沒有 scheme 的字串補 https://，所以原字串本身也要以 http(s):// 開頭
@@ -47,7 +75,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
     );
 }
 
-function ContributionCard({ c }: { c: ContributionRecord }) {
+function ContributionCard({ c, groupList }: { c: ContributionRecord; groupList: GroupList }) {
     const p = c.payload;
     const pending = c.status === 'pending';
     const [f, setF] = useState({
@@ -59,9 +87,14 @@ function ContributionCard({ c }: { c: ContributionRecord }) {
         facebook: p.facebook_url ?? '',
         instagram: p.instagram_url ?? '',
         twitch: p.twitch_login ?? '',
-        affiliation: (p.affiliation_type ?? 'personal') as 'personal' | 'agency' | 'circle',
+        affiliation: (p.affiliation_type ?? 'personal') as Affiliation,
         groupName: p.group_name ?? '',
-        createGroup: false,
+        /** 清單讀不到時審核者自己選的 */
+        chosenMode: null as 'existing' | 'new' | null,
+        /** null＝跟著所屬類型 */
+        newKind: null as NewGroupKind | null,
+        /** 團體地區不從 VTuber 的地區帶入，一定要自己選 */
+        newNationality: '',
         notes: '',
     });
     const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((prev) => ({ ...prev, [k]: v }));
@@ -70,6 +103,10 @@ function ContributionCard({ c }: { c: ContributionRecord }) {
     const [result, setResult] = useState<{ slug: string } | null>(null);
     const busy = approve.isPending || reject.isPending;
     const error = approve.error ?? reject.error;
+    const group = pending ? resolveGroup(f.affiliation, f.groupName, groupList, f.chosenMode) : { mode: 'none' as const, similar: [] };
+    const newKind: NewGroupKind = f.newKind ?? (f.affiliation === 'circle' ? 'circle' : 'agency');
+    const blocked = BLOCKED_REASON[group.mode] ?? (group.mode === 'new' && !f.newNationality ? '請先選團體地區' : null);
+    const blockedId = `contrib-${c.id}-blocked`;
 
     const overrides = (): ApproveOverrides => {
         const o: ApproveOverrides = {
@@ -85,7 +122,8 @@ function ContributionCard({ c }: { c: ContributionRecord }) {
             reviewer_notes: f.notes,
         };
         if (f.affiliation !== 'personal') {
-            if (f.createGroup) o.new_group = { name: f.groupName, kind: f.affiliation, nationality: f.nationality };
+            o.group_id = '';
+            if (group.mode === 'new') o.new_group = { name: f.groupName, kind: newKind, nationality: f.newNationality };
             else o.group_name = f.groupName;
         }
         return o;
@@ -159,13 +197,71 @@ function ContributionCard({ c }: { c: ContributionRecord }) {
                                 </SelectContent>
                             </Select>
                             {f.affiliation !== 'personal' && (
-                                <>
-                                    <Input value={f.groupName} onChange={(e) => set('groupName', e.target.value)} placeholder="團體名稱（對到同名既有團體）" disabled={!pending} className="h-8" />
-                                    <label className="inline-flex items-center gap-2 text-[12px]">
-                                        <Checkbox checked={f.createGroup} onCheckedChange={(v: boolean | 'indeterminate') => set('createGroup', v === true)} disabled={!pending} />
-                                        這是新團體（建立）
-                                    </label>
-                                </>
+                                <Input aria-label="團體名稱" value={f.groupName} onChange={(e) => set('groupName', e.target.value)} placeholder="團體名稱" disabled={!pending} className="h-8" />
+                            )}
+                            {p.group_url && (
+                                <div>
+                                    <Ext href={p.group_url}>團體連結：{p.group_url}</Ext>
+                                </div>
+                            )}
+                            {pending && f.affiliation !== 'personal' && groupList.status === 'error' && (
+                                <div className="space-y-1.5">
+                                    <p role="alert" className="text-[12px] text-amber-600">讀不到團體清單，請自己確認後選擇</p>
+                                    <RadioGroup
+                                        aria-label="既有團體或新團體"
+                                        value={f.chosenMode ?? ''}
+                                        onValueChange={(v: string) => set('chosenMode', v as 'existing' | 'new')}
+                                        className="flex gap-4"
+                                    >
+                                        {(['existing', 'new'] as const).map((m) => (
+                                            <label key={m} className="inline-flex cursor-pointer items-center gap-2 text-[12px]">
+                                                <RadioGroupItem value={m} />
+                                                {m === 'existing' ? '既有團體' : '新團體'}
+                                            </label>
+                                        ))}
+                                    </RadioGroup>
+                                </div>
+                            )}
+                            {groupList.status === 'ready' && (group.mode === 'existing' || group.mode === 'new') && (
+                                <span
+                                    className={`inline-block rounded-full px-2 py-0.5 text-[12px] ${group.mode === 'new' ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300' : 'bg-muted'}`}
+                                >
+                                    {group.mode === 'new' ? '新團體' : '既有團體'}
+                                </span>
+                            )}
+                            {group.similar.length > 0 && (
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                    <span className="text-[12px] text-muted-foreground">相近的既有團體：</span>
+                                    {group.similar.map((g) => (
+                                        <Button key={g.name} type="button" size="sm" variant="outline" onClick={() => set('groupName', g.name)} className="h-auto min-h-7 max-w-full whitespace-normal break-all py-0.5 text-[12px]">
+                                            {g.name}
+                                        </Button>
+                                    ))}
+                                </div>
+                            )}
+                            {group.mode === 'new' && (
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <Select value={newKind} onValueChange={(v: string) => set('newKind', v as NewGroupKind)}>
+                                        <SelectTrigger aria-label="團體類型" className="h-8 w-40">
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {Object.entries(NEW_GROUP_KINDS).map(([v, l]) => (
+                                                <SelectItem key={v} value={v}>團體類型：{l}</SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                    <Select value={f.newNationality} onValueChange={(v: string) => set('newNationality', v)}>
+                                        <SelectTrigger aria-label="團體地區" className="h-8 w-40">
+                                            <SelectValue placeholder="團體地區：未選擇" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {NATIONALITIES.map((n) => (
+                                                <SelectItem key={n} value={n}>團體地區：{n}</SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
                             )}
                         </div>
                     </Row>
@@ -196,12 +292,13 @@ function ContributionCard({ c }: { c: ContributionRecord }) {
             {pending ? (
                 <div className="mt-4 flex flex-wrap items-center gap-2">
                     <Input value={f.notes} onChange={(e) => set('notes', e.target.value)} placeholder="審核備註（選填）" className="h-8 max-w-xs" />
-                    <Button size="sm" disabled={busy || !f.name.trim()} onClick={() => approve.mutate({ id: c.id, overrides: overrides() }, { onSuccess: (r) => setResult(r.result) })} className="gap-1">
+                    <Button size="sm" disabled={busy || !f.name.trim() || !!blocked} aria-describedby={blocked ? blockedId : undefined} onClick={() => approve.mutate({ id: c.id, overrides: overrides() }, { onSuccess: (r) => setResult(r.result) })} className="gap-1">
                         {approve.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Check className="size-3.5" />}核准
                     </Button>
                     <Button size="sm" variant="outline" disabled={busy} onClick={() => reject.mutate({ id: c.id, notes: f.notes })} className="gap-1">
                         <X className="size-3.5" />駁回
                     </Button>
+                    {blocked && <p id={blockedId} className="w-full text-[12px] text-amber-600">{blocked}</p>}
                     {error && <p role="alert" className="w-full text-[13px] text-destructive">{formatSubmissionError(error)}</p>}
                 </div>
             ) : (
@@ -222,6 +319,7 @@ function ContributionCard({ c }: { c: ContributionRecord }) {
 export function ContributionsTab() {
     const [status, setStatus] = useState('pending');
     const query = useContributions(status);
+    const groupList = useGroups();
 
     return (
         <div className="space-y-4">
@@ -246,7 +344,7 @@ export function ContributionsTab() {
             ) : query.data?.length ? (
                 <div className="space-y-3">
                     {/* 週表投稿（使用者投稿／低信心自動解析）的欄位與核准函式都不同，另用一張卡片 */}
-                    {query.data.map((c) => (c.action === 'schedule' ? <ScheduleContributionCard key={c.id} c={c} /> : <ContributionCard key={c.id} c={c} />))}
+                    {query.data.map((c) => (c.action === 'schedule' ? <ScheduleContributionCard key={c.id} c={c} /> : <ContributionCard key={c.id} c={c} groupList={groupList} />))}
                 </div>
             ) : (
                 <p className="rounded-lg border border-dashed border-border px-4 py-10 text-center text-sm text-muted-foreground">沒有{STATUS_LABEL[status]}的投稿</p>

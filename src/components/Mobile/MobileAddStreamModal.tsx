@@ -66,15 +66,15 @@ export function MobileAddStreamModal({ open, onClose }: MobileAddStreamModalProp
                 {/* Content */}
                 <AppDialogBody className="px-4">
                     <DialogDescription className="text-[13px] leading-5">
-                        {t('mobile.add_stream.desc', '輸入 Twitch 或 YouTube 頻道網址、頻道名稱或影片 ID')}
+                        {t('mobile.add_stream.desc', '輸入 Twitch、YouTube 或 Kick 頻道網址、Twitch 頻道名稱或 YouTube 影片 ID')}
                     </DialogDescription>
 
                     <Input
                         type="url"
                         value={url}
                         onChange={(e) => { setUrl(e.target.value); setError(''); }}
-                        placeholder="twitch.tv/channel 或 youtube.com/watch?v=..."
-                        aria-label={t('mobile.add_stream.desc', '輸入 Twitch 或 YouTube 頻道網址、頻道名稱或影片 ID')}
+                        placeholder="twitch.tv/… · youtube.com/… · kick.com/…"
+                        aria-label={t('mobile.add_stream.desc', '輸入 Twitch、YouTube 或 Kick 頻道網址、Twitch 頻道名稱或 YouTube 影片 ID')}
                         className={cn(fieldClass, 'h-11')}
                         autoFocus
                         onKeyDown={(e) => e.key === 'Enter' && handleSubmit()}
@@ -104,6 +104,7 @@ export function MobileAddStreamModal({ open, onClose }: MobileAddStreamModalProp
                             <li className="font-mono">twitch.tv/channelname</li>
                             <li className="font-mono">youtube.com/watch?v=VIDEO_ID</li>
                             <li className="font-mono">youtube.com/@channelname/live</li>
+                            <li className="font-mono">kick.com/channelname</li>
                             <li>{t('mobile.add_stream.tips_direct', '直接輸入 Twitch 頻道名稱')}</li>
                         </ul>
                     </div>

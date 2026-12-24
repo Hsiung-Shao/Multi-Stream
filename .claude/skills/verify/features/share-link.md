@@ -1,6 +1,6 @@
 # 分享畫布連結
 
-使用者把目前畫布上的直播組成一條 `/canvas?streams=tw:<頻道>,yt:<影片ID>[&chat=1]` 連結分享出去；別人開啟連結時，畫布清掉原有直播、依序加入連結裡的直播，並把網址換回乾淨的畫布路徑。規格在 `openspec/specs/canvas-share-link/spec.md`（歸檔後是 `openspec/specs/canvas-share-link/spec.md`）。
+使用者把目前畫布上的直播組成一條 `/canvas?streams=tw:<頻道>,yt:<影片ID>,ki:<Kick 頻道>[&chat=1]` 連結分享出去；別人開啟連結時，畫布清掉原有直播、依序加入連結裡的直播，並把網址換回乾淨的畫布路徑。規格在 `openspec/specs/canvas-share-link/spec.md`（歸檔後是 `openspec/specs/canvas-share-link/spec.md`）。
 
 ## Sub-features
 
@@ -23,7 +23,7 @@ Preconditions:
 - 基準狀態（空的 `localStorage`、空畫布）。
 - 需要剪貼簿的 journey 在定義裡宣告 `clipboard: 'allow'`（或 `'deny'`），由 harness 設定該分頁的權限，不用手動處理。
 
-- **整組跑。** `node .claude/skills/verify/verify.mjs run share-link-open share-link-clean-url-zh share-link-clean-url-en share-link-replaces-existing share-link-tolerance share-link-over-limit share-link-no-valid-items share-link-button share-link-lowercase share-link-empty-canvas share-link-clipboard-denied share-link-no-lang-prefix share-link-recipient-language share-link-recipient-language-en`。全過時最後一行是 `VERIFY PASS（14/14）`；目前 14 條全過（23 個 Scenario 都有對應的步驟，見下表）。繁中與 `--lang=en` 各跑一次；`share-link-clean-url-zh`／`-en` 自己固定語言，不受 `--lang` 影響。
+- **整組跑。** `node .claude/skills/verify/verify.mjs run share-link-open share-link-clean-url-zh share-link-clean-url-en share-link-replaces-existing share-link-tolerance share-link-over-limit share-link-no-valid-items share-link-button share-link-lowercase share-link-empty-canvas share-link-clipboard-denied share-link-no-lang-prefix share-link-recipient-language share-link-recipient-language-en share-link-kick`。全過時最後一行是 `VERIFY PASS（15/15）`；目前 15 條全過（28 個 Scenario 都有對應的步驟，見下表）。繁中與 `--lang=en` 各跑一次；`share-link-clean-url-zh`／`-en` 自己固定語言，不受 `--lang` 影響。
 - **哪裡壞了會看到什麼。** 步驟失敗印 `✗ 預期不成立：[Scenario: …] …`（或 `✗ 動作失敗：…`），最後一行 `VERIFY FAIL（…）`，結束碼 1，`report.json` 照寫。分享按鈕在剪貼簿寫入壞掉時會多跳一個 `window.prompt`：沒走 `actTakingPrompt` 的步驟會看到 `預期外的 JS 對話框（prompt）：「…」，預填「…」`，harness 已幫你關掉它，不會卡住。
 - **看連結實際長怎樣。** `node .claude/skills/verify/verify.mjs probe "canvas?streams=yt:dQw4w9WgXcQ,tw:demo_channel&chat=1" --wait=6000`。`probe` 的路由可以帶查詢參數，不要帶開頭斜線。
 - **觀察「哪些台被放上畫布」。** Twitch 播放器是 `src` 含 `player.twitch.tv/?channel=<頻道>` 的 iframe，聊天室是 `src` 含 `/embed/<頻道>/chat` 的 iframe；YouTube 播放器沒有 iframe（`iframe_api` 被擋），只能看 `src` 含 `youtube.com/live_chat?v=<影片ID>` 的聊天室 iframe。
@@ -34,7 +34,7 @@ Preconditions:
 
 ### Scenario → journey
 
-journey 的每個 `expect`／`check` 步驟說明文字都以 `[Scenario: <名稱>]` 開頭，可以直接搜尋。23 個 Scenario 與 spec 一一對應（前 19 列之外，20～23 是 refine-canvas-share-link 加的）：
+journey 的每個 `expect`／`check` 步驟說明文字都以 `[Scenario: <名稱>]` 開頭，可以直接搜尋。28 個 Scenario 與 spec 一一對應（20～23 是 refine-canvas-share-link 加的，24～28 是 add-kick-watch 加的）：
 
 | # | Requirement | Scenario | journey id | 判定的步驟 |
 |---|---|---|---|---|
@@ -61,6 +61,11 @@ journey 的每個 `expect`／`check` 步驟說明文字都以 `[Scenario: <名�
 | 21 | 分享按鈕把目前畫布組成連結並複製 | 繁中介面複製的連結不帶語言前綴 | `share-link-no-lang-prefix`（固定繁中） | 在 `/zh-TW/canvas` 按分享，剪貼簿 = `<base>/canvas?streams=tw:demo_channel&chat=1` |
 | 22 | 分享連結跟著收件人的語言 | 偏好繁中的收件人開啟連結 | `share-link-recipient-language` | `localStorage.i18nextLng=zh-TW`、瀏覽器語言 `en-US` 開無前綴連結：播放器出現、路徑變 `/zh-TW/canvas`、`<html lang>` 是 `zh-TW` |
 | 23 | | 偏好英文的收件人開啟連結 | `share-link-recipient-language-en` | 偏好 `en`、瀏覽器語言 `zh-TW`：路徑維持 `/canvas`、`<html lang>` 是 `en` |
+| 24 | 開啟分享連結會把連結裡的直播放上畫布 | 連結含 Kick 頻道 | `share-link-kick` | `demo_kick` 的 Kick 播放器與 `demo_channel` 的 Twitch 播放器 |
+| 25 | | Kick 頻道帶 chat=1 | `share-link-kick` | 播放器與 `kick.com/popout/demo_kick/chat` |
+| 26 | 分享連結的清單容錯 | 大小寫不同的 Kick 頻道只出現一次 | `share-link-kick` | 只有一個 Kick 播放器 |
+| 27 | | 同名的 Twitch 與 Kick 頻道是不同的兩台 | `share-link-kick` | 兩個平台各一個 `demo_channel` 播放器 |
+| 28 | 分享按鈕把目前畫布組成連結並複製 | 畫布上有 Kick 直播時複製連結 | `share-link-kick` | 剪貼簿 = `<base>/canvas?streams=ki:demo_kick&chat=1`、success toast |
 
 第 17 個 Scenario 用的是第 15 個（有直播與聊天室時複製連結）複製到的連結。
 

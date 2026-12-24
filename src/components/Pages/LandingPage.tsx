@@ -215,6 +215,18 @@ export function LandingPage() {
                                 </div>
                                 <span className="text-xl text-[#FF0000]">{t('landing.platforms.youtube')}</span>
                             </div>
+
+                            <div className="text-4xl text-muted-foreground/30 font-light">+</div>
+
+                            {/* Kick：亮綠在淺色底看不清楚，淺色主題用深一階的綠 */}
+                            <div className="flex flex-col items-center gap-4 group text-[#1f7a06] dark:text-[#53FC18]">
+                                <div className="p-6 rounded-2xl bg-[#53FC18]/10 border border-[#53FC18]/20 flex items-center justify-center shadow-lg shadow-green-900/10 group-hover:scale-110 transition-transform duration-300">
+                                    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="w-16 h-16">
+                                        <path d="M1.333 0h8v5.333H12V2.667h2.667V0h8v8H20v2.667h-2.667v2.666H20V16h2.667v8h-8v-2.667H12v-2.666H9.333V24h-8Z" />
+                                    </svg>
+                                </div>
+                                <span className="text-xl">{t('landing.platforms.kick')}</span>
+                            </div>
                         </div>
                         <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
                             {t('landing.platforms.desc')}

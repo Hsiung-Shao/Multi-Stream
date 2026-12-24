@@ -1,6 +1,7 @@
 const stream = {
     'url_empty': 'URL cannot be empty',
-    'unsupported_platform': 'Unsupported platform. Currently supports Twitch and YouTube',
+    'unsupported_platform': 'Unsupported platform. Currently supports Twitch, YouTube and Kick',
+    'kick_unsupported_url': 'Only live channel URLs are supported for Kick (e.g. kick.com/channel). VODs, clips and site pages cannot be added',
     'url_invalid_format': 'Invalid URL format',
     'twitch_id_invalid': 'Invalid Twitch Channel ID',
     'twitch_parse_error': 'Unable to parse Twitch URL',

@@ -93,10 +93,11 @@ export function remove(env, table, filter) {
  * @param {Object} env
  * @param {string} fn - 函式名稱
  * @param {Object} args - 具名參數
+ * @param {{ signal?: AbortSignal }} [opts]
  * @returns {Promise<{ ok, status, data, error }>}
  */
-export function rpc(env, fn, args = {}) {
-    return sbFetch(env, `rpc/${fn}`, { method: 'POST', body: args });
+export function rpc(env, fn, args = {}, opts = {}) {
+    return sbFetch(env, `rpc/${fn}`, { method: 'POST', body: args, signal: opts.signal });
 }
 
 /**

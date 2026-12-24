@@ -10,21 +10,25 @@
 
 import { createContext, useContext } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Check, ExternalLink, Flag, Heart, Loader2, Music2 } from 'lucide-react';
+import { Check, ExternalLink, Flag, Heart, ListPlus, Loader2, Music2 } from 'lucide-react';
 import { cn } from '../../components/ui/utils';
 import { RouteLink } from '../../components/Navigation/RouteLink';
 import { schedulePersonPage } from '../../config/schedulePerson';
 import { PAGE_PATHS } from '../../config/routes';
 import { urlLangOf, withLang } from '../../../functions/lib/locale.js';
 import { formatClock, formatRelative } from './formatTime';
-import { streamKey, type ScheduleChannel, type ScheduleStream } from './types';
-import { thumbnailUrl, watchUrl } from './streamLinks';
+import { streamKey, type ScheduleChannel, type SchedulePlatform, type ScheduleStream } from './types';
+import { asPlatform, isPlatformUndecided, platformOptions, thumbnailUrl, watchUrl } from './streamLinks';
+import { PlatformMenu, PlatformTbdTag } from './PlatformChoice';
 import { useReportDialog } from '../report/ReportDialogProvider';
 import { serializeSongShare } from '../songs/lib/songShareLink';
+import { songSubmitHref } from '../songs/lib/submitLink';
+import type { TimelineStatus } from '../songs/lib/timelineStatus';
 
 /** 卡片上的動作：由 ScheduleBoard／個人頁提供（useWatchOnCanvas＋useFavoriteChannel） */
 export interface ScheduleCardActions {
-    watch: (stream: ScheduleStream, channel: ScheduleChannel | undefined) => void;
+    /** platform：平台未定且觀眾剛從選單選了平台 */
+    watch: (stream: ScheduleStream, channel: ScheduleChannel | undefined, platform?: SchedulePlatform) => void;
     /** 正在加入畫布的那一場（streamKey），顯示讀取中並擋連點 */
     busyKey: string | null;
     isFavorite: (channel: ScheduleChannel | undefined) => boolean;
@@ -44,17 +48,34 @@ interface SelectableProps {
     channel: ScheduleChannel | undefined;
     now: number;
     selected: boolean;
-    onToggle: (stream: ScheduleStream) => void;
+    onToggle: (stream: ScheduleStream, platform?: SchedulePlatform) => void;
     /** 名字是否連到個人週表頁（個人頁本身關掉） */
     personLinks?: boolean;
-    /** 這場（YouTube）有歌回時間軸時的歌曲 code（上層用 buildVideoIndex 查出）；有值就顯示歌單徽章 */
-    songs?: { codes: string[] } | null;
+    /** 這場的時間軸狀態（上層用 timelineOf 算出）：已有歌單顯示「歌單」，可以補顯示「補時間軸」 */
+    songs?: TimelineStatus;
 }
 
-/** 歌單徽章：連到 /songs?list=…（整頁導覽，由 App 啟動時讀分享參數載入佇列）；只給 YouTube 場次 */
-function SongsBadge({ stream, songs }: { stream: ScheduleStream; songs?: { codes: string[] } | null }) {
+const songsBadgeClass = 'relative z-10 inline-flex h-6 shrink-0 items-center gap-1 rounded-full border px-2 text-[11px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+
+/** 歌單徽章：連到 /songs?list=…（整頁導覽，由 App 啟動時讀分享參數載入佇列）；沒有時間軸的歌回改連投稿頁。只給 YouTube 場次 */
+function SongsBadge({ stream, songs, compact = false }: { stream: ScheduleStream; songs?: TimelineStatus; /** 「補時間軸」只留圖示：週表的窄列還要放名字與團名 */ compact?: boolean }) {
     const { t, i18n } = useTranslation('schedule');
     if (!songs || stream.platform !== 'youtube') return null;
+    if (songs === 'missing') {
+        return (
+            <a
+                href={songSubmitHref(i18n.language, stream.external_id)}
+                rel="nofollow"
+                onClick={(e) => e.stopPropagation()}
+                title={t('addTimelineTitle')}
+                className={cn(songsBadgeClass, 'border-dashed border-foreground/30 text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground')}
+            >
+                <ListPlus size={11} aria-hidden="true" />
+                {/* 手機的列放不下文字，只留圖示 */}
+                <span className={compact ? 'sr-only' : 'max-sm:sr-only'}>{t('addTimeline')}</span>
+            </a>
+        );
+    }
     const list = serializeSongShare(songs.codes);
     if (!list) return null;
     return (
@@ -63,10 +84,7 @@ function SongsBadge({ stream, songs }: { stream: ScheduleStream; songs?: { codes
             rel="nofollow" // 帶參數的動作連結：不讓搜尋引擎當成另一個網址去檢索
             onClick={(e) => e.stopPropagation()}
             title={t('songsBadgeTitle', { count: songs.codes.length })}
-            className={cn(
-                'relative z-10 inline-flex h-6 shrink-0 items-center gap-1 rounded-full border border-violet-500/30 bg-violet-500/10 px-2 text-[11px] font-medium text-violet-700 dark:text-violet-300',
-                'hover:bg-violet-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-            )}
+            className={cn(songsBadgeClass, 'border-violet-500/30 bg-violet-500/10 text-violet-700 hover:bg-violet-500/20 dark:text-violet-300')}
         >
             <Music2 size={11} aria-hidden="true" />
             {t('songsBadge')}
@@ -168,7 +186,7 @@ const PLATFORM_DOT: Record<string, string> = {
     twitch: 'bg-[#a970ff]',
 };
 
-function Avatar({ channel, size, platform }: { channel: ScheduleChannel | undefined; size: 'sm' | 'md'; platform: string }) {
+function Avatar({ channel, size, platform }: { channel: ScheduleChannel | undefined; size: 'sm' | 'md'; platform: string | null }) {
     const box = size === 'sm' ? 'size-7' : 'size-10';
     return (
         <span className={cn('relative shrink-0', box)}>
@@ -178,23 +196,25 @@ function Avatar({ channel, size, platform }: { channel: ScheduleChannel | undefi
                 <span className={cn('block rounded-full bg-muted', box)} aria-hidden="true" />
             )}
             {/* 平台小圓點：顏色之外，旁邊的文字標籤也寫了平台（不只靠顏色） */}
-            <span className={cn('absolute -bottom-0.5 -right-0.5 size-3 rounded-full ring-2 ring-background', PLATFORM_DOT[platform])} aria-hidden="true" />
+            {platform && <span className={cn('absolute -bottom-0.5 -right-0.5 size-3 rounded-full ring-2 ring-background', PLATFORM_DOT[platform])} data-platform-dot aria-hidden="true" />}
         </span>
     );
 }
 
 /** 原生 checkbox 外觀的選取鈕：大點擊區、鍵盤可操作 */
-function SelectToggle({ selected, label, onToggle, className, overlay = false }: { selected: boolean; label: string; onToggle: () => void; className?: string; overlay?: boolean }) {
+function SelectToggle({ selected, label, onToggle, className, overlay = false, onClick, ...rest }: Omit<React.ComponentProps<'button'>, 'onToggle'> & { selected: boolean; label: string; onToggle?: () => void; overlay?: boolean }) {
     return (
         <button
+            {...rest}
             type="button"
             role="checkbox"
             aria-checked={selected}
             aria-label={label}
             onClick={(e) => {
+                onClick?.(e);
                 e.preventDefault();
                 e.stopPropagation();
-                onToggle();
+                onToggle?.();
             }}
             className={cn(
                 'grid size-6 shrink-0 place-items-center rounded-md border transition-[background-color,border-color,transform] duration-150 ease-out active:scale-90',
@@ -264,6 +284,28 @@ function OriginalLink({ href, platformLabel, className }: { href: string | null;
         >
             <ExternalLink size={14} aria-hidden="true" />
         </a>
+    );
+}
+
+/** 「開原平台」但平台未定且兩個都有：同樣的小圖示，點開選單選哪個頻道 */
+function OriginalChoice({ stream, channel, options, className }: { stream: ScheduleStream; channel: ScheduleChannel | undefined; options: SchedulePlatform[]; className?: string }) {
+    const { t } = useTranslation('schedule');
+    const label = t('card.openOriginalChoose');
+    return (
+        <PlatformMenu options={options} hrefFor={(p) => watchUrl(asPlatform(stream, p), channel)} align="end">
+            <button
+                type="button"
+                aria-label={label}
+                title={label}
+                className={cn(
+                    'relative z-10 grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors duration-150',
+                    'hover:bg-foreground/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                    className,
+                )}
+            >
+                <ExternalLink size={14} aria-hidden="true" />
+            </button>
+        </PlatformMenu>
     );
 }
 
@@ -377,13 +419,15 @@ function RowMain({ stream, channel, className, rounded, children }: { stream: Sc
     const actions = useCardActions();
     const href = watchUrl(stream, channel);
     const name = channel?.name ?? stream.vtuber_id;
+    const options = platformOptions(stream, channel);
+    const choose = options.length > 1;
     // 已結束的場次一律連 VOD（新分頁），不進畫布：畫布是看直播用的，歷史紀錄點下去要到對應影片
-    if (actions && stream.status !== 'ended') {
-        const busy = actions.busyKey === streamKey(stream);
-        return (
+    if ((actions || choose) && stream.status !== 'ended') {
+        const busy = actions?.busyKey === streamKey(stream);
+        const button = (
             <button
                 type="button"
-                onClick={() => actions.watch(stream, channel)}
+                onClick={choose ? undefined : () => actions?.watch(stream, channel)}
                 aria-busy={busy}
                 title={stream.title}
                 className={cn('min-w-0 text-left', className, stretchClasses(rounded))}
@@ -392,6 +436,17 @@ function RowMain({ stream, channel, className, rounded, children }: { stream: Sc
                 {/* sr-only 沒有 top/left 時會落在長標題後面的 static position，撐出橫向捲軸；釘到定位祖先左上角（button 不能設 relative，否則 after:inset-0 整列點擊範圍會縮回 button） */}
                 <span className="sr-only left-0 top-0"> · {t('card.watch', { name })}</span>
             </button>
+        );
+        if (!choose) return button;
+        // 平台未定且兩個都有：整列按鈕先開選單，選了才加入畫布（沒有 actions 時選項直接是原平台連結）
+        return (
+            <PlatformMenu
+                options={options}
+                onChoose={actions ? (p) => actions.watch(stream, channel, p) : undefined}
+                hrefFor={actions ? undefined : (p) => watchUrl(asPlatform(stream, p), channel)}
+            >
+                {button}
+            </PlatformMenu>
         );
     }
     return (
@@ -407,7 +462,12 @@ export function SlotRow({ stream, channel, selected, onToggle, personLinks = tru
     const locale = i18n.language || 'zh-TW';
     const name = channel?.name ?? stream.vtuber_id;
     const href = watchUrl(stream, channel);
-    const platformLabel = t(stream.platform === 'youtube' ? 'platform.youtube' : 'platform.twitch');
+    const undecided = isPlatformUndecided(stream);
+    const options = platformOptions(stream, channel);
+    const choose = options.length > 1;
+    // 未定但只有一個頻道時，原平台連結就指那個頻道
+    const linkPlatform = undecided ? options[0] ?? stream.platform : stream.platform;
+    const platformLabel = t(linkPlatform === 'youtube' ? 'platform.youtube' : 'platform.twitch');
     const busy = actions?.busyKey === streamKey(stream);
 
     return (
@@ -417,8 +477,14 @@ export function SlotRow({ stream, channel, selected, onToggle, personLinks = tru
                 selected ? 'bg-primary/12 ring-1 ring-primary/60' : 'hover:bg-foreground/[0.04]',
             )}
         >
-            <SelectToggle selected={selected} label={t('card.select', { name })} onToggle={() => onToggle(stream)} className="relative z-10" />
-            <Avatar channel={channel} size="md" platform={stream.platform} />
+            {choose && !selected ? (
+                <PlatformMenu options={options} onChoose={(p) => onToggle(stream, p)}>
+                    <SelectToggle selected={false} label={t('card.select', { name })} className="relative z-10" />
+                </PlatformMenu>
+            ) : (
+                <SelectToggle selected={selected} label={t('card.select', { name })} onToggle={() => onToggle(stream)} className="relative z-10" />
+            )}
+            <Avatar channel={channel} size="md" platform={undecided ? null : stream.platform} />
             {/* 時間未定場次的 scheduled_start 只是存放用的當天 00:00，不能顯示成時刻 */}
             {stream.time_tbd ? (
                 <span className="w-12 shrink-0 text-xs font-semibold leading-tight text-muted-foreground">{t('card.timeTbd')}</span>
@@ -437,6 +503,8 @@ export function SlotRow({ stream, channel, selected, onToggle, personLinks = tru
                         <RowMain stream={stream} channel={channel} rounded="rounded-xl" className="block w-full truncate text-[13px] text-muted-foreground">
                             {/* 手機名字列放不下團名：改放在標題前面 */}
                             <GroupPrefix channel={channel} />
+                            {/* 放在標題行：手機的名字列放不下。375px 的欄寬塞不下英文標籤＋標題，手機上自成一行、可換行 */}
+                            {undecided && <PlatformTbdTag className="block w-fit max-w-full whitespace-normal leading-tight sm:mr-1.5 sm:inline-block sm:leading-[18px]" />}
                             {displayTitle(stream, t('card.untitled'))}
                         </RowMain>
                     </>
@@ -450,7 +518,7 @@ export function SlotRow({ stream, channel, selected, onToggle, personLinks = tru
                             <StreamBadges stream={stream} />
                         </span>
                         <span className="block truncate text-[13px] text-muted-foreground">
-                            {platformLabel}
+                            {undecided ? <PlatformTbdTag /> : platformLabel}
                             {stream.category && stream.title ? ` · ${stream.category}` : ''}
                         </span>
                     </>
@@ -462,7 +530,11 @@ export function SlotRow({ stream, channel, selected, onToggle, personLinks = tru
                 <span className="flex shrink-0 items-center">
                     {personLinks && <FavoriteButton channel={channel} size="sm" />}
                     {/* 手機列寬有限，原平台圖示收起（直播中卡片與個人頁頭部仍有） */}
-                    <OriginalLink href={href} platformLabel={platformLabel} className="hidden sm:grid" />
+                    {choose ? (
+                        <OriginalChoice stream={stream} channel={channel} options={options} className="hidden sm:grid" />
+                    ) : (
+                        <OriginalLink href={href} platformLabel={platformLabel} className="hidden sm:grid" />
+                    )}
                     <ReportStreamButton stream={stream} name={name} className="hidden sm:grid" />
                 </span>
             )}
@@ -484,7 +556,8 @@ export function RecentRow({ stream, channel, now, personLinks = true, songs }: O
                 {personLinks && (
                     <>
                         <PersonName channel={channel} name={name} personLinks className="max-w-[45%] shrink-0 truncate font-medium text-foreground" />
-                        <GroupTag channel={channel} className="max-w-[30%] shrink-0" />
+                        {/* 有徽章的列放不下團名：名字與標題優先 */}
+                        {!songs && <GroupTag channel={channel} className="max-w-[30%] shrink-0" />}
                         <span className="shrink-0 text-muted-foreground" aria-hidden="true">·</span>
                     </>
                 )}
@@ -495,7 +568,7 @@ export function RecentRow({ stream, channel, now, personLinks = true, songs }: O
             {stream.vod_status === 'missing' && (
                 <span className="shrink-0 rounded border border-border px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground" title={t('card.vodUnavailableHint')}>{t('card.vodUnavailable')}</span>
             )}
-            <SongsBadge stream={stream} songs={songs} />
+            <SongsBadge stream={stream} songs={songs} compact={personLinks} />
             <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{formatRelative(stream.actual_end, now, locale)}</span>
             {actions && (
                 <span className="flex shrink-0 items-center">

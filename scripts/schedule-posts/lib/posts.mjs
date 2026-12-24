@@ -127,10 +127,42 @@ export function relativeToDate(text, now) {
   return null;
 }
 
+const DATE_RANGE_RES = [
+  /(?<!\d)(\d{1,2})[/.月](\d{1,2})日?\s*(?:\([^)]{1,4}\))?\s*[-~〜–—至到]\s*(?:20\d\d[/.])?(\d{1,2})[/.月](\d{1,2})(?!\d)/g,
+  /(?<!\d)(\d{2})(\d{2})\s*[-~〜–—]\s*(\d{2})(\d{2})(?!\d)/g,
+];
+/** 最後一天的深夜場會跨到隔天清晨 */
+const LAST_NIGHT_MS = 6 * 3600e3;
+
+/**
+ * 貼文文字寫的日期範圍（「12/14-12/20」「1214-1220」）是否都已經結束：這種週表讀了也沒有場次可上架。
+ * 發文時已經過了結束日的不算：多半是沿用上週的文字忘了改（2026-12-21 熙歌寫成 12/14~12/20），要看圖才知道。
+ */
+export function weekEnded(text, postAt, now) {
+  const t = String(text ?? '').normalize('NFKC');
+  const ends = [];
+  for (const re of DATE_RANGE_RES) {
+    for (const m of t.matchAll(re)) {
+      const [m1, d1, m2, d2] = m.slice(1).map(Number);
+      if (m1 < 1 || m1 > 12 || m2 < 1 || m2 > 12 || d1 < 1 || d1 > 31 || d2 < 1 || d2 > 31) continue;
+      // 沒寫年份：取離發文最近的那一年
+      const year = new Date(postAt).getUTCFullYear();
+      const start = [year - 1, year, year + 1].map((y) => Date.UTC(y, m1 - 1, d1, -8)).sort((a, b) => Math.abs(a - postAt) - Math.abs(b - postAt))[0];
+      const startYear = new Date(start + 8 * 3600e3).getUTCFullYear();
+      const end = Date.UTC(m2 < m1 ? startYear + 1 : startYear, m2 - 1, d2 + 1, -8);
+      if (end <= start || end - start > 31 * 86400e3) continue;
+      ends.push(end);
+    }
+  }
+  if (!ends.length) return false;
+  const last = Math.max(...ends);
+  return postAt < last && now >= last + LAST_NIGHT_MS;
+}
+
 /** 要送模型的貼文：有圖、發文不超過 maxAgeDays、文字含週表關鍵字 */
 export function isScheduleCandidate(post, now, { maxAgeDays }) {
   if (!post.images?.length) return false;
   const at = relativeToDate(post.publishedText, now);
   if (at === null || now - at > maxAgeDays * 86400e3) return false;
-  return SCHEDULE_KEYWORD_RE.test(post.text ?? '');
+  return SCHEDULE_KEYWORD_RE.test(post.text ?? '') && !weekEnded(post.text, at, now);
 }

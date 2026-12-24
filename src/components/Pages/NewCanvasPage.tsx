@@ -5,13 +5,13 @@
 
 import { useEffect, useCallback, useMemo } from 'react';
 import { DynamicIsland } from '../Navigation/DynamicIsland';
-import { DynamicIslandEdgeDock } from '../Navigation/DynamicIslandEdgeDock';
-import { RoomShell } from '../Navigation/RoomShell';
+import { DynamicIslandEdgeDock, EDGE_DOCK_SIZE } from '../Navigation/DynamicIslandEdgeDock';
+import { RoomShell, ROOM_HANDLE_HEIGHT } from '../Navigation/RoomShell';
 import { RoomPrompt } from '../Canvas/RoomPrompt';
 import { SimpleCanvas, CanvasWindow, WindowRenderProps } from '../Canvas';
 import { limitsOf } from '../Canvas/SimpleCanvas';
 import { CanvasTour } from '../Canvas/CanvasTour';
-import { ChatCollapsedTab } from '../Canvas/ChatCollapsedTab';
+import { ChatCollapsedTab, COLLAPSED_TAB_WIDTH } from '../Canvas/ChatCollapsedTab';
 import { isCollapsedChat, chatsCollapsed } from '../../utils/canvasItemOps';
 import { resolveChainFill } from '../Canvas/pushResize';
 import { GRID_COLS } from '../Canvas/gridConfig';
@@ -22,6 +22,21 @@ import { CanvasEmptyState } from '../Canvas/CanvasEmptyState';
 import { useTranslation } from 'react-i18next';
 import { SEO } from '../SEO';
 import { SEO_CANVAS } from '../../seo/defaults';
+
+/** 平常就看得到的把手會壓在播放器上；Kick 播放器不准被遮，畫布上有 Kick 時讓出它們佔的那一條（像素） */
+function useKickCanvasInset(hasKick: boolean, chatCollapsed: boolean) {
+    const islandStyle = useUIStore(s => s.islandStyle);
+    const side = useUIStore(s => s.islandEdgeSide);
+    const size = useUIStore(s => s.islandEdgeSize);
+    if (!hasKick) return { left: 0, right: 0, bottom: 0 };
+    const dock = islandStyle === 'edgeDock' ? EDGE_DOCK_SIZE[size].w : 0;
+    const collapsedTab = chatCollapsed ? COLLAPSED_TAB_WIDTH : 0;
+    return {
+        left: side === 'left' ? dock : 0,
+        right: Math.max(side === 'right' ? dock : 0, collapsedTab),
+        bottom: islandStyle === 'room' ? ROOM_HANDLE_HEIGHT : 0,
+    };
+}
 
 export const NewCanvasPage = () => {
     const { t } = useTranslation();
@@ -136,11 +151,21 @@ export const NewCanvasPage = () => {
         />
     ), []);
 
+    const hasKick = useStreamStore(s => s.streams.some(x => x.platform === 'kick'));
+    const inset = useKickCanvasInset(hasKick, showCollapsedTab);
+
     return (
         <div className="w-full h-screen bg-black overflow-hidden relative">
             <SEO title={tx('seo:canvas.title')} description={tx('seo:canvas.description')} path={SEO_CANVAS.path} />
             {/* Canvas Layer */}
-            <div className="absolute inset-0 z-0">
+            <div className="absolute top-0 z-0" style={{
+                left: inset.left,
+                right: inset.right,
+                bottom: inset.bottom,
+                '--canvas-inset-left': `${inset.left}px`,
+                '--canvas-inset-x': `${inset.left + inset.right}px`,
+                '--canvas-inset-y': `${inset.bottom}px`,
+            } as React.CSSProperties}>
                 {windows.length === 0 && <CanvasEmptyState />}
                 <SimpleCanvas
                     windows={windows}
@@ -148,6 +173,8 @@ export const NewCanvasPage = () => {
                     onWindowRemove={handleWindowRemove}
                     renderContent={renderContent}
                     onChatColumnResize={setChatColumnWidth}
+                    insetX={inset.left + inset.right}
+                    insetY={inset.bottom}
                 />
             </div>
 
