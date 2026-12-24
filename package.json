@@ -65,7 +65,7 @@
             "@vitejs/plugin-react-swc": "^4.3.3",
             "autoprefixer": "^10.4.20",
             "fake-indexeddb": "^6.2.5",
-            "happy-dom": "^20.0.11",
+            "happy-dom": "^21.0.4",
             "jsdom": "^27.4.0",
             "postcss": "^8.4.47",
             "shadcn": "^3.6.2",
