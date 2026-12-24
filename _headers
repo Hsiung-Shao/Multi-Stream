@@ -49,6 +49,8 @@
 
 # Vite 產出的 hashed 資產（build/assets 只有 [name]-[hash].js/.css/.woff2，內容永不變動）
 # 與下方 /*.png 等圖片規則沒有路徑交集，不會發生 Cache-Control 合併
+# 這條規則只看路徑、不看檔案在不在。缺檔不會被存一年，靠的是 public/assets/404.html：
+# 有它 Pages 才回 404，而 Pages 會把 404 的 Cache-Control 一律改成 no-store（2026-12-24 用 wrangler 實測）
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 
