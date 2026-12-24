@@ -75,6 +75,11 @@
             "vite": "^8.4.2",
             "vitest": "^4.0.16"
       },
+      "overrides": {
+            "@ts-morph/common": {
+                  "minimatch": "^11.0.8"
+            }
+      },
       "scripts": {
             "predev": "node scripts/detect-legacy-scripts.js",
             "dev": "vite",
