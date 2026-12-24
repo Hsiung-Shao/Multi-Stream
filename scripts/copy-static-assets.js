@@ -105,3 +105,9 @@ if (!fs.existsSync(iconPath)) {
   process.exit(1);
 }
 
+// 少了它，Pages 對 /assets/ 缺檔會回 200＋首頁 HTML 並快取一年（說明見 public/assets/404.html）
+if (!fs.existsSync(path.resolve(buildDir, 'assets/404.html'))) {
+  console.error('❌ build/assets/404.html 不存在');
+  process.exit(1);
+}
+
