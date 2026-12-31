@@ -10,6 +10,7 @@ import { formatClock } from '../schedule/formatTime';
 import { thumbnailUrl } from '../schedule/streamLinks';
 import { streamKey, type ScheduleSnapshot } from '../schedule/types';
 import { buildNyeEntries, NYE_CATEGORIES, type NyeCategory, type NyeEntry } from './newYear2027';
+import { currentIndex, lineupOf } from './newYear2027Lineup';
 
 const TICK_MS = 60_000;
 /** 每類先顯示幾張（桌機兩排、手機兩排），其餘按「顯示全部」 */
@@ -60,6 +61,7 @@ export function NewYearPanel({ snapshot }: { snapshot: ScheduleSnapshot | undefi
                 {shown.map((e, i) => (
                     <li key={streamKey(e.stream)} className={cn('min-w-0', !expanded && i >= INITIAL_MOBILE && 'max-sm:hidden')}>
                         <NyeCard entry={e} lang={lang} busy={busyKey === streamKey(e.stream)} onOpen={() => void watch(e.stream, e.channel)} />
+                        <Lineup videoId={e.stream.external_id} now={now} lang={lang} />
                     </li>
                 ))}
             </ul>
@@ -69,6 +71,31 @@ export function NewYearPanel({ snapshot }: { snapshot: ScheduleSnapshot | undefi
                 </Button>
             )}
         </section>
+    );
+}
+
+/** 節目表：有表定時間就在卡片下寫現在輪到誰，點開看全部 */
+function Lineup({ videoId, now, lang }: { videoId: string; now: number; lang: string }) {
+    const { t } = useTranslation('schedule');
+    const items = lineupOf(videoId);
+    if (items.length === 0) return null;
+    const current = currentIndex(items, now);
+    return (
+        <details className="mt-1 text-xs">
+            <summary className="cursor-pointer rounded text-amber-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-amber-300">
+                {current >= 0 ? t('nye.nowPlaying', { name: items[current].name }) : t('nye.lineup')}
+            </summary>
+            <ol className="mt-1.5 space-y-1 text-muted-foreground">
+                {items.map((item, i) => (
+                    <li key={i} aria-current={i === current ? 'true' : undefined}
+                        className={cn('flex gap-2 break-words', i === current && 'font-semibold text-foreground', i < current && 'opacity-60')}>
+                        <span className="w-9 shrink-0 tabular-nums">{item.start ? formatClock(item.start, lang) : '・'}</span>
+                        <span className="min-w-0">{item.name}</span>
+                    </li>
+                ))}
+            </ol>
+            <p className="mt-1.5 text-[11px] text-muted-foreground">{t('nye.lineupNote')}</p>
+        </details>
     );
 }
 

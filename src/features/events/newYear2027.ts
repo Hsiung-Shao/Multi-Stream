@@ -54,7 +54,7 @@ const ROWS: Record<Exclude<NyeCategory, 'vtuber'>, readonly Row[]> = {
         ['K40ILwr9-yk', '31 18:23', '1 00:30', '嘉義+1', '嘉義市跨年晚會', 'Chiayi City New Year concert'],
         ['ZedaDD-tmMY', '31 18:47', '1 00:30', '宜蘭市公所', '宜蘭市跨年晚會', 'Yilan City New Year concert'],
         ['nKZtpu-kq9U', '31 18:55', '1 00:30', '東森新聞', '花蓮跨年演唱會', 'Hualien New Year concert'],
-        ['tE_Ggfhwon0', '31 17:25', '1 01:00', '臺東縣政府', '台東跨年晚會', 'Taitung New Year concert'],
+        ['tE_Ggfhwon0', '31 17:25', '1 01:15', '臺東縣政府', '台東跨年晚會', 'Taitung New Year concert'],
         ['reytmFj6WWA', '31 21:00', '1 01:00', '三立新聞網', '台中麗寶跨年演唱會', 'Taichung Lihpao concert'],
         ['_7i8vI_mVuI', '31 16:00', '1 01:00', '民視新聞網', '全台跨年連線', 'Taiwan-wide countdown coverage'],
         ['o6DfLL0G7I0', '31 17:00', '1 01:00', 'TVBS NEWS', '全台跨年連線', 'Taiwan-wide countdown coverage'],
