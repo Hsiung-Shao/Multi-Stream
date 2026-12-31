@@ -356,6 +356,7 @@ const common = {
   'empty_state.home_favorites_live': '방송 중인 즐겨찾기',
   'empty_state.home_recommended': '좋아할 만한 라이브 채널',
   'empty_state.home_live_now': '스케줄에서 방송 중',
+  'empty_state.home_nye': '새해맞이',
   'empty_state.home_upcoming': '곧 방송 시작',
   'empty_state.home_prev': '이전',
   'empty_state.home_next': '다음',

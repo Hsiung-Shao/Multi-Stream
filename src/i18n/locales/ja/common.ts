@@ -356,6 +356,7 @@ const common = {
   'empty_state.home_favorites_live': '配信中のお気に入り',
   'empty_state.home_recommended': 'おすすめの配信中チャンネル',
   'empty_state.home_live_now': 'スケジュール上で配信中',
+  'empty_state.home_nye': '年越し配信',
   'empty_state.home_upcoming': 'まもなく配信',
   'empty_state.home_prev': '前へ',
   'empty_state.home_next': '次へ',

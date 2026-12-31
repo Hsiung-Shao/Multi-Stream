@@ -715,6 +715,9 @@ export const JOURNEYS = [
         routeState: () => ({ apiResponses: { 'GET /api/schedule/snapshot': () => ({ body: demoTbdSnapshot({ soon: true }) }) } }),
         async run({ page, url, act, expect, lang }) {
             await act('開啟空畫布', () => page.goto(url('/canvas')));
+            // 限時活動頁籤可能排在前面；「即將開台」固定是最後一個
+            await expect('頁籤出現', () => document.querySelectorAll('[role=tab]').length || null);
+            await act('點「即將開台」頁籤', () => page.clickEl(() => [...document.querySelectorAll('[role=tab]')].at(-1)));
             await expect('即將開台：未定卡片寫「平台未定」、沒有平台標籤；一般卡片有 YouTube 標籤', (l) => {
                 const card = (title) => [...document.querySelectorAll('a, div')].filter((e) => e.querySelector('.aspect-video') && e.innerText.includes(title)).pop();
                 const tbd = card('Board TBD both');

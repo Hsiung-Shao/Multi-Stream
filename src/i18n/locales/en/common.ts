@@ -356,6 +356,7 @@ const common = {
   'empty_state.home_favorites_live': 'Your favorites, live now',
   'empty_state.home_recommended': 'Live channels you may like',
   'empty_state.home_live_now': 'Live now on the schedule',
+  'empty_state.home_nye': 'New Year\'s Eve',
   'empty_state.home_upcoming': 'Starting soon',
   'empty_state.home_prev': 'Previous',
   'empty_state.home_next': 'Next',

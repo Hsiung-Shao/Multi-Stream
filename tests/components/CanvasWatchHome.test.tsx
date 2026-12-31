@@ -9,6 +9,11 @@ import type { FavoriteStream } from '../../src/features/favorites/types';
 import type { ScheduleSnapshot } from '../../src/features/schedule/types';
 
 const loadFavoritesToCanvas = vi.fn(async (favs: FavoriteStream[]) => favs.length);
+// 限時跨年頁籤看的是真實時間；這裡固定成沒有活動，活動本身由 tests/features/events 驗證
+vi.mock('../../src/features/events/newYear2027', async (orig) => ({
+    ...(await orig<typeof import('../../src/features/events/newYear2027')>()),
+    buildNyeEntries: () => ({ special: [], vtuber: [], concert: [], fireworks: [], world: [] }),
+}));
 vi.mock('../../src/features/favorites/loadFavoritesToCanvas', () => ({
     loadFavoritesToCanvas: (favs: FavoriteStream[]) => loadFavoritesToCanvas(favs),
 }));

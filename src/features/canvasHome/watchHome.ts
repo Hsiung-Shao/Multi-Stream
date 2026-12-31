@@ -103,7 +103,7 @@ function favoriteCard(f: FavoriteStream, avatar: string | null): FavoriteCard {
     };
 }
 
-function scheduleCard(stream: ScheduleStream, channel: ScheduleChannel | undefined, isFavorite: boolean, reason: RecommendReason): ScheduleCard {
+export function scheduleCard(stream: ScheduleStream, channel: ScheduleChannel | undefined, isFavorite: boolean, reason: RecommendReason): ScheduleCard {
     return {
         kind: 'schedule',
         key: `sch:${stream.platform}:${stream.vtuber_id}`,

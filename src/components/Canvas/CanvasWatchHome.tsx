@@ -22,7 +22,8 @@ import { openOnCanvas, toOpenTargets } from '../../features/schedule/openOnCanva
 import { PlatformTbdTag } from '../../features/schedule/PlatformChoice';
 import { formatClock, formatRelative } from '../../features/schedule/formatTime';
 import { schedulePersonPage } from '../../config/schedulePerson';
-import { buildWatchHome, type HomeCard, type ScheduleCard } from '../../features/canvasHome/watchHome';
+import { buildNyeEntries, NYE_CATEGORIES } from '../../features/events/newYear2027';
+import { buildWatchHome, scheduleCard, type HomeCard, type ScheduleCard } from '../../features/canvasHome/watchHome';
 import { RouteLink } from '../Navigation/RouteLink';
 import { Checkbox } from '../ui/checkbox';
 import { Button } from '../ui/button';
@@ -50,7 +51,7 @@ const PLATFORM_LABEL: Record<HomeCard['platform'], string | null> = {
     other: null,
 };
 
-type ShelfTab = 'favorites' | 'recommended' | 'upcoming';
+type ShelfTab = 'nye' | 'favorites' | 'recommended' | 'upcoming';
 
 export function CanvasWatchHome({ fallback }: { fallback: ReactNode }) {
     const { t, i18n } = useTranslation(['common', 'favorites']);
@@ -66,12 +67,21 @@ export function CanvasWatchHome({ fallback }: { fallback: ReactNode }) {
 
     const home = useMemo(() => buildWatchHome(favorites, snapshot.data, now), [favorites, snapshot.data, now]);
 
-    // 可勾選的卡片（收藏區＋推薦區）；勾選後卡片下播或被刪掉就不算進「加入所選」
+    // 限時：跨年直播頁籤，只放已開播的（還沒開的在週表頁的跨年專區）
+    const nye = useMemo(() => {
+        if (snapshot.isPending) return []; // 等週表有結果再一起出現，避免先冒出一個頁籤再換版面
+        const entries = buildNyeEntries(snapshot.data, now, i18n.language || 'zh-TW');
+        return NYE_CATEGORIES.flatMap((c) => entries[c])
+            .filter((e) => e.stream.status === 'live')
+            .map((e) => scheduleCard(e.stream, e.channel, false, null));
+    }, [snapshot.data, snapshot.isPending, now, i18n.language]);
+
+    // 可勾選的卡片（收藏區＋推薦區＋跨年）；勾選後卡片下播或被刪掉就不算進「加入所選」
     const selectable = useMemo(() => {
         const m = new Map<string, HomeCard>();
-        for (const c of [...home.favorites, ...home.recommended]) m.set(c.key, c);
+        for (const c of [...home.favorites, ...home.recommended, ...nye]) m.set(c.key, c);
         return m;
-    }, [home.favorites, home.recommended]);
+    }, [home.favorites, home.recommended, nye]);
     const [selected, setSelected] = useState<Set<string>>(() => new Set());
     const selectedCards = useMemo(() => [...selected].map((k) => selectable.get(k)).filter((c): c is HomeCard => !!c), [selected, selectable]);
     const [busy, setBusy] = useState(false);
@@ -113,12 +123,13 @@ export function CanvasWatchHome({ fallback }: { fallback: ReactNode }) {
     const tabs = useMemo(() => {
         const list: { id: ShelfTab; label: string; count: number }[] = [];
         if (home.favorites.length > 0) list.push({ id: 'favorites', label: t('empty_state.home_favorites_live'), count: home.favorites.length });
+        if (nye.length > 0) list.push({ id: 'nye', label: `🎆 ${t('empty_state.home_nye')}`, count: nye.length });
         if (home.recommended.length > 0) {
             list.push({ id: 'recommended', label: t(home.personal ? 'empty_state.home_recommended' : 'empty_state.home_live_now'), count: home.recommended.length });
         }
         if (home.upcoming.length > 0) list.push({ id: 'upcoming', label: t('empty_state.home_upcoming'), count: home.upcoming.length });
         return list;
-    }, [home, t]);
+    }, [home, nye, t]);
     const [tabChoice, setTabChoice] = useState<ShelfTab | null>(null);
     const tab = tabs.find((x) => x.id === tabChoice)?.id ?? tabs[0]?.id ?? null;
 
@@ -130,7 +141,7 @@ export function CanvasWatchHome({ fallback }: { fallback: ReactNode }) {
     }
 
     const lang = i18n.language;
-    const shelfCards = tab === 'favorites' ? home.favorites : tab === 'recommended' ? home.recommended : [];
+    const shelfCards = tab === 'favorites' ? home.favorites : tab === 'nye' ? nye : tab === 'recommended' ? home.recommended : [];
     return (
         <div className="flex min-h-0 flex-1 flex-col gap-5 text-left">
             {home.featured.length > 0 && (

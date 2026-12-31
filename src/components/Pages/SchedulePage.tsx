@@ -14,6 +14,7 @@ import { Button } from '../ui/button';
 import { Skeleton } from '../ui/skeleton';
 import { useScheduleSnapshot } from '../../features/schedule/useScheduleSnapshot';
 import { ScheduleBoard } from '../../features/schedule/ScheduleBoard';
+import { NewYearPanel } from '../../features/events/NewYearPanel';
 import { ScheduleOverview } from '../../features/schedule/ScheduleOverview';
 import { localDayKey } from '../../features/schedule/filters';
 import type { ScheduleSnapshot } from '../../features/schedule/types';
@@ -124,6 +125,9 @@ export function SchedulePage() {
                         </Button>
                     </div>
                 )}
+
+                {/* 等週表有結果才出現（不推擠骨架）；週表載入失敗時人工清單仍可看 */}
+                {(snapshot || query.isError) && <NewYearPanel snapshot={snapshot} />}
 
                 {snapshot ? (
                     <ReportDialogProvider>

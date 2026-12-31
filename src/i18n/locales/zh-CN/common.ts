@@ -356,6 +356,7 @@ const common = {
   'empty_state.home_favorites_live': '你的收藏正在直播',
   'empty_state.home_recommended': '你可能会喜欢的直播',
   'empty_state.home_live_now': '周表上正在直播',
+  'empty_state.home_nye': '跨年直播',
   'empty_state.home_upcoming': '即将开播',
   'empty_state.home_prev': '上一个',
   'empty_state.home_next': '下一个',
